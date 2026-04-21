@@ -1,0 +1,199 @@
+import React, { useState, useEffect } from 'react';
+import { View, ActivityIndicator, Platform } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Ionicons } from '@expo/vector-icons';
+import * as SecureStore from 'expo-secure-store';
+
+// Theme & Screens
+import { THEMES } from './src/theme';
+import SplashScreen from './src/screens/SplashScreen';
+import LoginScreen from './src/screens/LoginScreen';
+import RegisterScreen from './src/screens/RegisterScreen';
+import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
+import HomeScreen from './src/screens/HomeScreen';
+import QuranScreen from './src/screens/QuranScreen';
+import QuranReaderScreen from './src/screens/QuranReaderScreen';
+import AzkarScreen from './src/screens/AzkarScreen';
+import DhikrReaderScreen from './src/screens/DhikrReaderScreen';
+import TasbihScreen from './src/screens/TasbihScreen';
+import QiblaScreen from './src/screens/QiblaScreen';
+import PrayerTimesScreen from './src/screens/PrayerTimesScreen';
+import FavoritesScreen from './src/screens/FavoritesScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
+import SearchScreen from './src/screens/SearchScreen';
+import { NotificationService } from './src/notificationService';
+import { AudioProvider } from './src/context/AudioContext';
+import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
+import AudioPlayerBar from './src/components/AudioPlayerBar';
+
+const Stack = createNativeStackNavigator();
+const Tab = createBottomTabNavigator();
+
+function QuranStack({ T }) {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="QuranList">
+        {(props) => <QuranScreen {...props} T={T} />}
+      </Stack.Screen>
+      <Stack.Screen name="QuranReader">
+        {(props) => <QuranReaderScreen {...props} T={T} />}
+      </Stack.Screen>
+    </Stack.Navigator>
+  );
+}
+
+function AzkarStack({ T }) {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="AzkarList">
+        {(props) => <AzkarScreen {...props} T={T} />}
+      </Stack.Screen>
+      <Stack.Screen name="DhikrReader">
+        {(props) => <DhikrReaderScreen {...props} T={T} />}
+      </Stack.Screen>
+    </Stack.Navigator>
+  );
+}
+
+function MoreStack({ T, themeKey, setThemeKey, setIsAuthed }) {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="SettingsMain">
+        {(props) => <SettingsScreen {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={setIsAuthed} />}
+      </Stack.Screen>
+      <Stack.Screen name="Qibla">
+        {(props) => <QiblaScreen {...props} T={T} />}
+      </Stack.Screen>
+      <Stack.Screen name="Prayers">
+        {(props) => <PrayerTimesScreen {...props} T={T} />}
+      </Stack.Screen>
+      <Stack.Screen name="Saved">
+        {(props) => <FavoritesScreen {...props} T={T} />}
+      </Stack.Screen>
+    </Stack.Navigator>
+  );
+}
+
+function MainTabs({ T, themeKey, setThemeKey, setIsAuthed }) {
+  const { t } = useLanguage();
+
+  return (
+    <Tab.Navigator
+      screenOptions={({ route }) => ({
+        tabBarIcon: ({ focused, color, size }) => {
+          let iconName;
+          if (route.name === 'Home') iconName = focused ? 'home' : 'home-outline';
+          else if (route.name === 'Quran') iconName = focused ? 'book' : 'book-outline';
+          else if (route.name === 'Azkar') iconName = focused ? 'heart' : 'heart-outline';
+          else if (route.name === 'Tasbih') iconName = focused ? 'disc' : 'disc-outline';
+          else if (route.name === 'Qibla') iconName = focused ? 'compass' : 'compass-outline';
+          else if (route.name === 'More') iconName = focused ? 'apps' : 'apps-outline';
+          return <Ionicons name={iconName} size={size} color={color} />;
+        },
+        tabBarActiveTintColor: T.accent,
+        tabBarInactiveTintColor: T.muted,
+        tabBarStyle: {
+          backgroundColor: T.page,
+          borderTopColor: T.hairline,
+          height: 85,
+          paddingBottom: 25,
+          paddingTop: 10,
+        },
+        headerShown: false,
+      })}
+    >
+      <Tab.Screen name="Home" options={{ tabBarLabel: t('home') }}>
+        {(props) => <HomeScreen {...props} T={T} />}
+      </Tab.Screen>
+      <Tab.Screen name="Quran" options={{ tabBarLabel: t('quran') }}>
+        {() => <QuranStack T={T} />}
+      </Tab.Screen>
+      <Tab.Screen name="Azkar" options={{ tabBarLabel: t('azkar') }}>
+        {() => <AzkarStack T={T} />}
+      </Tab.Screen>
+      <Tab.Screen name="Tasbih" options={{ tabBarLabel: t('tasbih') }}>
+        {(props) => <TasbihScreen {...props} T={T} />}
+      </Tab.Screen>
+      <Tab.Screen name="Qibla" options={{ tabBarLabel: t('qibla') }}>
+        {(props) => <QiblaScreen {...props} T={T} />}
+      </Tab.Screen>
+      <Tab.Screen name="More" options={{ tabBarLabel: t('more') }}>
+        {() => <MoreStack T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={setIsAuthed} />}
+      </Tab.Screen>
+    </Tab.Navigator>
+  );
+}
+
+export default function App() {
+  const [themeKey, setThemeKey] = useState('emerald');
+  const [isAuthed, setIsAuthed] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+  const T = THEMES[themeKey];
+
+  useEffect(() => {
+    checkLoginStatus();
+  }, []);
+
+  const checkLoginStatus = async () => {
+    try {
+      const token = await SecureStore.getItemAsync('userToken');
+      if (token) {
+        setIsAuthed(true);
+      }
+    } catch (e) {
+      console.log('Error checking login status:', e);
+    } finally {
+      setCheckingAuth(false);
+    }
+  };
+
+  if (checkingAuth) {
+    return (
+      <View style={{ flex: 1, backgroundColor: T.page, justifyContent: 'center', alignItems: 'center' }}>
+        <ActivityIndicator size="large" color={T.accent} />
+      </View>
+    );
+  }
+
+  return (
+    <LanguageProvider>
+      <AudioProvider>
+        <NavigationContainer>
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            {!isAuthed ? (
+              <>
+                <Stack.Screen name="Login">
+                  {(props) => <LoginScreen {...props} T={T} onAuthed={() => setIsAuthed(true)} />}
+                </Stack.Screen>
+                <Stack.Screen name="Register">
+                  {(props) => <RegisterScreen {...props} T={T} onAuthed={() => setIsAuthed(true)} />}
+                </Stack.Screen>
+                <Stack.Screen name="ForgotPassword">
+                  {(props) => <ForgotPasswordScreen {...props} T={T} />}
+                </Stack.Screen>
+              </>
+            ) : (
+              <Stack.Screen name="MainApp">
+                {() => (
+                  <View style={{ flex: 1 }}>
+                    <Stack.Navigator screenOptions={{ headerShown: false }}>
+                      <Stack.Screen name="Tabs">
+                        {(props) => <MainTabs {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={setIsAuthed} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="Search">
+                        {(props) => <SearchScreen {...props} T={T} />}
+                      </Stack.Screen>
+                    </Stack.Navigator>
+                    <AudioPlayerBar T={T} />
+                  </View>
+                )}
+              </Stack.Screen>
+            )}
+          </Stack.Navigator>
+        </NavigationContainer>
+      </AudioProvider>
+    </LanguageProvider>
+  );
+}

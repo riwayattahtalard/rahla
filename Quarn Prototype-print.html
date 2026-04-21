@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quarn — Print</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #EDE4DA; font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; color: #3B2A26; }
+  * { box-sizing: border-box; }
+  button { font-family: inherit; }
+  ::-webkit-scrollbar { width: 0; height: 0; }
+
+  .page {
+    width: 100%;
+    min-height: 100vh;
+    padding: 40px 30px;
+    display: flex; flex-direction: column; align-items: center;
+    background: radial-gradient(ellipse at 50% 0%, #F5E8DD, #EDE0D3 70%);
+    break-after: page;
+    page-break-after: always;
+  }
+  .page:last-child { break-after: auto; page-break-after: auto; }
+
+  .cover-title {
+    text-align: center; margin-bottom: 24px;
+  }
+  .cover-title .ar {
+    font-family: "Amiri", serif; font-size: 72px; font-weight: 700;
+    direction: rtl; color: #C99A8F; line-height: 1;
+  }
+  .cover-title .en {
+    font-family: "Cormorant Garamond", serif; font-style: italic;
+    font-size: 64px; font-weight: 500; margin-top: -8px;
+  }
+  .cover-title .sub {
+    font-size: 12px; letter-spacing: 4px; text-transform: uppercase;
+    opacity: 0.55; margin-top: 12px;
+  }
+
+  .screen-label {
+    font-family: "Cormorant Garamond", serif; font-style: italic;
+    font-size: 28px; letter-spacing: 0.4px; margin-bottom: 6px;
+  }
+  .screen-sub {
+    font-size: 11px; letter-spacing: 2.5px; text-transform: uppercase;
+    opacity: 0.55; margin-bottom: 24px; font-weight: 500;
+  }
+
+  .grid-page {
+    width: 100%;
+    padding: 40px 30px;
+    background: radial-gradient(ellipse at 50% 0%, #F5E8DD, #EDE0D3 70%);
+    break-before: page;
+    page-break-before: always;
+  }
+  .grid {
+    display: grid; grid-template-columns: repeat(3, 1fr);
+    gap: 30px; max-width: 1400px; margin: 0 auto;
+  }
+  .grid-item {
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+  }
+  .grid-item .cap {
+    font-family: "Cormorant Garamond", serif; font-style: italic;
+    font-size: 16px; opacity: 0.7;
+  }
+
+  @page { size: A4; margin: 0.4cm; }
+  @media print {
+    html, body { background: #EDE4DA; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .page, .grid-page { min-height: auto; }
+  }
+</style>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="ios-frame.jsx"></script>
+<script type="text/babel" src="pattern.jsx"></script>
+<script type="text/babel" src="icons.jsx"></script>
+<script type="text/babel" src="theme.jsx"></script>
+<script type="text/babel" src="screens/home.jsx"></script>
+<script type="text/babel" src="screens/azkar.jsx"></script>
+<script type="text/babel" src="screens/dhikr.jsx"></script>
+<script type="text/babel" src="screens/tasbih.jsx"></script>
+<script type="text/babel" src="screens/quran.jsx"></script>
+<script type="text/babel" src="screens/other.jsx"></script>
+
+<script type="text/babel" data-presets="react">
+const T = THEMES.rose;
+
+function StaticPhone({ screen, params = {}, scale = 1 }) {
+  let Content = null;
+  const nav = () => {};
+  if (screen === 'home') Content = <HomeScreen T={T} nav={nav} lang="en" />;
+  else if (screen === 'azkar') Content = <AzkarListScreen T={T} nav={nav} />;
+  else if (screen === 'dhikr') Content = <DhikrReaderScreen T={T} nav={nav} params={params} lang="en" />;
+  else if (screen === 'tasbih') Content = <TasbihScreen T={T} nav={nav} />;
+  else if (screen === 'quran') Content = <QuranScreen T={T} nav={nav} />;
+  else if (screen === 'quranReader') Content = <QuranReaderScreen T={T} nav={nav} params={params} />;
+  else if (screen === 'qibla') Content = <QiblaScreen T={T} nav={nav} />;
+  else if (screen === 'prayers') Content = <PrayerTimesScreen T={T} nav={nav} />;
+  else if (screen === 'favorites') Content = <FavoritesScreen T={T} nav={nav} />;
+  else if (screen === 'more') Content = <MoreScreen T={T} nav={nav} lang="en" setLang={()=>{}} themeKey="rose" setThemeKey={()=>{}} />;
+
+  const showTabs = ['home','azkar','quran','qibla','more','favorites','prayers'].includes(screen);
+  const tabMap = { home:'home', azkar:'azkar', dhikr:'azkar', quran:'quran', quranReader:'quran', qibla:'qibla', more:'more', favorites:'more', prayers:'more', tasbih:'more' };
+
+  return (
+    <div style={{ transform: `scale(${scale})`, transformOrigin: 'top center' }}>
+      <IOSDevice width={390} height={844} dark={T.dark}>
+        <Page T={T} pattern={true} pad={false}>
+          <div style={{ paddingTop: 54, paddingBottom: 92 }}>{Content}</div>
+          {showTabs && <TabBar T={T} current={tabMap[screen]} onChange={()=>{}} />}
+        </Page>
+      </IOSDevice>
+    </div>
+  );
+}
+
+const SCREENS = [
+  { id: 'home', label: 'Home', sub: 'Greeting · Next prayer · Categories' },
+  { id: 'azkar', label: 'Azkar Categories', sub: 'Grouped remembrances + streak' },
+  { id: 'dhikr', label: 'Dhikr Reader', sub: 'Arabic · Transliteration · English · Audio' },
+  { id: 'tasbih', label: 'Tasbih Counter', sub: 'Animated ring with haptic feedback' },
+  { id: 'quran', label: 'Al-Qur\u2019an', sub: 'Surah index with 8-point star numerals' },
+  { id: 'quranReader', label: 'Al-Fatiha', sub: 'Verses with sticky audio bar', params: { n: 1 } },
+  { id: 'prayers', label: 'Prayer Times', sub: 'ISNA · Hijri + Gregorian' },
+  { id: 'qibla', label: 'Qibla', sub: 'Live compass toward the Kaaba' },
+  { id: 'favorites', label: 'Saved', sub: 'Bookmarked verses, azkar, duas' },
+  { id: 'more', label: 'Settings', sub: 'Themes · Language · Preferences' },
+];
+
+function Print() {
+  return (
+    <div>
+      {/* Cover */}
+      <div className="page">
+        <div className="cover-title">
+          <div className="ar">قُرآن</div>
+          <div className="en">Quarn</div>
+          <div className="sub">An Islamic Companion · Design Review</div>
+        </div>
+        <div style={{ transform: 'scale(0.85)', transformOrigin: 'top center', marginTop: 20 }}>
+          <StaticPhone screen="home" />
+        </div>
+      </div>
+
+      {/* Grid overview */}
+      <div className="grid-page">
+        <div style={{ textAlign: 'center', marginBottom: 30 }}>
+          <div className="screen-label">All Screens</div>
+          <div className="screen-sub">10 Connected Flows</div>
+        </div>
+        <div className="grid">
+          {SCREENS.map(s => (
+            <div key={s.id} className="grid-item">
+              <div style={{
+                width: 390 * 0.55, height: 844 * 0.55,
+                overflow: 'hidden', position: 'relative',
+              }}>
+                <StaticPhone screen={s.id} params={s.params || {}} scale={0.55} />
+              </div>
+              <div className="cap">{s.label}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* One page per screen */}
+      {SCREENS.map(s => (
+        <div key={s.id} className="page">
+          <div style={{ textAlign: 'center' }}>
+            <div className="screen-label">{s.label}</div>
+            <div className="screen-sub">{s.sub}</div>
+          </div>
+          <StaticPhone screen={s.id} params={s.params || {}} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  ReactDOM.createRoot(document.getElementById('root')).render(<Print />);
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      setTimeout(() => { window.print(); }, 1200);
+    });
+  } else {
+    setTimeout(() => { window.print(); }, 2000);
+  }
+});
+</script>
+</body>
+</html>

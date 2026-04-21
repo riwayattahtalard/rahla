@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Quarn — Islamic Companion</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600&family=Amiri:ital,wght@0,400;0,700;1,400;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; background: #EDE4DA; font-family: 'Inter', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  * { box-sizing: border-box; }
+  button { font-family: inherit; }
+  ::-webkit-scrollbar { width: 0; height: 0; }
+</style>
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="ios-frame.jsx"></script>
+<script type="text/babel" src="pattern.jsx"></script>
+<script type="text/babel" src="icons.jsx"></script>
+<script type="text/babel" src="theme.jsx"></script>
+<script type="text/babel" src="screens/home.jsx"></script>
+<script type="text/babel" src="screens/azkar.jsx"></script>
+<script type="text/babel" src="screens/dhikr.jsx"></script>
+<script type="text/babel" src="screens/tasbih.jsx"></script>
+<script type="text/babel" src="screens/quran.jsx"></script>
+<script type="text/babel" src="screens/other.jsx"></script>
+<script type="text/babel" src="screens/splash.jsx"></script>
+<script type="text/babel" src="screens/auth.jsx"></script>
+<script type="text/babel" src="screens/forgot.jsx"></script>
+
+<script type="text/babel" data-presets="react">
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "theme": "emerald"
+}/*EDITMODE-END*/;
+
+function App() {
+  const [themeKey, setThemeKey] = React.useState(TWEAK_DEFAULTS.theme || 'rose');
+  const [lang, setLang] = React.useState('en');
+  const [showSplash, setShowSplash] = React.useState(true);
+  const [authed, setAuthed] = React.useState(false);
+  const [authScreen, setAuthScreen] = React.useState('login');
+  const [screen, setScreen] = React.useState('home');
+  const [params, setParams] = React.useState({});
+  const [tab, setTab] = React.useState('home');
+  const [tweaksOpen, setTweaksOpen] = React.useState(false);
+
+  const T = THEMES[themeKey];
+
+  // tweak protocol
+  React.useEffect(() => {
+    const h = (e) => {
+      if (e.data?.type === '__activate_edit_mode') setTweaksOpen(true);
+      if (e.data?.type === '__deactivate_edit_mode') setTweaksOpen(false);
+    };
+    window.addEventListener('message', h);
+    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', h);
+  }, []);
+
+  const setTheme = (k) => {
+    setThemeKey(k);
+    window.parent.postMessage({ type: '__edit_mode_set_keys', edits: { theme: k } }, '*');
+  };
+
+  const nav = (s, p = {}) => {
+    setScreen(s);
+    setParams(p);
+    const tabMap = {
+      home: 'home',
+      azkar: 'azkar', dhikr: 'azkar',
+      quran: 'quran', quranReader: 'quran',
+      qibla: 'qibla',
+      more: 'more', favorites: 'more', prayers: 'more', tasbih: 'more',
+    };
+    if (tabMap[s]) setTab(tabMap[s]);
+  };
+
+  const onTab = (t) => {
+    setTab(t);
+    if (t === 'home') setScreen('home');
+    if (t === 'azkar') setScreen('azkar');
+    if (t === 'quran') setScreen('quran');
+    if (t === 'qibla') setScreen('qibla');
+    if (t === 'more') setScreen('more');
+  };
+
+  const showTabs = ['home', 'azkar', 'quran', 'qibla', 'more', 'favorites', 'prayers'].includes(screen);
+
+  let Content = null;
+  if (screen === 'home') Content = <HomeScreen T={T} nav={nav} lang={lang} />;
+  else if (screen === 'azkar') Content = <AzkarListScreen T={T} nav={nav} />;
+  else if (screen === 'dhikr') Content = <DhikrReaderScreen T={T} nav={nav} params={params} lang={lang} />;
+  else if (screen === 'tasbih') Content = <TasbihScreen T={T} nav={nav} />;
+  else if (screen === 'quran') Content = <QuranScreen T={T} nav={nav} />;
+  else if (screen === 'quranReader') Content = <QuranReaderScreen T={T} nav={nav} params={params} />;
+  else if (screen === 'qibla') Content = <QiblaScreen T={T} nav={nav} />;
+  else if (screen === 'prayers') Content = <PrayerTimesScreen T={T} nav={nav} />;
+  else if (screen === 'favorites') Content = <FavoritesScreen T={T} nav={nav} />;
+  else if (screen === 'more') Content = <MoreScreen T={T} nav={nav} lang={lang} setLang={setLang} themeKey={themeKey} setThemeKey={setTheme} />;
+
+  return (
+    <div style={{
+      minHeight: '100vh', background: `radial-gradient(ellipse at 50% 0%, ${T.dark ? '#2a3a35' : '#F5E8DD'}, ${T.dark ? '#141d1a' : '#EDE0D3'} 70%)`,
+      display: 'flex', flexDirection: 'column', alignItems: 'center',
+      padding: '40px 20px 60px', gap: 28,
+    }}>
+      {/* Hero title */}
+      <div data-screen-label={`App · ${screen}`} style={{ textAlign: 'center', color: T.dark ? '#F1EFE8' : '#3B2A26' }}>
+        <div style={{
+          fontFamily: '"Amiri", serif', fontSize: 36, fontWeight: 700,
+          direction: 'rtl', letterSpacing: 0,
+          color: T.accent,
+        }}>قُرآن</div>
+        <div style={{
+          fontFamily: '"Cormorant Garamond", serif', fontStyle: 'italic',
+          fontSize: 42, fontWeight: 500, letterSpacing: 1, marginTop: -4,
+        }}>Quarn</div>
+        <div style={{
+          fontSize: 11, letterSpacing: 3, textTransform: 'uppercase',
+          opacity: 0.55, marginTop: 4, fontWeight: 500,
+        }}>An Islamic Companion · Interactive Prototype</div>
+      </div>
+
+      {/* Phone */}
+      <div style={{ position: 'relative' }}>
+        <IOSDevice width={390} height={844} dark={T.dark}>
+          {showSplash ? (
+            <SplashScreen T={T} onDone={() => setShowSplash(false)} />
+          ) : !authed ? (
+            authScreen === 'login'
+              ? <LoginScreen T={T} nav={setAuthScreen} onAuthed={() => setAuthed(true)} />
+              : authScreen === 'register'
+                ? <RegisterScreen T={T} nav={setAuthScreen} onAuthed={() => setAuthed(true)} />
+                : <ForgotPasswordScreen T={T} nav={setAuthScreen} onComplete={() => setAuthScreen('login')} />
+          ) : (
+            <Page T={T} pattern={true} pad={false}>
+              <div style={{ paddingTop: 54, paddingBottom: 92 }}>
+                {Content}
+              </div>
+              {showTabs && <TabBar T={T} current={tab} onChange={onTab} />}
+            </Page>
+          )}
+        </IOSDevice>
+      </div>
+
+      {/* Nav hints */}
+      <div style={{
+        display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 6,
+        maxWidth: 500,
+      }}>
+        {[
+          ['splash', 'Splash'],
+          ['login', 'Sign In'],
+          ['forgot', 'Forgot'],
+          ['register', 'Register'],
+          ['home', 'Home'],
+          ['azkar', 'Azkar'],
+          ['dhikr', 'Dhikr Reader'],
+          ['tasbih', 'Tasbih'],
+          ['quran', 'Quran'],
+          ['quranReader', 'Al-Fatiha'],
+          ['prayers', 'Prayer Times'],
+          ['qibla', 'Qibla'],
+          ['favorites', 'Saved'],
+          ['more', 'Settings'],
+        ].map(([id, l]) => {
+          const isActive =
+            id === 'splash' ? showSplash :
+            id === 'login' ? (!showSplash && !authed && authScreen === 'login') :
+            id === 'forgot' ? (!showSplash && !authed && authScreen === 'forgot') :
+            id === 'register' ? (!showSplash && !authed && authScreen === 'register') :
+            (!showSplash && authed && screen === id);
+          return (
+          <button key={id} onClick={() => {
+            if (id === 'splash') { setShowSplash(true); }
+            else if (id === 'login') { setShowSplash(false); setAuthed(false); setAuthScreen('login'); }
+            else if (id === 'forgot') { setShowSplash(false); setAuthed(false); setAuthScreen('forgot'); }
+            else if (id === 'register') { setShowSplash(false); setAuthed(false); setAuthScreen('register'); }
+            else { setShowSplash(false); setAuthed(true); nav(id); }
+          }} style={{
+            padding: '6px 12px', borderRadius: 999,
+            background: isActive ? (T.dark ? '#F1EFE8' : '#3B2A26') : 'transparent',
+            color: isActive ? (T.dark ? '#1B2823' : '#FAF2EC') : (T.dark ? '#F1EFE8' : '#3B2A26'),
+            border: `1px solid ${isActive ? 'transparent' : 'rgba(59,42,38,0.15)'}`,
+            fontSize: 12, fontWeight: 500, cursor: 'pointer',
+            letterSpacing: 0.2,
+          }}>{l}</button>
+          );
+        })}
+      </div>
+
+      {/* Tweaks panel */}
+      {tweaksOpen && (
+        <div style={{
+          position: 'fixed', bottom: 20, right: 20, zIndex: 100,
+          background: '#fff', borderRadius: 16, padding: 18,
+          boxShadow: '0 20px 60px rgba(0,0,0,0.25)',
+          minWidth: 240, border: '1px solid rgba(0,0,0,0.08)',
+        }}>
+          <div style={{
+            fontSize: 11, letterSpacing: 1.5, color: '#666',
+            textTransform: 'uppercase', fontWeight: 600, marginBottom: 12,
+          }}>Tweaks</div>
+          <div style={{ fontSize: 13, fontWeight: 500, marginBottom: 10, color: '#222' }}>Color Theme</div>
+          <div style={{ display: 'flex', gap: 10 }}>
+            {[
+              { k: 'rose', c: '#C99A8F', l: 'Rose' },
+              { k: 'neutral', c: '#B88A5C', l: 'Sand' },
+              { k: 'emerald', c: '#1F2B27', l: 'Emerald' },
+              { k: 'blue', c: '#6F98A8', l: 'Serene' },
+            ].map(t => (
+              <button key={t.k} onClick={() => setTheme(t.k)} style={{
+                background: 'transparent', border: 'none', cursor: 'pointer',
+                display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center',
+              }}>
+                <div style={{
+                  width: 32, height: 32, borderRadius: '50%',
+                  background: t.c,
+                  outline: themeKey === t.k ? '2px solid #3B2A26' : 'none',
+                  outlineOffset: 2,
+                }} />
+                <div style={{ fontSize: 10, color: '#444' }}>{t.l}</div>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Node.js
+**/node_modules
+**/npm-debug.log*
+**/yarn-error.log*
+**/.pnpm-debug.log*
+
+# React Native / Expo
+**/mobile/.expo
+**/mobile/ios/build
+**/mobile/android/build
+**/mobile/web-build
+
+# Env files
+.env
+**/.env
+**/.env.local
+
+# Go
+**/backend/main
+**/backend/dist
+**/backend/static/audio/*.mp3
+**/backend/uploads/*
+!**/backend/uploads/.gitkeep
+
+# IDEs
+.vscode/
+.idea/
+
+# Backend temporary files
+**/backend/tmp/

@@ -1,0 +1,302 @@
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, ActivityIndicator } from 'react-native';
+import { Page, Typography } from '../theme';
+import { IslamicPattern } from '../components/IslamicDesign';
+import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../context/LanguageContext';
+import { api } from '../api';
+import { useFocusEffect } from '@react-navigation/native';
+import Svg, { Path } from 'react-native-svg';
+
+export default function QuranScreen({ T, navigation }) {
+  const { t } = useLanguage();
+  const [tab, setTab] = useState('surah');
+  const [surahs, setSurahs] = useState([]);
+  const [juzList, setJuzList] = useState([]);
+  const [bookmarks, setBookmarks] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchSurahs = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api.getSurahs();
+      if (Array.isArray(data)) setSurahs(data);
+    } catch (e) {
+      console.log(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const fetchJuz = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api.getJuzList();
+      if (Array.isArray(data)) setJuzList(data);
+    } catch (e) {
+      console.log(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const fetchBookmarks = React.useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await api.getBookmarks();
+      if (Array.isArray(data)) setBookmarks(data);
+    } catch (e) {
+      console.log(e);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      if (tab === 'surah') fetchSurahs();
+      if (tab === 'juz') fetchJuz();
+      if (tab === 'bookmark') fetchBookmarks();
+    }, [tab, fetchSurahs, fetchJuz, fetchBookmarks])
+  );
+
+  return (
+    <Page T={T} pad={false}>
+      {/* Custom Top Bar */}
+      <View style={styles.topBar}>
+        <View>
+          <Text style={[styles.topTitle, { color: T.ink }]}>Al-Qur'an</Text>
+          <Text style={[styles.topArabic, { color: T.muted }]}>القرآن الكريم</Text>
+        </View>
+        <TouchableOpacity style={styles.searchBtn} onPress={() => navigation.navigate('Search')}>
+          <Ionicons name="search" size={20} color={T.ink} />
+        </TouchableOpacity>
+      </View>
+
+      {/* Last Read Card */}
+      <View style={styles.lastReadWrapper}>
+        <View style={[styles.lastReadCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+          <IslamicPattern color={T.accent} opacity={0.1} size={44} />
+          <View style={styles.lastReadContent}>
+            <Text style={[styles.label, { color: T.muted }]}>CONTINUE READING</Text>
+            <View style={styles.surahRow}>
+              <Text style={[styles.surahEn, { color: T.ink }]}>Al-Kahf</Text>
+              <Text style={[styles.surahAr, { color: T.accentDeep }]}>الكهف</Text>
+            </View>
+            <Text style={[styles.verseInfo, { color: T.muted }]}>Verse 32 of 110 · Juz 15</Text>
+            <View style={[styles.progressBar, { backgroundColor: T.hairline }]}>
+              <View style={[styles.progressFill, { width: '29%', backgroundColor: T.accent }]} />
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* Tabs */}
+      <View style={[styles.tabs, { borderBottomColor: T.hairline }]}>
+        {[['surah', 'Surah'], ['juz', 'Juz'], ['bookmark', 'Saved']].map(([id, label]) => (
+          <TouchableOpacity 
+            key={id} 
+            onPress={() => setTab(id)}
+            style={[styles.tabBtn, tab === id && { borderBottomColor: T.accent }]}
+          >
+            <Text style={[styles.tabText, { color: tab === id ? T.ink : T.muted }]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {/* List Content */}
+      <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
+        {loading ? (
+          <ActivityIndicator color={T.accent} style={{ marginTop: 40 }} />
+        ) : (
+          <>
+            {tab === 'surah' && surahs.map(s => (
+              <TouchableOpacity 
+                key={s.number} 
+                onPress={() => navigation.navigate('QuranReader', { n: s.number, title: s.name_en })}
+                style={[styles.listItem, { borderBottomColor: T.hairline }]}
+              >
+                <View style={styles.numberBox}>
+                  <Svg width="36" height="36" viewBox="0 0 36 36" style={styles.svgAbs}>
+                    <Path d="M18 2 L26 7 L34 18 L26 29 L18 34 L10 29 L2 18 L10 7 Z" fill="none" stroke={T.accent} strokeWidth="1" opacity="0.6" />
+                  </Svg>
+                  <Text style={[styles.number, { color: T.accentDeep }]}>{s.number}</Text>
+                </View>
+                <View style={styles.surahDetails}>
+                  <Text style={[styles.enName, { color: T.ink }]}>{s.name_en}</Text>
+                  <Text style={[styles.subName, { color: T.muted }]}>{s.revelation_type?.toUpperCase()} · {s.ayahs_count} v</Text>
+                </View>
+                <Text style={[styles.arName, { color: T.ink }]}>{s.name_ar}</Text>
+              </TouchableOpacity>
+            ))}
+
+            {tab === 'juz' && juzList.map(j => (
+              <TouchableOpacity 
+                key={j.number} 
+                onPress={() => navigation.navigate('QuranReader', { n: j.surah_number, juz: j.number, title: `Juz ${j.number}` })}
+                style={[styles.listItem, { borderBottomColor: T.hairline }]}
+              >
+                <View style={styles.numberBox}>
+                   <Text style={[styles.number, { color: T.accentDeep }]}>{j.number}</Text>
+                </View>
+                <View style={styles.surahDetails}>
+                  <Text style={[styles.enName, { color: T.ink }]}>Juz {j.number}</Text>
+                  <Text style={[styles.subName, { color: T.muted }]}>Starts with {j.start_surah}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={T.muted} />
+              </TouchableOpacity>
+            ))}
+
+            {tab === 'bookmark' && bookmarks.map((b, idx) => (
+              <TouchableOpacity 
+                key={idx} 
+                onPress={() => navigation.navigate('QuranReader', { n: b.entity_id.split(':')[0], title: 'Bookmark' })}
+                style={[styles.listItem, { borderBottomColor: T.hairline }]}
+              >
+                <Ionicons name="bookmark" size={20} color={T.accent} />
+                <View style={styles.surahDetails}>
+                  <Text style={[styles.enName, { color: T.ink }]}>{b.entity_type === 'surah' ? 'Surah' : 'Ayah'} Bookmark</Text>
+                  <Text style={[styles.subName, { color: T.muted }]}>Location: {b.entity_id}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={16} color={T.muted} />
+              </TouchableOpacity>
+            ))}
+          </>
+        )}
+        <View style={{ height: 100 }} />
+      </ScrollView>
+    </Page>
+  );
+}
+
+
+const styles = StyleSheet.create({
+  topBar: {
+    paddingHorizontal: 22,
+    paddingTop: 56,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  topTitle: {
+    fontSize: 28,
+    fontStyle: 'italic',
+    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+  },
+  topArabic: {
+    fontSize: 14,
+    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    marginTop: -4,
+  },
+  searchBtn: {
+    padding: 8,
+  },
+  lastReadWrapper: {
+    paddingHorizontal: 22,
+    marginTop: 4,
+  },
+  lastReadCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 18,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  lastReadContent: {
+    zIndex: 1,
+  },
+  label: {
+    fontSize: 11,
+    letterSpacing: 1.5,
+    fontWeight: '600',
+  },
+  surahRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 12,
+    marginTop: 10,
+  },
+  surahEn: {
+    fontSize: 26,
+    fontStyle: 'italic',
+    fontWeight: '500',
+    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+  },
+  surahAr: {
+    fontSize: 20,
+    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+  },
+  verseInfo: {
+    fontSize: 12,
+    marginTop: 4,
+  },
+  progressBar: {
+    height: 4,
+    borderRadius: 2,
+    marginTop: 12,
+    overflow: 'hidden',
+  },
+  progressFill: {
+    height: '100%',
+  },
+  tabs: {
+    flexDirection: 'row',
+    paddingHorizontal: 22,
+    marginTop: 20,
+    gap: 22,
+    borderBottomWidth: 1,
+  },
+  tabBtn: {
+    paddingBottom: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabText: {
+    fontSize: 16,
+    fontStyle: 'italic',
+    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+  },
+  list: {
+    paddingTop: 4,
+  },
+  listItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    gap: 14,
+  },
+  numberBox: {
+    width: 36,
+    height: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  svgAbs: {
+    position: 'absolute',
+  },
+  number: {
+    fontSize: 14,
+    fontStyle: 'italic',
+    fontWeight: '500',
+    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+  },
+  surahDetails: {
+    flex: 1,
+  },
+  enName: {
+    fontSize: 17,
+    fontWeight: '500',
+    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+  },
+  subName: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  arName: {
+    fontSize: 22,
+    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+  }
+});
