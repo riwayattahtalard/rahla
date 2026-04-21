@@ -31,7 +31,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   const { id = 'morning', title = 'Morning Remembrance', items = [], lastIndex = 0 } = route.params || {};
   const { playTrack, currentTrack, isPlaying, stopPlayback } = useAudio();
   
-  const list = Array.isArray(items) ? items.map(i => ({
+  const list = (Array.isArray(items) && items.length > 0) ? items.map(i => ({
     id: i.id,
     ar: i.text_ar,
     en: i.text_en,
@@ -75,13 +75,49 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   }, [navigation, currentTrack, isPlaying, stopPlayback, t]);
 
   const { position, duration } = useAudio();
+  const [autoPlay, setAutoPlay] = useState(true);
 
+  // Auto-advance logic
+  useEffect(() => {
+    // Detect track finish
+    const isFinished = !isPlaying && position === 0 && currentTrack && duration > 0;
+    
+    if (isFinished && autoPlay) {
+      if (remaining > 1) {
+        // Decrement and replay same track
+        setRemaining(prev => prev - 1);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        startAudio(); // Restart same track
+      } else if (remaining === 1) {
+        // Complete current item and move to next
+        setRemaining(0);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        api.logEvent('complete_adhkar', 'item', id, { database_id: d.id });
+        
+        if (idx < list.length - 1) {
+          setTimeout(() => {
+            setIdx(prev => prev + 1);
+            // Next item will start audio via a separate useEffect or we call it here
+          }, 800);
+        } else {
+          api.updateProgress(id, 0).catch(console.error);
+          api.completeAzkar().catch(console.error);
+        }
+      }
+    }
+  }, [isPlaying, position, duration, autoPlay]);
+
+  // Start audio for next item automatically if autoPlay is on
   useEffect(() => {
     if (list[idx]) {
        setRemaining(list[idx].count);
        if (id) {
           api.updateProgress(id, idx).catch(console.log);
        }
+    }
+    
+    if (autoPlay && idx > lastIndex) {
+      setTimeout(startAudio, 1000); // Small delay for smooth transition
     }
   }, [idx]);
 
@@ -91,7 +127,6 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   const progress = ((idx + (remaining === 0 ? 1 : 0)) / list.length) * 100;
 
   // Word-by-word highlighting logic
-  // If we don't have hardcoded timings, we estimate based on linear progression
   const words = (d.ar || '').split(' ').filter(w => w.trim().length > 0);
   const activeWordIdx = (isPlaying && currentTrack && duration > 0) 
     ? Math.floor((position / duration) * words.length)
@@ -125,7 +160,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
     if (metadata) {
       playTrack(metadata.file_url, title, metadata.reciter_name);
     } else {
-      alert(t('recording_coming'));
+      // alert(t('recording_coming')); // Don't alert in auto-play to avoid UX friction
     }
   };
 

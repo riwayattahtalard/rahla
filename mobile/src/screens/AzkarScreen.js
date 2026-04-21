@@ -101,17 +101,27 @@ export default function AzkarScreen({ T, navigation }) {
     outputRange: [1, 1.02],
   });
 
-  // PRESERVE YOUR EXACT GROUPS & ORDER
   const groups = [
     { title: 'Daily', items: ['morning', 'evening'] },
     { title: 'Rest & Rise', items: ['sleep', 'wake'] },
     { title: 'Salah & Supplication', items: ['after', 'dua'] },
   ];
 
+  // Dynamically identify all categories NOT in the featured groups
+  const featuredIds = groups.flatMap(g => g.items);
+  const otherCats = data.categories
+    .filter(c => !featuredIds.includes(c.id))
+    .map(c => c.id);
+
+  if (otherCats.length > 0) {
+    groups.push({ title: 'Full Library (Hisn al-Muslim)', items: otherCats });
+  }
+
   const filteredGroups = groups.map(g => ({
     ...g,
     visibleItems: g.items.filter(key => {
       const cat = data.categories.find(c => c.id === key) || AZKAR_CATS[key];
+      if (!cat) return false;
       const matchEn = (cat?.name_en || cat?.en || '').toLowerCase().includes(search.toLowerCase());
       const matchAr = (cat?.name_ar || cat?.ar || '').includes(search);
       return matchEn || matchAr;
