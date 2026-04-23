@@ -3,6 +3,7 @@ package postgres
 import (
 	"database/sql"
 	"encoding/json"
+	"log"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
@@ -58,6 +59,7 @@ func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string, reciterI
 		var a domain.Ayah
 		var timingsJSON []byte
 		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.Translation, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd, &timingsJSON); err != nil {
+			log.Printf("[ERROR] GetAyahsBySurah Scan failed: %v", err)
 			return nil, err
 		}
 		if timingsJSON != nil {
@@ -94,6 +96,7 @@ func (r *quranRepository) GetAyahsByJuz(juzNumber int, lang string, reciterID in
 		var a domain.Ayah
 		var timingsJSON []byte
 		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.Translation, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd, &timingsJSON); err != nil {
+			log.Printf("[ERROR] GetAyahsByJuz Scan failed: %v", err)
 			return nil, err
 		}
 		if timingsJSON != nil {

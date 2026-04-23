@@ -4,6 +4,7 @@ import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import * as SecureStore from 'expo-secure-store';
 
 export default function RegisterScreen({ T, navigation, onAuthed }) {
   const [step, setStep] = useState(1);
@@ -43,6 +44,11 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
       setLoading(true);
       try {
         const response = await api.register(email, password, fullName);
+        
+        if (response.access_token) {
+          await SecureStore.setItemAsync('userToken', response.access_token);
+        }
+        
         onAuthed(response.user);
       } catch (error) {
         Alert.alert('Registration Failed', error.message);

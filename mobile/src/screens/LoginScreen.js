@@ -23,7 +23,7 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
     try {
       const response = await api.login(email, password);
       
-      if (rememberMe && response.access_token) {
+      if (response.access_token) {
         await SecureStore.setItemAsync('userToken', response.access_token);
       }
       

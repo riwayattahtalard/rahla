@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/username/quarn-backend/internal/domain"
@@ -190,9 +191,9 @@ func (h *AdminHandler) ListSurahs(c *fiber.Ctx) error {
 }
 
 func (h *AdminHandler) ListAyahs(c *fiber.Ctx) error {
-	num, _ := c.ParamsInt("number")
+	surahID, _ := strconv.Atoi(c.Params("number"))
 	lang := c.Query("lang", "en")
-	ayahs, err := h.quranRepo.GetAyahsBySurah(num, lang)
+	ayahs, err := h.quranRepo.GetAyahsBySurah(surahID, lang, 1)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}

@@ -111,7 +111,8 @@ export const api = {
   getSurahs: async () => {
     try {
       const response = await fetch(`${BASE_URL}/quran/surahs`, { headers: await getHeaders() });
-      return await response.json();
+      const data = await handleResponse(response);
+      return Array.isArray(data) ? data : [];
     } catch (error) {
       console.error('Error fetching surahs:', error);
       return [];
@@ -121,7 +122,8 @@ export const api = {
   getAyahs: async (number, lang = 'en', reciterId = 1) => {
     try {
       const response = await fetch(`${BASE_URL}/quran/surahs/${number}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
-      return await response.json();
+      const data = await handleResponse(response);
+      return Array.isArray(data) ? data : [];
     } catch (error) {
       console.error('Error fetching ayahs:', error);
       return [];
@@ -141,7 +143,8 @@ export const api = {
   getJuzContent: async (number, lang = 'en', reciterId = 1) => {
     try {
       const response = await fetch(`${BASE_URL}/quran/juz/${number}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
-      return await response.json();
+      const data = await handleResponse(response);
+      return Array.isArray(data) ? data : [];
     } catch (error) {
       console.error('Error fetching juz content:', error);
       return [];
@@ -224,7 +227,8 @@ export const api = {
   getReciters: async () => {
     try {
       const response = await fetch(`${BASE_URL}/audio/reciters`, { headers: await getHeaders() });
-      return await response.json();
+      const data = await handleResponse(response);
+      return Array.isArray(data) ? data : [];
     } catch (error) {
       console.error('Error fetching reciters:', error);
       return [];

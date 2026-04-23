@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"database/sql"
+	"log"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
@@ -56,9 +57,15 @@ func (r *audioRepository) GetByEntity(entityType string, entityID string, recite
 }
 
 func (r *audioRepository) GetReciters() ([]domain.Reciter, error) {
-	query := `SELECT id, name, slug, style, avatar_url, is_active, created_at FROM reciters WHERE is_active = true ORDER BY id ASC`
+	query := `
+		SELECT id, name, slug, style, avatar_url, audio_url_template, audio_offset_ms, audio_offset_ms_s1, audio_offset_ms_sn, is_active, created_at
+		FROM reciters
+		WHERE is_active = true
+		ORDER BY id ASC
+	`
 	rows, err := r.db.Query(query)
 	if err != nil {
+		log.Printf("[ERROR] GetReciters Query failed: %v", err)
 		return nil, err
 	}
 	defer rows.Close()
@@ -66,7 +73,12 @@ func (r *audioRepository) GetReciters() ([]domain.Reciter, error) {
 	var reciters []domain.Reciter
 	for rows.Next() {
 		var rec domain.Reciter
-		if err := rows.Scan(&rec.ID, &rec.Name, &rec.Slug, &rec.Style, &rec.AvatarURL, &rec.IsActive, &rec.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&rec.ID, &rec.Name, &rec.Slug, &rec.Style, &rec.AvatarURL, &rec.AudioURLTemplate,
+			&rec.AudioOffsetMS, &rec.AudioOffsetMSS1, &rec.AudioOffsetMSSN,
+			&rec.IsActive, &rec.CreatedAt,
+		); err != nil {
+			log.Printf("[ERROR] GetReciters Scan failed: %v", err)
 			return nil, err
 		}
 		reciters = append(reciters, rec)

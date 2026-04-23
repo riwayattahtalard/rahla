@@ -43,8 +43,8 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       setSelectedLanguage(lang);
       
       const data = juz 
-        ? await api.getJuzContent(juz, lang) 
-        : await api.getAyahs(n, lang);
+        ? await api.getJuzContent(juz, lang, selectedReciter?.id || 1) 
+        : await api.getAyahs(n, lang, selectedReciter?.id || 1);
       setVerses(data);
     } catch (error) {
       console.error(error);
@@ -82,7 +82,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     fetchContent();
     checkOfflineStatus();
     api.logEvent('view_content', juz ? 'juz' : 'surah', String(juz || n));
-  }, [n, juz]);
+  }, [n, juz, selectedReciter?.id]);
 
   const checkOfflineStatus = async () => {
     const metadata = await api.getAudioMetadata('surah', n, selectedReciter?.id);
@@ -164,26 +164,42 @@ export default function QuranReaderScreen({ T, navigation, route }) {
 
   const startRecitation = async () => {
     api.logEvent('play_audio', 'surah', String(n), { title, reciter: selectedReciter?.name });
-    const metadata = await api.getAudioMetadata('surah', n, selectedReciter?.id);
     
-    // Determine start time: if we have startAudioPos and are starting fresh, use it.
-    const startTime = (!isPlaying && startAudioPos) ? Number(startAudioPos) : 0;
+    let audioUrl = "";
+    let reciterName = selectedReciter?.name || "Mishary Alafasy";
 
-    if (metadata) {
-      playTrack(metadata.file_url, `Surah ${title}`, metadata.reciter_name, startTime, String(n));
+    if (selectedReciter?.audio_url_template) {
+      let url = selectedReciter.audio_url_template;
+      if (url.includes('qdc')) {
+        url = url.replace('{surah}', n.toString());
+      } else {
+        url = url.replace('{surah}', n.toString().padStart(3, '0'));
+      }
+      audioUrl = url;
     } else {
-      const fallbackUrl = `https://download.quranicaudio.com/quran/mishari_al_afasy/${String(n).padStart(3, '0')}.mp3`;
-      playTrack(fallbackUrl, `Surah ${title}`, "Mishary Alafasy", startTime, String(n));
+      const metadata = await api.getAudioMetadata('surah', n, selectedReciter?.id);
+      if (metadata) {
+        audioUrl = metadata.file_url;
+        reciterName = metadata.reciter_name;
+      } else {
+        audioUrl = `https://download.quranicaudio.com/quran/mishari_al_afasy/${String(n).padStart(3, '0')}.mp3`;
+      }
     }
-
+    
+    const startTime = (!isPlaying && startAudioPos) ? Number(startAudioPos) : 0;
+    playTrack(audioUrl, `Surah ${title}`, reciterName, startTime, String(n));
   };
 
-  // High-precision verse highlighting using studio timestamps
+  // High-precision verse highlighting using studio timestamps with surah-aware offset calibration
   const activeAyahIdx = (isPlaying && currentTrack)
     ? verses.findIndex(v => {
+        const offset = (n === 1) 
+          ? (selectedReciter?.audio_offset_ms_s1 || 0) 
+          : (selectedReciter?.audio_offset_ms_sn || 0);
+        const adjustedPos = position - offset;
         const start = v.audio_timestamp_start || 0;
         const end = v.audio_timestamp_end || Infinity;
-        return position >= start && position <= end;
+        return adjustedPos >= start && adjustedPos <= end;
       })
     : -1;
 
@@ -253,7 +269,16 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         }}
         ListHeaderComponent={() => {
           const isAtTawbah = n === 9;
-          const isPreVerse = activeAyahIdx === 0 && position < 3000; // Rough estimate for opening
+          const offset = (n === 1) 
+            ? (selectedReciter?.audio_offset_ms_s1 || 0) 
+            : (selectedReciter?.audio_offset_ms_sn || 0);
+          
+          // Live Intro Highlighting Logic (Intelligent Split)
+          const isIntroActive = isPlaying && position < offset;
+          // For long intros (Sudais/AbdulBaset), Istiadha is longer than Basmala
+          const splitPoint = offset > 8000 ? (offset * 0.68) : (offset * 0.4);
+          const isIstiadhaActive = isIntroActive && position < splitPoint;
+          const isBasmalaActive = isIntroActive && position >= splitPoint;
           
           return (
             <View style={styles.ornamentBox}>
@@ -268,15 +293,29 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                 </View>
               </View>
 
-              {!isAtTawbah && (
-                <View style={[
-                  styles.basmalaBox, 
-                  isPreVerse && { backgroundColor: T.accent + '08', borderRadius: 12 }
-                ]}>
-                  <Text style={[
-                    styles.basmalaText, 
-                    { color: isPreVerse ? T.accentDeep : T.ink }
-                  ]}>
+              {/* Live Recitation Intro Reader */}
+              {offset > 1000 && (
+                <View style={styles.introContainer}>
+                   <Text style={[
+                     styles.introText, 
+                     { color: isIstiadhaActive ? T.accentDeep : T.muted, opacity: isIstiadhaActive ? 1 : 0.6 }
+                   ]}>
+                     أَعُوذُ باللهِ مِنَ الشَّيْطَانِ الرَّجِيمِ
+                   </Text>
+                   {!isAtTawbah && n !== 1 && (
+                     <Text style={[
+                       styles.introText, 
+                       { color: isBasmalaActive ? T.accentDeep : T.muted, opacity: isBasmalaActive ? 1 : 0.6, marginTop: 8 }
+                     ]}>
+                       بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
+                     </Text>
+                   )}
+                </View>
+              )}
+
+              {!isAtTawbah && n !== 1 && offset <= 1000 && (
+                <View style={styles.basmalaBox}>
+                  <Text style={[styles.basmalaText, { color: T.ink }]}>
                     بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ
                   </Text>
                 </View>
@@ -289,9 +328,15 @@ export default function QuranReaderScreen({ T, navigation, route }) {
           const words = (v.text_ar || '').split(/\s+/).filter(w => w.trim().length > 0);
           const wordTimings = v.word_timings || [];
           
-          // Find active word based on absolute audio position
+          // Find active word based on calibrated audio position (surah-aware)
           const activeWordKey = (isActive && wordTimings.length > 0)
-            ? wordTimings.find(seg => position >= seg[1] && position <= seg[2])?.[0]
+            ? wordTimings.find(seg => {
+                const offset = (n === 1) 
+                  ? (selectedReciter?.audio_offset_ms_s1 || 0) 
+                  : (selectedReciter?.audio_offset_ms_sn || 0);
+                const adjustedPos = position - offset;
+                return adjustedPos >= seg[1] && adjustedPos <= seg[2];
+              })?.[0]
             : -1;
 
           return (
@@ -561,5 +606,17 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     letterSpacing: 0.5,
+  },
+  introContainer: {
+    marginTop: 25,
+    marginBottom: 10,
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  introText: {
+    fontSize: 22,
+    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    textAlign: 'center',
+    lineHeight: 38,
   }
 });

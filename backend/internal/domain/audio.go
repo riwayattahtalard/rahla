@@ -3,13 +3,17 @@ package domain
 import "time"
 
 type Reciter struct {
-	ID        int       `json:"id" db:"id"`
-	Name      string    `json:"name" db:"name"`
-	Slug      string    `json:"slug" db:"slug"`
-	Style     string    `json:"style" db:"style"`
-	AvatarURL string    `json:"avatar_url" db:"avatar_url"`
-	IsActive  bool      `json:"is_active" db:"is_active"`
-	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	ID               int       `json:"id" db:"id"`
+	Name             string    `json:"name" db:"name"`
+	Slug             string    `json:"slug" db:"slug"`
+	Style            string    `json:"style" db:"style"`
+	AvatarURL        string    `json:"avatar_url" db:"avatar_url"`
+	AudioURLTemplate string    `json:"audio_url_template" db:"audio_url_template"`
+	AudioOffsetMS    int       `json:"audio_offset_ms" db:"audio_offset_ms"`
+	AudioOffsetMSS1  int       `json:"audio_offset_ms_s1" db:"audio_offset_ms_s1"`
+	AudioOffsetMSSN  int       `json:"audio_offset_ms_sn" db:"audio_offset_ms_sn"`
+	IsActive         bool      `json:"is_active" db:"is_active"`
+	CreatedAt        time.Time `json:"created_at" db:"created_at"`
 }
 
 type AudioMetadata struct {

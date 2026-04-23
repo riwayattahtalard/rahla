@@ -51,6 +51,7 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 
 	res, err := h.useCase.Register(ctx, req.Email, req.Password, req.FullName)
 	if err != nil {
+		log.Printf("[ERROR] Register failed for %s: %v", req.Email, err)
 		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": err.Error()})
 	}
 
@@ -73,6 +74,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 
 	res, err := h.useCase.Login(ctx, req.Email, req.Password)
 	if err != nil {
+		log.Printf("[ERROR] Login failed for %s: %v", req.Email, err)
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "invalid credentials"})
 	}
 

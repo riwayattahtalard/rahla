@@ -16,8 +16,8 @@ type Ayah struct {
 	TextEn              string      `json:"text_en" db:"text_en"`
 	Translation         string      `json:"translation" db:"translation"`
 	JuzNumber           int         `json:"juz_number" db:"juz_number"`
-	AudioTimestampStart int         `json:"audio_timestamp_start" db:"audio_timestamp_start"`
-	AudioTimestampEnd   int         `json:"audio_timestamp_end" db:"audio_timestamp_end"`
+	AudioTimestampStart *int        `json:"audio_timestamp_start" db:"audio_timestamp_start"`
+	AudioTimestampEnd   *int        `json:"audio_timestamp_end" db:"audio_timestamp_end"`
 	WordTimings         interface{} `json:"word_timings" db:"word_timings"`
 }
 
