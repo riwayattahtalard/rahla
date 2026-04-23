@@ -24,6 +24,14 @@ async function syncTimings() {
     for (let surah = 1; surah <= 114; surah++) {
       try {
         console.log(`Fetching Surah ${surah}...`);
+        
+        // Fetch all Ayah IDs for this surah first to avoid N+1 queries
+        const ayahsRes = await client.query("SELECT id, number_in_surah FROM ayahs WHERE surah_number = $1", [surah]);
+        const ayahMap = {};
+        ayahsRes.rows.forEach(row => {
+            ayahMap[row.number_in_surah] = row.id;
+        });
+
         const response = await axios.get(`https://api.quran.com/api/v4/recitations/${apiId}/by_chapter/${surah}?segments=true`);
         
         const audioFiles = response.data.audio_files;
@@ -34,15 +42,9 @@ async function syncTimings() {
 
         for (const seg of segments) {
             const ayahNum = parseInt(seg.verse_key.split(':')[1]);
+            const ayahId = ayahMap[ayahNum];
             
-            // Find our Ayah ID
-            const res = await client.query(
-                "SELECT id FROM ayahs WHERE surah_number = $1 AND number_in_surah = $2",
-                [surah, ayahNum]
-            );
-
-            if (res.rows.length > 0) {
-                const ayahId = res.rows[0].id;
+            if (ayahId) {
                 await client.query(`
                     INSERT INTO ayah_audio_sync (ayah_id, reciter_id, timestamp_start, timestamp_end, word_timings)
                     VALUES ($1, $2, $3, $4, $5)
@@ -54,6 +56,9 @@ async function syncTimings() {
             }
         }
         console.log(`Surah ${surah} Synced.`);
+        
+        // Optional delay to respect rate limits
+        await new Promise(r => setTimeout(r, 200));
       } catch (e) {
         console.error(`Error syncing Surah ${surah} for Reciter ${ourId}:`, e.message);
       }

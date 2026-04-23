@@ -1,4 +1,4 @@
-# 🕋 Quarn 2 - Project Status & Handoff (April 22, 2026)
+# 🕋 Quarn 2 - Project Status & Handoff (April 23, 2026)
 
 ## ✅ Work Completed Today
 
@@ -26,6 +26,8 @@
 ### 3. High-Precision Quran Synchronization (Word-Level)
 - **Synchronization**: Integrated studio-grade timestamps for word-level highlighting.
 - **Mobile Reader**: Implemented "Karaoke-style" word highlighting and automatic scrolling.
+- **Sudais Fatihah Calibration**: Fine-tuned Al-Fatihah offsets to correctly map Verse 1 (Basmala) naturally without artificial Istiadha headers.
+- **Sync Script Optimization**: Eradicated N+1 DB queries in `sync_reciter_timings.js`, making the multi-reciter synchronization exponentially faster.
 
 ### 4. Sensory Layer (Native Haptics)
 - **Quran Reader**: Integrated `expo-haptics` for tactile feedback during automatic verse transitions.

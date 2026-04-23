@@ -10,21 +10,29 @@ const { width } = Dimensions.get('window');
 export default function AudioStatsScreen({ T, navigation }) {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
-    fetchStats();
-  }, []);
+    let isMounted = true;
 
-  const fetchStats = async () => {
-    try {
-      const data = await api.getAudioStats();
-      setStats(data);
-    } catch (e) {
-      console.log(e);
-    } finally {
-      setLoading(false);
-    }
-  };
+    const fetchStats = async () => {
+      try {
+        const data = await api.getAudioStats();
+        if (isMounted) setStats(data);
+      } catch (e) {
+        console.log(e);
+        if (isMounted) setError("Failed to load statistics.");
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchStats();
+    
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   if (loading) {
     return (
@@ -34,7 +42,21 @@ export default function AudioStatsScreen({ T, navigation }) {
     );
   }
 
-  const chartData = stats.top_reciters.map((r, i) => ({
+  if (error || !stats) {
+    return (
+      <Page T={T}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <Ionicons name="alert-circle-outline" size={48} color={T.muted} />
+          <Text style={{ color: T.muted, marginTop: 16, fontSize: 16 }}>{error || "No data available."}</Text>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20, padding: 12, backgroundColor: T.surface, borderRadius: 10, borderWidth: 1, borderColor: T.hairline }}>
+            <Text style={{ color: T.ink, fontWeight: '600' }}>Go Back</Text>
+          </TouchableOpacity>
+        </View>
+      </Page>
+    );
+  }
+
+  const chartData = (stats.top_reciters || []).map((r, i) => ({
     name: r.name,
     population: r.count,
     color: [T.accent, T.accentDeep, '#A0A0A0', '#D0D0D0', '#E0E0E0'][i % 5],
@@ -84,7 +106,7 @@ export default function AudioStatsScreen({ T, navigation }) {
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: T.ink }]}>MOST LISTENED SURAHS</Text>
           <View style={styles.list}>
-             {stats.top_surahs.map((s, i) => (
+             {(stats.top_surahs || []).map((s, i) => (
                <View key={i} style={[styles.listItem, { borderBottomColor: T.hairline }]}>
                   <View style={[styles.listIdx, { backgroundColor: T.accent + '20' }]}>
                      <Text style={[styles.listIdxText, { color: T.accentDeep }]}>{i+1}</Text>

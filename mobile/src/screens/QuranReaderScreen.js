@@ -193,9 +193,10 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   // High-precision verse highlighting using studio timestamps with surah-aware offset calibration
   const activeAyahIdx = (isPlaying && currentTrack)
     ? verses.findIndex(v => {
-        const offset = (n === 1) 
+        const isSudaisFatihah = n === 1 && selectedReciter?.id === 4;
+        const offset = isSudaisFatihah ? 0 : (n === 1 
           ? (selectedReciter?.audio_offset_ms_s1 || 0) 
-          : (selectedReciter?.audio_offset_ms_sn || 0);
+          : (selectedReciter?.audio_offset_ms_sn || 0));
         const adjustedPos = position - offset;
         const start = v.audio_timestamp_start || 0;
         const end = v.audio_timestamp_end || Infinity;
@@ -269,14 +270,17 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         }}
         ListHeaderComponent={() => {
           const isAtTawbah = n === 9;
-          const offset = (n === 1) 
+          const isSudaisFatihah = n === 1 && selectedReciter?.id === 4;
+
+          const offset = isSudaisFatihah ? 0 : (n === 1 
             ? (selectedReciter?.audio_offset_ms_s1 || 0) 
-            : (selectedReciter?.audio_offset_ms_sn || 0);
+            : (selectedReciter?.audio_offset_ms_sn || 0));
           
           // Live Intro Highlighting Logic (Intelligent Split)
           const isIntroActive = isPlaying && position < offset;
-          // For long intros (Sudais/AbdulBaset), Istiadha is longer than Basmala
+          // For long intros, split Istiadha and Basmala
           const splitPoint = offset > 8000 ? (offset * 0.68) : (offset * 0.4);
+          
           const isIstiadhaActive = isIntroActive && position < splitPoint;
           const isBasmalaActive = isIntroActive && position >= splitPoint;
           
@@ -331,9 +335,10 @@ export default function QuranReaderScreen({ T, navigation, route }) {
           // Find active word based on calibrated audio position (surah-aware)
           const activeWordKey = (isActive && wordTimings.length > 0)
             ? wordTimings.find(seg => {
-                const offset = (n === 1) 
+                const isSudaisFatihah = n === 1 && selectedReciter?.id === 4;
+                const offset = isSudaisFatihah ? 0 : (n === 1 
                   ? (selectedReciter?.audio_offset_ms_s1 || 0) 
-                  : (selectedReciter?.audio_offset_ms_sn || 0);
+                  : (selectedReciter?.audio_offset_ms_sn || 0));
                 const adjustedPos = position - offset;
                 return adjustedPos >= seg[1] && adjustedPos <= seg[2];
               })?.[0]

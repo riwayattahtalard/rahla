@@ -16,13 +16,14 @@ The system transitions from external API dependencies to a fully self-hosted, lo
 ### 2. Data Synchronization (Automation)
 Two primary scripts manage the ecosystem:
 - **`sync_ayah_timings.js`**: Fetches 6,236 Ayah-level timing markers from Quran.com v4 API (Recitation ID 7).
+- **`sync_reciter_timings.js`**: An optimized, N+1 query-free script that fetches word-level timing data for multiple reciters concurrently (Mishary, Husary, AbdulBaset, Sudais) and upserts them into `ayah_audio_sync`.
 - **`sync_audio.js`**: Downloads the corresponding QDC-calibrated audio files, ensuring 1:1 parity with database timestamps.
 
 ### 3. Mobile Synchronization Engine
 The `QuranReaderScreen.js` has been logic-hardened for performance and precision:
 - **High-Precision Lookups**: Uses strict millisecond range comparisons (`position >= start && position <= end`) to find the active verse.
 - **Auto-Scroll**: Utilizes a `FlatList` ref to programmatically scroll the active Verse into focus at `viewPosition: 0.3`.
-- **Intro Calibration**: Implemented a "Basmala Header" with a specialized glow window to handle "Isti'adha" and "Basmala" formulas that precede the first official Verse.
+- **Reciter-Aware Offsets**: Intelligently applies custom audio offsets (`audio_offset_ms_s1` and `audio_offset_ms_sn`) depending on the reciter's specific audio characteristics (e.g., handling Sudais's natural Basmala vs. long Istiadha intros for other reciters).
 
 ---
 
