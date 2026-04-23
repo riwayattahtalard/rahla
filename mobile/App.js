@@ -32,6 +32,7 @@ import AudioStatsScreen from './src/screens/AudioStatsScreen';
 import { GardenScreen, CompassScreen } from './src/screens/InnovationScreens';
 import ARQiblaScreen from './src/screens/ARQiblaScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
+import PlannerScreen from './src/screens/PlannerScreen';
 
 
 
@@ -108,7 +109,8 @@ function MainTabs({ T, themeKey, setThemeKey, setIsAuthed }) {
           else if (route.name === 'Azkar') iconName = focused ? 'heart' : 'heart-outline';
           else if (route.name === 'Tasbih') iconName = focused ? 'disc' : 'disc-outline';
           else if (route.name === 'Qibla') iconName = focused ? 'compass' : 'compass-outline';
-          else if (route.name === 'More') iconName = focused ? 'apps' : 'apps-outline';
+          else if (route.name === 'Planner') iconName = focused ? 'calendar' : 'calendar-outline';
+          else if (route.name === 'Settings') iconName = focused ? 'settings' : 'settings-outline';
           return <Ionicons name={iconName} size={size} color={color} />;
         },
         tabBarActiveTintColor: T.accent,
@@ -135,10 +137,10 @@ function MainTabs({ T, themeKey, setThemeKey, setIsAuthed }) {
       <Tab.Screen name="Tasbih" options={{ tabBarLabel: t('tasbih') }}>
         {(props) => <TasbihScreen {...props} T={T} />}
       </Tab.Screen>
-      <Tab.Screen name="Qibla" options={{ tabBarLabel: t('qibla') }}>
-        {(props) => <QiblaScreen {...props} T={T} />}
+      <Tab.Screen name="Planner" options={{ tabBarLabel: 'Planner' }}>
+        {(props) => <PlannerScreen {...props} T={T} />}
       </Tab.Screen>
-      <Tab.Screen name="More" options={{ tabBarLabel: t('more') }}>
+      <Tab.Screen name="Settings" options={{ tabBarLabel: 'Settings' }}>
         {() => <MoreStack T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={setIsAuthed} />}
       </Tab.Screen>
     </Tab.Navigator>
@@ -230,6 +232,9 @@ export default function App() {
                       </Stack.Screen>
                       <Stack.Screen name="AudioStats">
                         {(props) => <AudioStatsScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="Planner">
+                        {(props) => <PlannerScreen {...props} T={T} />}
                       </Stack.Screen>
                     </Stack.Navigator>
                     <AudioPlayerBar T={T} />

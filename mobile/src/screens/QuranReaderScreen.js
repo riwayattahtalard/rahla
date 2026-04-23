@@ -12,6 +12,7 @@ import ReciterSelectionModal from '../components/ReciterSelectionModal';
 import LanguageSelectionModal from '../components/LanguageSelectionModal';
 import { CacheManager } from '../utils/CacheManager';
 import * as SecureStore from 'expo-secure-store';
+import TafsirModal from '../components/TafsirModal';
 
 
 export default function QuranReaderScreen({ T, navigation, route }) {
@@ -19,6 +20,11 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const { playTrack, stopPlayback, currentTrack, isPlaying, position, duration, selectedReciter } = useAudio();
   const [verses, setVerses] = useState([]);
   const [loading, setLoading] = useState(true);
+  
+  const [showTafsir, setShowTafsir] = useState(false);
+  const [tafsirLoading, setTafsirLoading] = useState(false);
+  const [selectedAyahForTafsir, setSelectedAyahForTafsir] = useState(null);
+  const [tafsirInsight, setTafsirInsight] = useState(null);
   const [showReciters, setShowReciters] = useState(false);
   const [showLanguages, setShowLanguages] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en');
@@ -107,6 +113,20 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     setSelectedLanguage(lang);
     await SecureStore.setItemAsync('selectedLanguage', lang);
     fetchContent(); // Reload content with new translation
+  };
+
+  const handleShowTafsir = async (ayah) => {
+    setSelectedAyahForTafsir(ayah.number_in_surah);
+    setShowTafsir(true);
+    setTafsirLoading(true);
+    try {
+      const insight = await api.getTafsir(ayah.surah_number, ayah.number_in_surah);
+      setTafsirInsight(insight);
+    } catch (e) {
+      console.log('Tafsir error:', e);
+    } finally {
+      setTafsirLoading(false);
+    }
   };
 
 
@@ -344,6 +364,31 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                 {v.translation || v.text_en}
               </Text>
 
+              {isActive && (
+                <View style={styles.verseActions}>
+                  <TouchableOpacity 
+                    onPress={() => handleShowTafsir(v)}
+                    style={[styles.actionChip, { backgroundColor: T.accent + '20' }]}
+                  >
+                    <Ionicons name="sparkles" size={14} color={T.accentDeep} />
+                    <Text style={[styles.actionChipText, { color: T.accentDeep }]}>REFLECT</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity 
+                    onPress={() => Alert.alert("Tajweed Analysis", "Recite this Ayah now to analyze your Tajweed. (Recording Interface initializing...)")}
+                    style={[styles.actionChip, { backgroundColor: T.accent + '20' }]}
+                  >
+                    <Ionicons name="mic" size={14} color={T.accentDeep} />
+                    <Text style={[styles.actionChipText, { color: T.accentDeep }]}>ANALYZE</Text>
+                  </TouchableOpacity>
+                  
+                  <TouchableOpacity style={[styles.actionChip, { backgroundColor: 'rgba(0,0,0,0.05)' }]}>
+                    <Ionicons name="share-outline" size={14} color={T.muted} />
+                    <Text style={[styles.actionChipText, { color: T.muted }]}>SHARE</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
 
             </View>
           );
@@ -367,6 +412,15 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         selectedId={selectedLanguage}
         onSelect={handleLanguageSelect}
         T={T}
+      />
+
+      <TafsirModal
+        visible={showTafsir}
+        onClose={() => setShowTafsir(false)}
+        insight={tafsirInsight}
+        loading={tafsirLoading}
+        T={T}
+        ayahNum={selectedAyahForTafsir}
       />
     </Page>
 
@@ -488,5 +542,24 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
     textAlign: 'center',
+  },
+  verseActions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 16,
+    paddingLeft: 40,
+  },
+  actionChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  actionChipText: {
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   }
 });

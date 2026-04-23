@@ -60,7 +60,8 @@ func (h *QuranHandler) GetSurahs(c *fiber.Ctx) error {
 func (h *QuranHandler) GetSurahContent(c *fiber.Ctx) error {
 	num, _ := strconv.Atoi(c.Params("number"))
 	lang := c.Query("lang", "en")
-	ayahs, err := h.useCase.GetSurahContent(num, lang)
+	reciterID, _ := strconv.Atoi(c.Query("reciter_id", "1"))
+	ayahs, err := h.useCase.GetSurahContent(num, lang, reciterID)
 	if err != nil {
 		return err
 	}
@@ -78,7 +79,8 @@ func (h *QuranHandler) GetJuzList(c *fiber.Ctx) error {
 func (h *QuranHandler) GetJuzContent(c *fiber.Ctx) error {
 	num, _ := strconv.Atoi(c.Params("number"))
 	lang := c.Query("lang", "en")
-	ayahs, err := h.useCase.GetJuzContent(num, lang)
+	reciterID, _ := strconv.Atoi(c.Query("reciter_id", "1"))
+	ayahs, err := h.useCase.GetJuzContent(num, lang, reciterID)
 	if err != nil {
 		return err
 	}

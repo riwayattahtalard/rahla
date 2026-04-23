@@ -128,6 +128,11 @@ func main() {
 	innovationUC := usecase.NewInnovationUsecase(innovationRepo)
 	http.NewInnovationHandler(protected, innovationUC)
 
+	// Phase 9: Transcendence Features
+	transcendenceRepo := postgres.NewTranscendenceRepository(database.DB)
+	transcendenceUC := usecase.NewTranscendenceUseCase(transcendenceRepo)
+	http.NewTranscendenceHandler(protected, transcendenceUC)
+
 
 
 

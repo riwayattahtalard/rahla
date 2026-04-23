@@ -37,7 +37,12 @@ export default function ProfileScreen({ T, navigation }) {
                 <Ionicons name="chevron-back" size={24} color={T.ink} />
             </TouchableOpacity>
             <Text style={[styles.headerTitle, { color: T.ink }]}>Spiritual Profile</Text>
-            <View style={{ width: 40 }} />
+            <TouchableOpacity 
+              onPress={() => navigation.navigate('Tabs', { screen: 'Settings' })}
+              style={styles.backBtn}
+            >
+                <Ionicons name="settings-outline" size={22} color={T.ink} />
+            </TouchableOpacity>
         </View>
 
         <View style={styles.hero}>

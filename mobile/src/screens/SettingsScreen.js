@@ -164,11 +164,11 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
   }
 
   return (
-    <Page T={T} pad={false}>
+    <Page T={T} pad={false} scroll={false}>
       <View style={styles.topBar}>
         <View>
-          <Text style={[styles.topTitle, { color: T.ink }]}>Settings</Text>
-          <Text style={[styles.topArabic, { color: T.muted }]}>الإعدادات</Text>
+          <Text style={[styles.topTitle, { color: T.ink }]}>Control Center</Text>
+          <Text style={[styles.topArabic, { color: T.muted }]}>مركز التحكم</Text>
         </View>
       </View>
 
@@ -190,112 +190,93 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           </TouchableOpacity>
         </View>
 
-        {/* Location Section */}
+        {/* App Configuration Block */}
         <View style={styles.section}>
-          <Text style={[styles.label, { color: T.muted }]}>PRAYER LOCATION</Text>
+          <Text style={[styles.label, { color: T.muted }]}>APP CONFIGURATION</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             
-            <TouchableOpacity 
-              onPress={() => setShowCountryModal(true)} 
-              style={[styles.selectorBtn, { borderColor: T.hairlineStrong, marginBottom: 12 }]}
-            >
-              <View style={styles.selectorMain}>
-                <Ionicons name="globe-outline" size={18} color={T.muted} />
-                <Text style={[styles.selectorValue, { color: country ? T.ink : T.muted }]}>
-                  {country || 'Select Country'}
-                </Text>
-              </View>
-              <Ionicons name="chevron-down" size={16} color={T.muted} />
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              onPress={() => country ? setShowCityModal(true) : Alert.alert('Selection Required', 'Please select a country first.')} 
-              style={[styles.selectorBtn, { borderColor: T.hairlineStrong, opacity: country ? 1 : 0.5, marginBottom: 16 }]}
-            >
-              <View style={styles.selectorMain}>
-                <Ionicons name="location-outline" size={18} color={T.muted} />
-                <Text style={[styles.selectorValue, { color: city ? T.ink : T.muted }]}>
-                  {city || 'Select City'}
-                </Text>
-              </View>
-              <Ionicons name="chevron-down" size={16} color={T.muted} />
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              onPress={handleSave} 
-              disabled={saving}
-              style={[styles.saveBtn, { backgroundColor: T.accent }]}
-            >
-              {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Update Location</Text>}
-            </TouchableOpacity>
-          </View>
-
-          {/* Manual Fallback Section */}
-          <View style={{ marginTop: 12, paddingHorizontal: 4 }}>
-              <Text style={{ fontSize: 10, color: T.muted, marginBottom: 8 }}>DIFFICULTY FINDING YOUR CITY?</Text>
-              <TextInput 
-                placeholder="Enter Manually: City, Country"
-                placeholderTextColor={T.muted}
-                style={[styles.manualInput, { backgroundColor: T.surface, borderColor: T.hairline, color: T.ink }]}
-                onChangeText={(val) => {
-                    if (val.includes(',')) {
-                        const parts = val.split(',');
-                        if (parts.length >= 2) {
-                            setCity(parts[0].trim());
-                            setCountry(parts[1].trim());
-                        }
-                    }
-                }}
-              />
-          </View>
-        </View>
-
-        {/* Language Picker */}
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: T.muted }]}>{t('language').toUpperCase()}</Text>
-          <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-            <View style={styles.langRow}>
-              {[
-                { k: 'en', label: 'English' },
-                { k: 'fr', label: 'Français' },
-                { k: 'ar', label: 'العربية' },
-              ].map(l => (
+            {/* Location */}
+            <View style={{ marginBottom: 20 }}>
+                <Text style={[styles.innerLabel, { color: T.muted }]}>PRAYER LOCATION</Text>
                 <TouchableOpacity 
-                  key={l.k} 
-                  onPress={() => changeLanguage(l.k)} 
-                  style={[
-                    styles.langItem, 
-                    { backgroundColor: lang === l.k ? T.accent : 'transparent', borderColor: T.hairlineStrong }
-                  ]}
+                onPress={() => setShowCountryModal(true)} 
+                style={[styles.selectorBtn, { borderColor: T.hairlineStrong, marginBottom: 8 }]}
                 >
-                  <Text style={[
-                     styles.langText, 
-                     { color: lang === l.k ? '#fff' : T.ink, fontWeight: lang === l.k ? '700' : '500' }
-                  ]}>
-                    {l.label}
-                  </Text>
+                <View style={styles.selectorMain}>
+                    <Ionicons name="globe-outline" size={18} color={T.muted} />
+                    <Text style={[styles.selectorValue, { color: country ? T.ink : T.muted }]}>
+                    {country || 'Select Country'}
+                    </Text>
+                </View>
+                <Ionicons name="chevron-down" size={16} color={T.muted} />
                 </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        </View>
 
-        {/* Theme Picker */}
-        <View style={styles.section}>
-          <Text style={[styles.label, { color: T.muted }]}>THEME</Text>
-          <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-            <View style={styles.themeRow}>
-              {themes.map(t => (
-                <TouchableOpacity key={t.k} onPress={() => setThemeKey(t.k)} style={styles.themeItem}>
-                  <View style={[
-                    styles.colorCircle, 
-                    { backgroundColor: t.color, borderColor: themeKey === t.k ? T.accent : 'transparent' }
-                  ]} />
-                  <Text style={[styles.themeName, { color: themeKey === t.k ? T.ink : T.muted, fontWeight: themeKey === t.k ? '600' : '500' }]}>
-                    {t.k.charAt(0).toUpperCase() + t.k.slice(1)}
-                  </Text>
+                <TouchableOpacity 
+                onPress={() => country ? setShowCityModal(true) : Alert.alert('Selection Required', 'Please select a country first.')} 
+                style={[styles.selectorBtn, { borderColor: T.hairlineStrong, opacity: country ? 1 : 0.5, marginBottom: 12 }]}
+                >
+                <View style={styles.selectorMain}>
+                    <Ionicons name="location-outline" size={18} color={T.muted} />
+                    <Text style={[styles.selectorValue, { color: city ? T.ink : T.muted }]}>
+                    {city || 'Select City'}
+                    </Text>
+                </View>
+                <Ionicons name="chevron-down" size={16} color={T.muted} />
                 </TouchableOpacity>
-              ))}
+
+                <TouchableOpacity 
+                onPress={handleSave} 
+                disabled={saving}
+                style={[styles.saveBtn, { backgroundColor: T.accent }]}
+                >
+                {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Update Location</Text>}
+                </TouchableOpacity>
+            </View>
+
+            {/* Language */}
+            <View style={{ marginBottom: 20, borderTopWidth: 1, borderTopColor: T.hairline, paddingTop: 20 }}>
+                <Text style={[styles.innerLabel, { color: T.muted }]}>INTERFACE LANGUAGE</Text>
+                <View style={styles.langRow}>
+                {[
+                    { k: 'en', label: 'English' },
+                    { k: 'fr', label: 'Français' },
+                    { k: 'ar', label: 'العربية' },
+                ].map(l => (
+                    <TouchableOpacity 
+                    key={l.k} 
+                    onPress={() => changeLanguage(l.k)} 
+                    style={[
+                        styles.langItem, 
+                        { backgroundColor: lang === l.k ? T.accent : 'transparent', borderColor: T.hairlineStrong }
+                    ]}
+                    >
+                    <Text style={[
+                        styles.langText, 
+                        { color: lang === l.k ? '#fff' : T.ink, fontWeight: lang === l.k ? '700' : '500' }
+                    ]}>
+                        {l.label}
+                    </Text>
+                    </TouchableOpacity>
+                ))}
+                </View>
+            </View>
+
+            {/* Theme */}
+            <View style={{ borderTopWidth: 1, borderTopColor: T.hairline, paddingTop: 20 }}>
+                <Text style={[styles.innerLabel, { color: T.muted }]}>VISUAL THEME</Text>
+                <View style={styles.themeRow}>
+                {themes.map(t => (
+                    <TouchableOpacity key={t.k} onPress={() => setThemeKey(t.k)} style={styles.themeItem}>
+                    <View style={[
+                        styles.colorCircle, 
+                        { backgroundColor: t.color, borderColor: themeKey === t.k ? T.accent : 'transparent' }
+                    ]} />
+                    <Text style={[styles.themeName, { color: themeKey === t.k ? T.ink : T.muted, fontWeight: themeKey === t.k ? '600' : '500' }]}>
+                        {t.k.charAt(0).toUpperCase() + t.k.slice(1)}
+                    </Text>
+                    </TouchableOpacity>
+                ))}
+                </View>
             </View>
           </View>
         </View>
@@ -305,6 +286,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           <Text style={[styles.label, { color: T.muted }]}>SPIRITUAL ECOSYSTEM</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
             {[
+              { label: 'Spiritual Planner', icon: 'calendar-outline', to: 'Planner' },
               { label: 'Spiritual Journey', icon: 'trail-sign-outline', to: 'Journey' },
               { label: 'Spiritual Circles', icon: 'people-outline', to: 'Circles' },
               { label: 'Monthly Recap', icon: 'calendar-outline', to: 'MonthlyRecap' },
@@ -390,6 +372,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 8,
     paddingHorizontal: 4,
+  },
+  innerLabel: {
+    fontSize: 9,
+    letterSpacing: 1,
+    fontWeight: '700',
+    marginBottom: 10,
   },
   box: {
     borderRadius: 16,

@@ -118,9 +118,9 @@ export const api = {
     }
   },
   
-  getAyahs: async (number, lang = 'en') => {
+  getAyahs: async (number, lang = 'en', reciterId = 1) => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/surahs/${number}?lang=${lang}`, { headers: await getHeaders() });
+      const response = await fetch(`${BASE_URL}/quran/surahs/${number}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching ayahs:', error);
@@ -138,9 +138,9 @@ export const api = {
     }
   },
 
-  getJuzContent: async (number, lang = 'en') => {
+  getJuzContent: async (number, lang = 'en', reciterId = 1) => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/juz/${number}?lang=${lang}`, { headers: await getHeaders() });
+      const response = await fetch(`${BASE_URL}/quran/juz/${number}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching juz content:', error);
@@ -591,6 +591,75 @@ export const api = {
       });
     } catch (error) {
       console.log('Pulse error:', error);
+    }
+  },
+
+  // Phase 9: Transcendence Methods
+  getHabits: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/transcendence/habits`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching habits:', error);
+      return [];
+    }
+  },
+
+  addHabit: async (habit) => {
+    try {
+      const response = await fetch(`${BASE_URL}/transcendence/habits`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify(habit)
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Error adding habit:', error);
+      throw error;
+    }
+  },
+
+  logHabit: async (habitId, value = 1) => {
+    try {
+      await fetch(`${BASE_URL}/transcendence/habits/log`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ habit_id: habitId, value })
+      });
+    } catch (error) {
+      console.error('Error logging habit:', error);
+    }
+  },
+
+  getTafsir: async (surah, ayah) => {
+    try {
+      const response = await fetch(`${BASE_URL}/transcendence/tafsir/${surah}/${ayah}`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching tafsir:', error);
+      return { insight: 'Reflection currently unavailable. Please try again later.' };
+    }
+  },
+
+  getPulseStats: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/transcendence/pulse`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching pulse stats:', error);
+      return {};
+    }
+  },
+
+  triggerPulse: async (type, value = 1, country = 'Unknown') => {
+    try {
+      await fetch(`${BASE_URL}/transcendence/pulse`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ type, value, country })
+      });
+    } catch (error) {
+      console.log('Pulse trigger error:', error);
     }
   },
 };

@@ -16,12 +16,12 @@ func (u *quranUseCase) GetAllSurahs() ([]domain.Surah, error) {
 	return u.repo.GetSurahs()
 }
 
-func (u *quranUseCase) GetSurahContent(number int, lang string) ([]domain.Ayah, error) {
-	return u.repo.GetAyahsBySurah(number, lang)
+func (u *quranUseCase) GetSurahContent(number int, lang string, reciterID int) ([]domain.Ayah, error) {
+	return u.repo.GetAyahsBySurah(number, lang, reciterID)
 }
 
-func (u *quranUseCase) GetJuzContent(number int, lang string) ([]domain.Ayah, error) {
-	return u.repo.GetAyahsByJuz(number, lang)
+func (u *quranUseCase) GetJuzContent(number int, lang string, reciterID int) ([]domain.Ayah, error) {
+	return u.repo.GetAyahsByJuz(number, lang, reciterID)
 }
 
 

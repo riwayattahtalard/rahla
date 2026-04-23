@@ -51,8 +51,8 @@ type LanguageStat struct {
 
 type QuranRepository interface {
 	GetSurahs() ([]Surah, error)
-	GetAyahsBySurah(surahNumber int, lang string) ([]Ayah, error)
-	GetAyahsByJuz(juzNumber int, lang string) ([]Ayah, error)
+	GetAyahsBySurah(surahNumber int, lang string, reciterID int) ([]Ayah, error)
+	GetAyahsByJuz(juzNumber int, lang string, reciterID int) ([]Ayah, error)
 	GetJuzList() ([]Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]Bookmark, error)
@@ -72,8 +72,8 @@ type QuranRepository interface {
 
 type QuranUseCase interface {
 	GetAllSurahs() ([]Surah, error)
-	GetSurahContent(number int, lang string) ([]Ayah, error)
-	GetJuzContent(number int, lang string) ([]Ayah, error)
+	GetSurahContent(number int, lang string, reciterID int) ([]Ayah, error)
+	GetJuzContent(number int, lang string, reciterID int) ([]Ayah, error)
 	GetJuzList() ([]Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]Bookmark, error)

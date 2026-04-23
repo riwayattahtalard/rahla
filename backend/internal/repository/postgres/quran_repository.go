@@ -32,20 +32,22 @@ func (r *quranRepository) GetSurahs() ([]domain.Surah, error) {
 	return surahs, nil
 }
 
-func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string) ([]domain.Ayah, error) {
+func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string, reciterID int) ([]domain.Ayah, error) {
 	if lang == "" {
 		lang = "en"
 	}
 	query := `
 		SELECT a.id, a.surah_number, a.number_in_surah, a.text_ar, a.text_en, 
 		       COALESCE(t.translation_text, a.text_en) as translation,
-		       a.juz_number, a.audio_timestamp_start, a.audio_timestamp_end, a.word_timings 
+		       a.juz_number, 
+		       s.timestamp_start, s.timestamp_end, s.word_timings 
 		FROM ayahs a
 		LEFT JOIN translations t ON t.ayah_id = a.id AND t.language_code = $2
+		LEFT JOIN ayah_audio_sync s ON s.ayah_id = a.id AND s.reciter_id = $3
 		WHERE a.surah_number = $1 
 		ORDER BY a.number_in_surah`
 	
-	rows, err := r.db.Query(query, surahNumber, lang)
+	rows, err := r.db.Query(query, surahNumber, lang, reciterID)
 	if err != nil {
 		return nil, err
 	}
@@ -66,20 +68,22 @@ func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string) ([]domai
 	return ayahs, nil
 }
 
-func (r *quranRepository) GetAyahsByJuz(juzNumber int, lang string) ([]domain.Ayah, error) {
+func (r *quranRepository) GetAyahsByJuz(juzNumber int, lang string, reciterID int) ([]domain.Ayah, error) {
 	if lang == "" {
 		lang = "en"
 	}
 	query := `
 		SELECT a.id, a.surah_number, a.number_in_surah, a.text_ar, a.text_en, 
 		       COALESCE(t.translation_text, a.text_en) as translation,
-		       a.juz_number, a.audio_timestamp_start, a.audio_timestamp_end, a.word_timings 
+		       a.juz_number, 
+		       s.timestamp_start, s.timestamp_end, s.word_timings 
 		FROM ayahs a
 		LEFT JOIN translations t ON t.ayah_id = a.id AND t.language_code = $2
+		LEFT JOIN ayah_audio_sync s ON s.ayah_id = a.id AND s.reciter_id = $3
 		WHERE a.juz_number = $1 
 		ORDER BY a.surah_number, a.number_in_surah`
 
-	rows, err := r.db.Query(query, juzNumber, lang)
+	rows, err := r.db.Query(query, juzNumber, lang, reciterID)
 	if err != nil {
 		return nil, err
 	}

@@ -8,6 +8,8 @@ import { useFocusEffect } from '@react-navigation/native';
 import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
 
+import { UmmahPulse } from '../components/UmmahPulse';
+
 const { width } = Dimensions.get('window');
 
 const PRAYER_NAMES = {
@@ -141,7 +143,7 @@ export default function HomeScreen({ T, navigation }) {
   }
 
   return (
-    <Page T={T} pad={false}>
+    <Page T={T} pad={false} scroll={false}>
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Header */}
         <Animated.View style={[styles.header, { opacity: fade1, transform: [{ translateY: fade1.interpolate({ inputRange:[0,1], outputRange:[10,0] }) }] }]}>
@@ -218,6 +220,11 @@ export default function HomeScreen({ T, navigation }) {
           </ScrollView>
         </Animated.View>
 
+        {/* Ummah Pulse */}
+        <Animated.View style={{ opacity: fade2 }}>
+           <UmmahPulse T={T} t={t} lang={lang} />
+        </Animated.View>
+
         {/* Category Grid */}
         <Animated.View style={[styles.gridSection, { opacity: fade3, transform: [{ translateY: fade3.interpolate({ inputRange:[0,1], outputRange:[20,0] }) }] }]}>
           <View style={styles.gridHeader}>
@@ -279,6 +286,13 @@ export default function HomeScreen({ T, navigation }) {
                 color="#FF9800" 
                 T={T} 
                 onPress={() => navigation.navigate('ARQibla')} 
+              />
+              <InnovationCard 
+                label="Planner" 
+                icon="calendar" 
+                color="#9C27B0" 
+                T={T} 
+                onPress={() => navigation.navigate('Planner')} 
               />
            </View>
         </Animated.View>
