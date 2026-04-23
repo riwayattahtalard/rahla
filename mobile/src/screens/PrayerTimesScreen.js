@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, Platform, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import * as Haptics from 'expo-haptics';
 import { Page } from '../theme';
+
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
@@ -14,7 +16,9 @@ export default function PrayerTimesScreen({ T }) {
   const [remindersEnabled, setRemindersEnabled] = useState(true);
 
   const toggleReminders = async () => {
+    Haptics.selectionAsync();
     const newState = !remindersEnabled;
+
     
     if (newState) {
       const granted = await NotificationService.requestPermissions();
@@ -125,10 +129,12 @@ export default function PrayerTimesScreen({ T }) {
           </Text>
           <Text style={[styles.hijriText, { color: T.muted }]}>{hijri}</Text>
         </View>
-        <TouchableOpacity onPress={fetchData} style={[styles.todayBtn, { borderColor: T.hairlineStrong }]}>
+        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); fetchData(); }} style={[styles.todayBtn, { borderColor: T.hairlineStrong }]}>
           <Text style={[styles.todayText, { color: T.ink }]}>Refresh</Text>
         </TouchableOpacity>
       </View>
+
+
 
       {/* Times List */}
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>

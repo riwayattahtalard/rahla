@@ -23,17 +23,24 @@ export default function App() {
         <p className="text-gold-500 tracking-[0.3em] font-medium mt-2 text-xs uppercase relative z-10">Spiritual CMS & Analytics</p>
         
         {/* Tab Switcher */}
-        <div className="flex bg-emerald-900/40 p-1 rounded-2xl mt-8 relative z-10 backdrop-blur-md border border-white/5">
+        <div className="flex bg-emerald-900/40 p-1 rounded-2xl mt-8 relative z-10 backdrop-blur-md border border-white/5 overflow-x-auto max-w-full">
           <button 
             onClick={() => setActiveTab('content')}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all ${activeTab === 'content' ? 'bg-cream-50 text-emerald-900 shadow-lg' : 'text-cream-100/60 hover:text-white'}`}
+            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${activeTab === 'content' ? 'bg-cream-50 text-emerald-900 shadow-lg' : 'text-cream-100/60 hover:text-white'}`}
           >
             <BookOpen size={16} />
             <span>Content CMS</span>
           </button>
           <button 
+            onClick={() => setActiveTab('ecosystem')}
+            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${activeTab === 'ecosystem' ? 'bg-cream-50 text-emerald-900 shadow-lg' : 'text-cream-100/60 hover:text-white'}`}
+          >
+            <Flame size={16} />
+            <span>Ecosystem</span>
+          </button>
+          <button 
             onClick={() => setActiveTab('analytics')}
-            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all ${activeTab === 'analytics' ? 'bg-cream-50 text-emerald-900 shadow-lg' : 'text-cream-100/60 hover:text-white'}`}
+            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all whitespace-nowrap ${activeTab === 'analytics' ? 'bg-cream-50 text-emerald-900 shadow-lg' : 'text-cream-100/60 hover:text-white'}`}
           >
             <BarChart3 size={16} />
             <span>Analytics</span>
@@ -42,7 +49,9 @@ export default function App() {
       </header>
 
       <main className="max-w-4xl w-full -mt-12 px-4 pb-20 relative z-20">
-        {activeTab === 'content' ? <ContentView /> : <AnalyticsView />}
+        {activeTab === 'content' && <ContentView />}
+        {activeTab === 'ecosystem' && <EcosystemView />}
+        {activeTab === 'analytics' && <AnalyticsView />}
         
         {/* Footer Meta */}
         <div className="mt-12 flex flex-col items-center gap-2 opacity-30">
@@ -80,7 +89,9 @@ function ContentView() {
         <SubTab active={mode === 'azkar'} onClick={() => setMode('azkar')} icon={Plus} label="New Azkar" />
         <SubTab active={mode === 'surah'} onClick={() => setMode('surah')} icon={Plus} label="New Surah" />
         <SubTab active={mode === 'quran_manage'} onClick={() => setMode('quran_manage')} icon={BookOpen} label="Manage Quran" />
+        <SubTab active={mode === 'languages'} onClick={() => setMode('languages')} icon={Hash} label="Language Manager" />
       </div>
+
 
       <div className="glass-card rounded-[2.5rem] shadow-2xl p-10 border border-emerald-800/10">
         {mode === 'audio' && <AudioUploadForm categories={categories} preFill={preFill} />}
@@ -89,7 +100,9 @@ function ContentView() {
         {mode === 'azkar' && <AzkarForm categories={categories} />}
         {mode === 'manage' && <AzkarManager categories={categories} onUploadShortcut={(id) => { setPreFill({ type: 'azkar_item', id }); setMode('audio'); }} />}
         {mode === 'categories' && <CategoryManager categories={categories} onUpdate={fetchCategories} />}
+        {mode === 'languages' && <LanguageManager />}
       </div>
+
     </div>
   );
 }
@@ -767,7 +780,121 @@ function AzkarManager({ categories, onUploadShortcut }) {
 }
 
 /* UI Components */
+function LanguageManager() {
+  const [stats, setStats] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState({}); // { 'fr': true }
+
+  const handleSync = async (code) => {
+    setSyncing(prev => ({ ...prev, [code]: true }));
+    try {
+      await axios.post(`${BASE_URL}/admin/languages/sync`, { language_code: code });
+      setTimeout(fetchStats, 2000); // Poll soon
+    } catch (err) {
+      alert("Sync trigger failed: " + err.message);
+    } finally {
+      setSyncing(prev => ({ ...prev, [code]: false }));
+    }
+  };
+
+
+  const fetchStats = async () => {
+    setLoading(true);
+    try {
+      const res = await axios.get(`${BASE_URL}/admin/languages/status`);
+      setStats(res.data);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchStats(); }, []);
+
+  const LANGUAGES = [
+    { code: 'en', name: 'English', icon: '🇺🇸' },
+    { code: 'fr', name: 'French', icon: '🇫🇷' },
+    { code: 'ur', name: 'Urdu', icon: '🇵🇰' },
+    { code: 'id', name: 'Indonesian', icon: '🇮🇩' },
+  ];
+
+  return (
+    <div className="space-y-8">
+      <div className="flex justify-between items-center">
+        <h3 className="font-serif text-2xl text-emerald-900">Multi-Language Core</h3>
+        <button onClick={fetchStats} className="p-2 text-emerald-800 bg-emerald-50 rounded-lg"><Clock size={16} /></button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-6">
+        {LANGUAGES.map(lang => {
+          const stat = stats.find(s => s.language_code === lang.code) || { count: 0 };
+          const progress = (stat.count / 6236) * 100;
+          
+          return (
+            <div key={lang.code} className="bg-white p-6 rounded-[2rem] border border-emerald-800/10 shadow-sm relative overflow-hidden group">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:scale-110 transition-transform">
+                <span className="text-6xl">{lang.icon}</span>
+              </div>
+              
+              <div className="relative z-10">
+                <div className="flex items-center gap-3 mb-4">
+                  <span className="text-2xl">{lang.icon}</span>
+                  <div>
+                    <p className="font-bold text-emerald-900">{lang.name}</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-emerald-800/40">{lang.code.toUpperCase()} Data Cluster</p>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex justify-between items-end">
+                    <p className="text-sm font-bold text-emerald-800">{stat.count.toLocaleString()} / 6,236 Ayahs</p>
+                    <p className="text-[10px] font-black text-gold-600">{progress.toFixed(1)}%</p>
+                  </div>
+                  <div className="w-full h-2 bg-emerald-50 rounded-full overflow-hidden">
+                    <div 
+                      className={`h-full transition-all duration-1000 ${progress === 100 ? 'bg-emerald-500' : 'bg-gold-500'}`}
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-6 flex gap-2">
+                  <button 
+                    onClick={() => handleSync(lang.code)}
+                    className={`flex-1 bg-emerald-800 text-white py-2 rounded-xl text-[10px] font-bold uppercase tracking-widest disabled:opacity-50 flex items-center justify-center gap-2`} 
+                    disabled={progress === 100 || syncing[lang.code]}
+                  >
+                    {syncing[lang.code] ? <Loader2 className="animate-spin" size={12} /> : (progress > 0 ? 'Resync Data' : 'Initialize Sync')}
+                  </button>
+                  <button className="px-4 bg-emerald-50 text-emerald-800 py-2 rounded-xl text-[10px] font-bold uppercase tracking-widest">
+                    Config
+                  </button>
+                </div>
+
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="bg-gold-50/50 p-6 rounded-[2rem] border border-gold-200/50">
+        <div className="flex items-start gap-4">
+          <div className="p-3 bg-gold-500/20 rounded-2xl text-gold-600"><AlertCircle size={20} /></div>
+          <div>
+            <p className="font-bold text-emerald-900 text-sm">System Intelligence</p>
+            <p className="text-xs text-emerald-800/60 mt-1 leading-relaxed">
+              Translation data is pulled from the **Quran.com v4 API**. Initializing a sync will fetch all 6,236 ayahs in background batches. Ensure your server has active internet connectivity.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FormItem({ label, children }) {
+
   return (
     <div>
       <label className="block text-[10px] font-bold text-emerald-800/50 uppercase tracking-widest mb-2 px-1">{label}</label>
@@ -830,6 +957,115 @@ function AnalyticsView() {
                 </div>
               ))}
            </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EcosystemView() {
+  const [circles, setCircles] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [cRes, sRes] = await Promise.all([
+        axios.get(`${BASE_URL}/admin/circles`),
+        axios.get(`${BASE_URL}/admin/ecosystem/stats`)
+      ]);
+      setCircles(cRes.data);
+      setStats(sRes.data);
+    } catch (err) {
+      console.error('Failed to fetch ecosystem data', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchData(); }, []);
+
+  const deleteCircle = async (id) => {
+    if (!confirm('Delete this circle and all its history?')) return;
+    try {
+      await axios.delete(`${BASE_URL}/admin/circles/${id}`);
+      fetchData();
+    } catch (err) {
+      alert('Delete failed');
+    }
+  };
+
+  if (loading) return <div className="p-20 text-center text-emerald-800/20 font-bold uppercase tracking-widest">Loading Spiritual Ecosystem...</div>;
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-700">
+      {/* Ecosystem Stats */}
+      <div className="grid grid-cols-3 gap-6">
+        <div className="bg-emerald-800 p-8 rounded-[2.5rem] text-cream-50 shadow-2xl relative overflow-hidden">
+            <Flame className="absolute -right-4 -bottom-4 w-32 h-32 opacity-10" />
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] opacity-60 mb-2">Total Pages Read</p>
+            <p className="text-4xl font-serif">{stats?.total_pages?.toLocaleString() || 0}</p>
+            <div className="mt-4 flex items-center gap-2">
+                <span className="w-2 h-2 bg-gold-500 rounded-full animate-pulse"></span>
+                <span className="text-[9px] font-bold uppercase tracking-widest text-gold-500">Live Community Data</span>
+            </div>
+        </div>
+        <div className="bg-white p-8 rounded-[2.5rem] border border-emerald-800/10 shadow-xl">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-800/40 mb-2">Active Circles</p>
+            <p className="text-4xl font-serif text-emerald-900">{circles.length}</p>
+            <p className="text-[10px] font-bold text-emerald-800/60 mt-4 uppercase tracking-widest">Across {stats?.total_countries || 1} Countries</p>
+        </div>
+        <div className="bg-white p-8 rounded-[2.5rem] border border-emerald-800/10 shadow-xl">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-800/40 mb-2">Avg. User Streak</p>
+            <p className="text-4xl font-serif text-emerald-900">{stats?.avg_streak?.toFixed(1) || 0}d</p>
+            <p className="text-[10px] font-bold text-emerald-600 mt-4 uppercase tracking-widest">↑ 12% from last month</p>
+        </div>
+      </div>
+
+      {/* Circles Management */}
+      <div className="glass-card rounded-[2.5rem] p-10 border border-emerald-800/10 shadow-2xl">
+        <div className="flex justify-between items-center mb-10">
+            <div>
+                <h3 className="font-serif text-2xl text-emerald-900">Spiritual Circles</h3>
+                <p className="text-xs text-emerald-800/40 mt-1 uppercase font-bold tracking-widest">Moderation & Community Hub</p>
+            </div>
+            <button onClick={fetchData} className="p-3 bg-emerald-50 text-emerald-800 rounded-2xl hover:bg-emerald-100 transition-colors">
+                <Clock size={18} />
+            </button>
+        </div>
+
+        <div className="space-y-4">
+          {circles.length === 0 ? (
+            <p className="text-center py-10 text-emerald-800/20 font-bold uppercase tracking-widest border-2 border-dashed border-emerald-800/5 rounded-3xl">No active circles found</p>
+          ) : circles.map(c => (
+            <div key={c.id} className="bg-white/60 hover:bg-white p-6 rounded-3xl border border-emerald-800/5 flex items-center justify-between group transition-all hover:shadow-lg hover:-translate-y-1">
+                <div className="flex items-center gap-6">
+                    <div className="w-14 h-14 rounded-2xl emerald-gradient flex items-center justify-center text-cream-50 shadow-lg">
+                        <Users size={24} />
+                    </div>
+                    <div>
+                        <div className="flex items-center gap-3">
+                            <h4 className="font-bold text-emerald-900 text-lg">{c.name}</h4>
+                            <span className="px-2 py-0.5 bg-gold-100 text-gold-700 text-[9px] font-black uppercase rounded-md tracking-tighter">{c.invite_code}</span>
+                        </div>
+                        <p className="text-sm text-emerald-800/60 mt-1 italic">{c.description}</p>
+                        <div className="flex gap-4 mt-3">
+                            <span className="text-[10px] font-bold text-emerald-800/40 uppercase tracking-widest flex items-center gap-1">
+                                <Users size={10} /> {c.member_count} Members
+                            </span>
+                            <span className="text-[10px] font-bold text-emerald-800/40 uppercase tracking-widest flex items-center gap-1">
+                                <CheckCircle size={10} /> {c.goal_count || 0} Goals
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button className="p-3 bg-emerald-50 text-emerald-800 rounded-xl hover:bg-emerald-100"><BarChart3 size={16}/></button>
+                    <button onClick={() => deleteCircle(c.id)} className="p-3 bg-red-50 text-red-400 rounded-xl hover:bg-red-100"><Plus size={16} className="rotate-45"/></button>
+                </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>

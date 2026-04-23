@@ -16,13 +16,14 @@ func (u *quranUseCase) GetAllSurahs() ([]domain.Surah, error) {
 	return u.repo.GetSurahs()
 }
 
-func (u *quranUseCase) GetSurahContent(number int) ([]domain.Ayah, error) {
-	return u.repo.GetAyahsBySurah(number)
+func (u *quranUseCase) GetSurahContent(number int, lang string) ([]domain.Ayah, error) {
+	return u.repo.GetAyahsBySurah(number, lang)
 }
 
-func (u *quranUseCase) GetJuzContent(number int) ([]domain.Ayah, error) {
-	return u.repo.GetAyahsByJuz(number)
+func (u *quranUseCase) GetJuzContent(number int, lang string) ([]domain.Ayah, error) {
+	return u.repo.GetAyahsByJuz(number, lang)
 }
+
 
 func (u *quranUseCase) GetJuzList() ([]domain.Juz, error) {
 	return u.repo.GetJuzList()
@@ -58,4 +59,12 @@ func (u *quranUseCase) UpdateAyah(a *domain.Ayah) error {
 
 func (u *quranUseCase) DeleteAyah(id int) error {
 	return u.repo.DeleteAyah(id)
+}
+
+func (u *quranUseCase) GetProgress(userID string) (*domain.QuranProgress, error) {
+	return u.repo.GetProgress(userID)
+}
+
+func (u *quranUseCase) UpdateProgress(p *domain.QuranProgress) error {
+	return u.repo.UpdateProgress(p)
 }

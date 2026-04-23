@@ -1,7 +1,12 @@
 import React, { createContext, useState, useContext, useRef, useEffect } from 'react';
 import { Audio } from 'expo-av';
 
+import * as SecureStore from 'expo-secure-store';
+import { CacheManager } from '../utils/CacheManager';
+import { api } from '../api';
+
 const AudioContext = createContext();
+
 
 export const AudioProvider = ({ children }) => {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -10,9 +15,19 @@ export const AudioProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [selectedReciter, setSelectedReciter] = useState(null); // { id, name, slug }
   const soundRef = useRef(null);
 
   useEffect(() => {
+    // Load saved reciter
+    const loadReciter = async () => {
+      try {
+        const saved = await SecureStore.getItemAsync('selectedReciter');
+        if (saved) setSelectedReciter(JSON.parse(saved));
+      } catch (e) {}
+    };
+    loadReciter();
+
     Audio.setAudioModeAsync({
       allowsRecordingIOS: false,
       staysActiveInBackground: true,
@@ -28,6 +43,12 @@ export const AudioProvider = ({ children }) => {
     };
   }, []);
 
+  const changeReciter = async (reciter) => {
+    setSelectedReciter(reciter);
+    await SecureStore.setItemAsync('selectedReciter', JSON.stringify(reciter));
+  };
+
+
   const onPlaybackStatusUpdate = (status) => {
     if (status.isLoaded) {
       setPosition(status.positionMillis || 0);
@@ -35,17 +56,27 @@ export const AudioProvider = ({ children }) => {
       if (status.didJustFinish) {
         setIsPlaying(false);
         setPosition(0);
+        // Log completion for badges
+        if (currentTrack?.id) {
+           api.logEvent('complete_audio', 'surah', currentTrack.id);
+        }
       }
     }
   };
 
-  const playTrack = async (url, title, subtitle) => {
+
+  const playTrack = async (url, title, subtitle, startPositionMillis = 0, id = '') => {
     try {
+
       let fullUrl = url;
       if (url && url.startsWith('/')) {
         const BASE_IP = 'http://192.168.100.37:8080'; 
         fullUrl = `${BASE_IP}${url}`;
       }
+
+      // Check Cache
+      const cachedUri = await CacheManager.isCached(fullUrl);
+      const audioUri = cachedUri ? CacheManager.getLocalPath(fullUrl) : fullUrl;
 
       if (currentTrack?.url === fullUrl && soundRef.current) {
         togglePlayback();
@@ -57,13 +88,15 @@ export const AudioProvider = ({ children }) => {
       }
 
       setIsLoading(true);
-      setCurrentTrack({ url: fullUrl, title, subtitle });
+      setCurrentTrack({ id, url: fullUrl, localUri: cachedUri ? audioUri : null, title, subtitle });
       
       const { sound } = await Audio.Sound.createAsync(
-        { uri: fullUrl },
-        { shouldPlay: true, isMuted },
+
+        { uri: audioUri },
+        { shouldPlay: true, isMuted, positionMillis: startPositionMillis },
         onPlaybackStatusUpdate
       );
+
       
       soundRef.current = sound;
       setIsPlaying(true);
@@ -116,11 +149,14 @@ export const AudioProvider = ({ children }) => {
       isLoading,
       position,
       duration,
+      selectedReciter,
       playTrack, 
       togglePlayback, 
       toggleMute,
-      stopPlayback
+      stopPlayback,
+      changeReciter
     }}>
+
       {children}
     </AudioContext.Provider>
   );

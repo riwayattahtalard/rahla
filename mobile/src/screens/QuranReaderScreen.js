@@ -3,35 +3,122 @@ import { View, Text, StyleSheet, TouchableOpacity, Platform, Dimensions, Alert, 
 import { Page, Typography } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import Svg, { Path } from 'react-native-svg';
+
 import { useAudio } from '../context/AudioContext';
 import { api } from '../api';
+import ReciterSelectionModal from '../components/ReciterSelectionModal';
+import LanguageSelectionModal from '../components/LanguageSelectionModal';
+import { CacheManager } from '../utils/CacheManager';
+import * as SecureStore from 'expo-secure-store';
+
 
 export default function QuranReaderScreen({ T, navigation, route }) {
-  const { n, juz, title } = route.params || {};
-  const { playTrack, stopPlayback, currentTrack, isPlaying, position, duration } = useAudio();
+  const { n, juz, title, startAyah, startAudioPos } = route.params || {};
+  const { playTrack, stopPlayback, currentTrack, isPlaying, position, duration, selectedReciter } = useAudio();
   const [verses, setVerses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showReciters, setShowReciters] = useState(false);
+  const [showLanguages, setShowLanguages] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState('en');
+  const isRTL = selectedLanguage === 'ar' || selectedLanguage === 'ur';
+
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState(0);
+  const [isOfflineReady, setIsOfflineReady] = useState(false);
   const flatListRef = React.useRef(null);
 
+
   const fetchContent = async () => {
+    setLoading(true);
     try {
-      const data = juz ? await api.getJuzContent(juz) : await api.getAyahs(n);
-      if (Array.isArray(data)) setVerses(data);
-    } catch (e) {
-      console.log(e);
+      const lang = await SecureStore.getItemAsync('selectedLanguage') || 'en';
+      setSelectedLanguage(lang);
+      
+      const data = juz 
+        ? await api.getJuzContent(juz, lang) 
+        : await api.getAyahs(n, lang);
+      setVerses(data);
+    } catch (error) {
+      console.error(error);
     } finally {
       setLoading(false);
     }
   };
 
+  const scrollToAyah = (ayahNum) => {
+    if (!verses.length) return;
+    const idx = verses.findIndex(v => Number(v.number_in_surah) === Number(ayahNum));
+    if (idx !== -1) {
+      // Small delay to ensure FlatList is ready
+      setTimeout(() => {
+        try {
+          flatListRef.current?.scrollToIndex({
+            index: idx,
+            animated: false,
+            viewPosition: 0.1
+          });
+        } catch (e) {
+          console.log("Initial scroll failed, will retry via onScrollToIndexFailed");
+        }
+      }, 800);
+    }
+  };
+
+  React.useEffect(() => {
+    if (!loading && startAyah && verses.length > 0) {
+        scrollToAyah(startAyah);
+    }
+  }, [loading, verses]);
+
   React.useEffect(() => {
     fetchContent();
+    checkOfflineStatus();
     api.logEvent('view_content', juz ? 'juz' : 'surah', String(juz || n));
   }, [n, juz]);
 
+  const checkOfflineStatus = async () => {
+    const metadata = await api.getAudioMetadata('surah', n, selectedReciter?.id);
+    if (metadata) {
+      const cached = await CacheManager.isCached(metadata.file_url);
+      setIsOfflineReady(cached);
+    }
+  };
+
+  const handleDownload = async () => {
+    setIsDownloading(true);
+    try {
+      const metadata = await api.getAudioMetadata('surah', n, selectedReciter?.id);
+      if (metadata) {
+        await CacheManager.download(metadata.file_url, (p) => setDownloadProgress(p));
+        setIsOfflineReady(true);
+        Alert.alert("Success", "Surah downloaded for offline use.");
+      }
+    } catch (e) {
+      Alert.alert("Error", "Failed to download Surah.");
+    } finally {
+      setIsDownloading(false);
+      setDownloadProgress(0);
+    }
+  };
+
+  const handleLanguageSelect = async (lang) => {
+    setSelectedLanguage(lang);
+    await SecureStore.setItemAsync('selectedLanguage', lang);
+    fetchContent(); // Reload content with new translation
+  };
+
+
+
   React.useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {
+      // Save progress one last time before leaving
+      if (isPlaying && verses[activeAyahIdx]) {
+        const v = verses[activeAyahIdx];
+        api.updateQuranProgress(v.surah_number, v.number_in_surah, v.juz_number, position).catch(() => {});
+      }
+
       if (!currentTrack || !isPlaying) return;
 
       e.preventDefault();
@@ -53,18 +140,22 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     });
 
     return unsubscribe;
-  }, [navigation, currentTrack, isPlaying]);
+  }, [navigation, currentTrack, isPlaying, position, activeAyahIdx, verses]);
 
   const startRecitation = async () => {
-    api.logEvent('play_audio', 'surah', String(n), { title });
-    const metadata = await api.getAudioMetadata('surah', n);
+    api.logEvent('play_audio', 'surah', String(n), { title, reciter: selectedReciter?.name });
+    const metadata = await api.getAudioMetadata('surah', n, selectedReciter?.id);
     
+    // Determine start time: if we have startAudioPos and are starting fresh, use it.
+    const startTime = (!isPlaying && startAudioPos) ? Number(startAudioPos) : 0;
+
     if (metadata) {
-      playTrack(metadata.file_url, `Surah ${title}`, metadata.reciter_name);
+      playTrack(metadata.file_url, `Surah ${title}`, metadata.reciter_name, startTime, String(n));
     } else {
       const fallbackUrl = `https://download.quranicaudio.com/quran/mishari_al_afasy/${String(n).padStart(3, '0')}.mp3`;
-      playTrack(fallbackUrl, `Surah ${title}`, "Mishary Alafasy");
+      playTrack(fallbackUrl, `Surah ${title}`, "Mishary Alafasy", startTime, String(n));
     }
+
   };
 
   // High-precision verse highlighting using studio timestamps
@@ -77,14 +168,21 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     : -1;
 
   React.useEffect(() => {
-    if (activeAyahIdx !== -1 && verses.length > 0) {
+    if (activeAyahIdx !== -1 && verses[activeAyahIdx]) {
+      const v = verses[activeAyahIdx];
+      api.updateQuranProgress(v.surah_number, v.number_in_surah, v.juz_number, position).catch(console.log);
+      
       flatListRef.current?.scrollToIndex({
         index: activeAyahIdx,
         animated: true,
         viewPosition: 0.3
       });
+
+      // Trigger tactile feedback on verse change
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     }
   }, [activeAyahIdx]);
+
 
   return (
     <Page T={T} pad={false} scroll={false}>
@@ -93,22 +191,46 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
         </TouchableOpacity>
+        <TouchableOpacity style={styles.iconBtn} onPress={handleDownload} disabled={isDownloading}>
+          {isDownloading ? (
+            <Text style={{ fontSize: 10, color: T.accent, fontWeight: '700' }}>{Math.round(downloadProgress * 100)}%</Text>
+          ) : (
+            <Ionicons name={isOfflineReady ? "cloud-done" : "cloud-download-outline"} size={22} color={isOfflineReady ? T.accentDeep : T.muted} />
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.iconBtn} onPress={() => setShowLanguages(true)}>
+          <Ionicons name="language" size={22} color={T.accent} />
+        </TouchableOpacity>
         <View style={styles.titleArea}>
+
+
           <Text style={[styles.title, { color: T.ink }]}>{title || 'Quran'}</Text>
-          <Text style={[styles.subtitle, { color: T.muted }]}>
-            {juz ? `Juz ${juz}` : `Surah ${n}`} · {verses.length} Verses
-          </Text>
+          <TouchableOpacity onPress={() => setShowReciters(true)}>
+            <Text style={[styles.subtitle, { color: T.accent, fontWeight: '600' }]}>
+              {selectedReciter?.name || (juz ? `Juz ${juz}` : `Surah ${n}`)}
+            </Text>
+          </TouchableOpacity>
         </View>
         <TouchableOpacity style={styles.iconBtn} onPress={startRecitation}>
           <Ionicons name={isPlaying && currentTrack ? "pause-circle" : "play-circle-outline"} size={22} color={T.accent} />
         </TouchableOpacity>
+
       </View>
 
       <FlatList
         ref={flatListRef}
         data={verses}
         keyExtractor={(item, index) => item.id?.toString() || index.toString()}
-        onScrollToIndexFailed={() => {}}
+        onScrollToIndexFailed={(info) => {
+            // Auto-recovery for unmeasured items
+            setTimeout(() => {
+                flatListRef.current?.scrollToIndex({ 
+                    index: info.index, 
+                    animated: false,
+                    viewPosition: 0.1
+                });
+            }, 500);
+        }}
         ListHeaderComponent={() => {
           const isAtTawbah = n === 9;
           const isPreVerse = activeAyahIdx === 0 && position < 3000; // Rough estimate for opening
@@ -144,6 +266,14 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         }}
         renderItem={({ item: v, index: i }) => {
           const isActive = i === activeAyahIdx;
+          const words = (v.text_ar || '').split(/\s+/).filter(w => w.trim().length > 0);
+          const wordTimings = v.word_timings || [];
+          
+          // Find active word based on absolute audio position
+          const activeWordKey = (isActive && wordTimings.length > 0)
+            ? wordTimings.find(seg => position >= seg[1] && position <= seg[2])?.[0]
+            : -1;
+
           return (
             <View style={[
               styles.verseItem, 
@@ -173,30 +303,48 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                   </Svg>
                   <Text style={[styles.verseNum, { color: isActive ? T.accentDeep : T.muted }]}>{v.number_in_surah}</Text>
                 </View>
-                <Text 
-                  style={[
-                    styles.arabicVerse, 
-                    { 
-                      color: isActive ? T.accentDeep : T.ink,
-                      fontWeight: isActive ? '700' : '400',
-                    }
-                  ]}
-                >
-                  {v.text_ar}
-                </Text>
+                <View style={styles.arabicVerseContainer}>
+                   {words.map((word, wIdx) => {
+                     // word_timings use 1-based indexing for words
+                     const isWordActive = activeWordKey === (wIdx + 1);
+                     return (
+                        <Text 
+                        key={wIdx} 
+                        style={[
+                          styles.arabicVerse, 
+                          { 
+                            color: isWordActive ? T.accent : (isActive ? T.accentDeep : T.ink),
+                            fontWeight: isWordActive ? '700' : (isActive ? '600' : '400'),
+                            fontSize: isWordActive ? 28 : 26,
+                            textAlign: 'right'
+                          }
+                        ]}
+                       >
+                         {word}{' '}
+                       </Text>
+                     );
+                   })}
+                </View>
               </View>
               <Text 
                 style={[
                   styles.englishVerse, 
                   { 
-                    color: isActive ? T.dark ? '#fff' : '#000' : T.muted, 
+                    color: isActive ? (T.dark ? '#fff' : '#000') : T.muted, 
                     opacity: isActive ? 1 : 0.7,
-                    fontWeight: isActive ? '500' : '400'
-                  }
+                    fontWeight: isActive ? '500' : '400',
+                    textAlign: isRTL ? 'right' : 'left',
+                    paddingLeft: isRTL ? 0 : 40,
+                    paddingRight: isRTL ? 40 : 0,
+                    fontFamily: isRTL ? (Platform.OS === 'ios' ? 'Amiri' : 'serif') : (Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif'),
+                  },
+                  isActive && T.dark && { textShadowColor: T.accent, textShadowRadius: 8 }
                 ]}
               >
-                {v.text_en}
+                {v.translation || v.text_en}
               </Text>
+
+
             </View>
           );
         }}
@@ -206,7 +354,23 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         ListFooterComponent={() => <View style={{ height: 120 }} />}
         contentContainerStyle={styles.verseList}
       />
+
+      <ReciterSelectionModal 
+        visible={showReciters} 
+        onClose={() => setShowReciters(false)} 
+        T={T} 
+      />
+
+      <LanguageSelectionModal
+        visible={showLanguages}
+        onClose={() => setShowLanguages(false)}
+        selectedId={selectedLanguage}
+        onSelect={handleLanguageSelect}
+        T={T}
+      />
     </Page>
+
+
   );
 }
 
@@ -293,8 +457,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
   },
-  arabicVerse: {
+  arabicVerseContainer: {
     flex: 1,
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-start',
+  },
+  arabicVerse: {
     fontSize: 26,
     lineHeight: 52,
     textAlign: 'right',

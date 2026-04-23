@@ -21,9 +21,7 @@ func NewAzkarHandler(router fiber.Router, useCase domain.AzkarUseCase) {
 }
 
 func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
-	// In a real app, get user ID from JWT middleware
-	// For testing purposes, we'll use a hardcoded user ID if not provided
-	userID := "00000000-0000-0000-0000-000000000000" // Default or from context
+	userID := c.Locals("userID").(string)
 	
 	categories, streak, err := h.useCase.GetAzkar(userID)
 	if err != nil {
@@ -37,7 +35,7 @@ func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) CompleteAzkar(c *fiber.Ctx) error {
-	userID := "00000000-0000-0000-0000-000000000000" // Default or from context
+	userID := c.Locals("userID").(string)
 
 	streak, err := h.useCase.CompleteAzkar(userID)
 	if err != nil {
@@ -48,7 +46,7 @@ func (h *AzkarHandler) CompleteAzkar(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) ToggleFavorite(c *fiber.Ctx) error {
-	userID := "00000000-0000-0000-0000-000000000000"
+	userID := c.Locals("userID").(string)
 	
 	payload := struct {
 		AzkarID string `json:"azkar_id"`
@@ -68,7 +66,7 @@ func (h *AzkarHandler) ToggleFavorite(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) GetFavorites(c *fiber.Ctx) error {
-	userID := "00000000-0000-0000-0000-000000000000"
+	userID := c.Locals("userID").(string)
 	
 	favorites, err := h.useCase.GetFavorites(userID)
 	if err != nil {
@@ -79,7 +77,7 @@ func (h *AzkarHandler) GetFavorites(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) UpdateProgress(c *fiber.Ctx) error {
-	userID := "00000000-0000-0000-0000-000000000000"
+	userID := c.Locals("userID").(string)
 	
 	payload := struct {
 		AzkarID string `json:"azkar_id"`

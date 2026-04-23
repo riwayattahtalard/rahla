@@ -14,7 +14,15 @@ export default function QuranScreen({ T, navigation }) {
   const [surahs, setSurahs] = useState([]);
   const [juzList, setJuzList] = useState([]);
   const [bookmarks, setBookmarks] = useState([]);
+  const [progress, setProgress] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const fetchProgress = React.useCallback(async () => {
+    try {
+      const data = await api.getQuranProgress();
+      if (data) setProgress(data);
+    } catch (e) {}
+  }, []);
 
   const fetchSurahs = React.useCallback(async () => {
     setLoading(true);
@@ -54,11 +62,15 @@ export default function QuranScreen({ T, navigation }) {
 
   useFocusEffect(
     React.useCallback(() => {
+      fetchProgress();
       if (tab === 'surah') fetchSurahs();
       if (tab === 'juz') fetchJuz();
       if (tab === 'bookmark') fetchBookmarks();
-    }, [tab, fetchSurahs, fetchJuz, fetchBookmarks])
+    }, [tab, fetchSurahs, fetchJuz, fetchBookmarks, fetchProgress])
   );
+
+  const lastReadSurah = surahs.find(s => s.number === progress?.surah_number);
+  const percent = lastReadSurah ? Math.round((progress.ayah_number / lastReadSurah.ayahs_count) * 100) : 0;
 
   return (
     <Page T={T} pad={false}>
@@ -74,22 +86,32 @@ export default function QuranScreen({ T, navigation }) {
       </View>
 
       {/* Last Read Card */}
-      <View style={styles.lastReadWrapper}>
+      <TouchableOpacity 
+        onPress={() => progress && navigation.navigate('QuranReader', { 
+            n: progress.surah_number, 
+            title: lastReadSurah?.name_en || 'Surah',
+            startAyah: progress.ayah_number,
+            startAudioPos: progress.audio_position
+        })}
+        style={styles.lastReadWrapper}
+      >
         <View style={[styles.lastReadCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
           <IslamicPattern color={T.accent} opacity={0.1} size={44} />
           <View style={styles.lastReadContent}>
             <Text style={[styles.label, { color: T.muted }]}>CONTINUE READING</Text>
             <View style={styles.surahRow}>
-              <Text style={[styles.surahEn, { color: T.ink }]}>Al-Kahf</Text>
-              <Text style={[styles.surahAr, { color: T.accentDeep }]}>الكهف</Text>
+              <Text style={[styles.surahEn, { color: T.ink }]}>{lastReadSurah?.name_en || 'Quran'}</Text>
+              <Text style={[styles.surahAr, { color: T.accentDeep }]}>{lastReadSurah?.name_ar || ''}</Text>
             </View>
-            <Text style={[styles.verseInfo, { color: T.muted }]}>Verse 32 of 110 · Juz 15</Text>
+            <Text style={[styles.verseInfo, { color: T.muted }]}>
+              {progress ? `Verse ${progress.ayah_number} · Juz ${progress.juz_number}` : 'Start your spiritual journey'}
+            </Text>
             <View style={[styles.progressBar, { backgroundColor: T.hairline }]}>
-              <View style={[styles.progressFill, { width: '29%', backgroundColor: T.accent }]} />
+              <View style={[styles.progressFill, { width: `${percent}%`, backgroundColor: T.accent }]} />
             </View>
           </View>
         </View>
-      </View>
+      </TouchableOpacity>
 
       {/* Tabs */}
       <View style={[styles.tabs, { borderBottomColor: T.hairline }]}>

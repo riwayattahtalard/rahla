@@ -126,11 +126,24 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
 
   const progress = ((idx + (remaining === 0 ? 1 : 0)) / list.length) * 100;
 
-  // Word-by-word highlighting logic
-  const words = (d.ar || '').split(' ').filter(w => w.trim().length > 0);
-  const activeWordIdx = (isPlaying && currentTrack && duration > 0) 
-    ? Math.floor((position / duration) * words.length)
-    : -1;
+  // Advanced Weighted Word Highlighting logic
+  const words = (d.ar || '').split(/\s+/).filter(w => w.trim().length > 0);
+  
+  const getActiveWordIdx = () => {
+    if (!isPlaying || !currentTrack || duration <= 0) return -1;
+    
+    const totalChars = words.reduce((acc, w) => acc + w.length, 0);
+    const targetCharPos = (position / duration) * totalChars;
+    
+    let currentChars = 0;
+    for (let i = 0; i < words.length; i++) {
+        currentChars += words[i].length;
+        if (currentChars >= targetCharPos) return i;
+    }
+    return words.length - 1;
+  };
+
+  const activeWordIdx = getActiveWordIdx();
 
   const tap = () => {
     if (remaining === 0) return;

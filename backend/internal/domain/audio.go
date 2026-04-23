@@ -2,10 +2,21 @@ package domain
 
 import "time"
 
+type Reciter struct {
+	ID        int       `json:"id" db:"id"`
+	Name      string    `json:"name" db:"name"`
+	Slug      string    `json:"slug" db:"slug"`
+	Style     string    `json:"style" db:"style"`
+	AvatarURL string    `json:"avatar_url" db:"avatar_url"`
+	IsActive  bool      `json:"is_active" db:"is_active"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+}
+
 type AudioMetadata struct {
 	ID          int       `json:"id" db:"id"`
 	EntityType  string    `json:"entity_type" db:"entity_type"` // 'ayah', 'surah', 'azkar_item'
 	EntityID    string    `json:"entity_id" db:"entity_id"`
+	ReciterID   *int      `json:"reciter_id" db:"reciter_id"`
 	ReciterName string    `json:"reciter_name" db:"reciter_name"`
 	FileURL     string    `json:"file_url" db:"file_url"`
 	FileSize    int       `json:"file_size" db:"file_size"`
@@ -15,10 +26,13 @@ type AudioMetadata struct {
 }
 
 type AudioRepository interface {
-	GetByEntity(entityType string, entityID string) (*AudioMetadata, error)
+	GetByEntity(entityType string, entityID string, reciterID int) (*AudioMetadata, error)
 	Create(audio *AudioMetadata) error
+	GetReciters() ([]Reciter, error)
 }
 
 type AudioUsecase interface {
-	GetAudioForEntity(entityType string, entityID string) (*AudioMetadata, error)
+	GetAudioForEntity(entityType string, entityID string, reciterID int) (*AudioMetadata, error)
+	GetReciters() ([]Reciter, error)
 }
+

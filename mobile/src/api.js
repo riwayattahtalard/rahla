@@ -14,6 +14,17 @@ const getHeaders = async () => {
   return headers;
 };
 
+const handleResponse = async (response) => {
+  const data = await response.json();
+  if (response.status === 401) {
+    return { error: 'Session Expired', authError: true };
+  }
+  if (!response.ok) {
+    return { error: data.error || 'Request failed' };
+  }
+  return data;
+};
+
 export const api = {
   getAzkar: async () => {
     try {
@@ -76,7 +87,7 @@ export const api = {
   getProfile: async () => {
     try {
       const response = await fetch(`${BASE_URL}/auth/profile`, { headers: await getHeaders() });
-      return await response.json();
+      return await handleResponse(response);
     } catch (error) {
       console.error('Error fetching profile:', error);
       return null;
@@ -90,10 +101,10 @@ export const api = {
         headers: await getHeaders(),
         body: JSON.stringify({ city, country })
       });
-      return await response.json();
+      return await handleResponse(response);
     } catch (error) {
       console.error('Error updating location:', error);
-      return { error: 'Failed to update location' };
+      return { error: 'Connection failed. Please check your network.' };
     }
   },
 
@@ -107,9 +118,9 @@ export const api = {
     }
   },
   
-  getAyahs: async (number) => {
+  getAyahs: async (number, lang = 'en') => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/surahs/${number}`, { headers: await getHeaders() });
+      const response = await fetch(`${BASE_URL}/quran/surahs/${number}?lang=${lang}`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching ayahs:', error);
@@ -127,15 +138,16 @@ export const api = {
     }
   },
 
-  getJuzContent: async (number) => {
+  getJuzContent: async (number, lang = 'en') => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/juz/${number}`, { headers: await getHeaders() });
+      const response = await fetch(`${BASE_URL}/quran/juz/${number}?lang=${lang}`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching juz content:', error);
       return [];
     }
   },
+
 
   toggleBookmark: async (type, id) => {
     try {
@@ -160,10 +172,42 @@ export const api = {
       return [];
     }
   },
-
-  getAudioMetadata: async (type, id) => {
+  
+  getQuranProgress: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/audio/${type}/${id}`, { headers: await getHeaders() });
+      const response = await fetch(`${BASE_URL}/quran/progress`, { headers: await getHeaders() });
+      if (!response.ok) return null;
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching quran progress:', error);
+      return null;
+    }
+  },
+
+  updateQuranProgress: async (surahNum, ayahNum, juzNum = 0, audioPos = 0) => {
+    try {
+      await fetch(`${BASE_URL}/quran/progress`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ 
+          surah_number: surahNum, 
+          ayah_number: ayahNum, 
+          juz_number: juzNum,
+          audio_position: Math.round(audioPos)
+        })
+      });
+    } catch (error) {
+      console.error('Error updating quran progress:', error);
+    }
+  },
+
+  getAudioMetadata: async (type, id, reciterId = 0) => {
+    try {
+      let url = `${BASE_URL}/audio/${type}/${id}`;
+      if (reciterId > 0) {
+        url += `?reciter_id=${reciterId}`;
+      }
+      const response = await fetch(url, { headers: await getHeaders() });
       if (!response.ok) return null;
       const data = await response.json();
       // Prefix the FileURL with the BASE_URL if it's a relative path
@@ -174,6 +218,16 @@ export const api = {
     } catch (error) {
       console.error('Error fetching audio metadata:', error);
       return null;
+    }
+  },
+
+  getReciters: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/audio/reciters`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching reciters:', error);
+      return [];
     }
   },
 
@@ -261,7 +315,90 @@ export const api = {
       console.log('Analytics background error:', error);
     }
   },
+  
+  getUserJourney: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/analytics/journey`, { headers: await getHeaders() });
+      if (!response.ok) return null;
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching user journey:', error);
+      return null;
+    }
+  },
+
+  getPublicJourney: async (userID) => {
+    try {
+      const response = await fetch(`${BASE_URL}/analytics/journey/${userID}`, { headers: await getHeaders() });
+      if (!response.ok) return null;
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching public journey:', error);
+      return null;
+    }
+  },
+
+  updatePrivacy: async (isPublic) => {
+    try {
+      await fetch(`${BASE_URL}/analytics/privacy`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ public: isPublic })
+      });
+    } catch (error) {
+      console.error('Error updating privacy:', error);
+    }
+  },
+
+  getMonthlyRecap: async (month) => {
+    try {
+      const response = await fetch(`${BASE_URL}/analytics/recap/${month}`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching monthly recap:', error);
+      return null;
+    }
+  },
+
+  getAudioStats: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/analytics/audio`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching audio stats:', error);
+      return null;
+    }
+  },
+
+  getGoals: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/goals`, { headers: await getHeaders() });
+      const data = await response.json();
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      console.error('Error fetching goals:', error);
+      return [];
+    }
+  },
+
+  setGoal: async (type, target, freq) => {
+    try {
+      await fetch(`${BASE_URL}/goals`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ goal_type: type, target_value: target, frequency: freq })
+      });
+    } catch (error) {
+      console.error('Error setting goal:', error);
+    }
+  },
+
+
+
+
+
   globalSearch: async (query) => {
+
     try {
       const response = await fetch(`${BASE_URL}/search?q=${encodeURIComponent(query)}`, { headers: await getHeaders() });
       return await response.json();
@@ -270,4 +407,193 @@ export const api = {
       return [];
     }
   },
+
+  // Circle Methods
+  getCircles: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/circles`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching circles:', error);
+      return [];
+    }
+  },
+
+  createCircle: async (name, description) => {
+    try {
+      const response = await fetch(`${BASE_URL}/circles`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ name, description })
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Error creating circle:', error);
+      throw error;
+    }
+  },
+
+  joinCircle: async (inviteCode) => {
+    try {
+      const response = await fetch(`${BASE_URL}/circles/join`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ invite_code: inviteCode })
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Failed to join');
+      }
+      return true;
+    } catch (error) {
+      console.error('Error joining circle:', error);
+      throw error;
+    }
+  },
+
+  getCircleDetails: async (id) => {
+    try {
+      const response = await fetch(`${BASE_URL}/circles/${id}`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching circle details:', error);
+      return null;
+    }
+  },
+
+  getCircleAnalytics: async (id) => {
+    try {
+      const response = await fetch(`${BASE_URL}/circles/${id}/analytics`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching circle analytics:', error);
+      return null;
+    }
+  },
+
+  getCircleActivities: async (id) => {
+    try {
+      const response = await fetch(`${BASE_URL}/circles/${id}/activities`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching circle activities:', error);
+      return [];
+    }
+  },
+
+
+
+  leaveCircle: async (id) => {
+    try {
+      // Logic for leaving circle would go here if backend supported it, 
+      // currently just returning true for frontend simulation if needed.
+      return true;
+    } catch (error) {
+      console.error('Error leaving circle:', error);
+      throw error;
+    }
+  },
+
+  
+  getCircleGoals: async (id) => {
+    try {
+      const response = await fetch(`${BASE_URL}/circles/${id}/goals`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching circle goals:', error);
+      return [];
+    }
+  },
+
+  setCircleGoal: async (circleID, goalType, target, frequency) => {
+    try {
+      await fetch(`${BASE_URL}/circles/${circleID}/goals`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ goal_type: goalType, target_value: target, frequency })
+      });
+      return true;
+    } catch (error) {
+      console.error('Error setting circle goal:', error);
+      throw error;
+    }
+  },
+
+  getCircleReflections: async (id) => {
+    try {
+      const response = await fetch(`${BASE_URL}/circles/${id}/reflections`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching reflections:', error);
+      return [];
+    }
+  },
+
+  addCircleReflection: async (id, content) => {
+    try {
+      await fetch(`${BASE_URL}/circles/${id}/reflections`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ content })
+      });
+      return true;
+    } catch (error) {
+      console.error('Error adding reflection:', error);
+      throw error;
+    }
+  },
+
+  setCircleTheme: async (id, theme) => {
+    try {
+      await fetch(`${BASE_URL}/circles/${id}/theme`, {
+        method: 'PUT',
+        headers: await getHeaders(),
+        body: JSON.stringify({ theme })
+      });
+      return true;
+    } catch (error) {
+      console.error('Error setting theme:', error);
+      throw error;
+    }
+  },
+
+  // Innovation Phase 8
+  getGardenState: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/garden`, { headers: await getHeaders() });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching garden state:', error);
+      return null;
+    }
+  },
+
+  getCompassGuidance: async (mood) => {
+    try {
+      const response = await fetch(`${BASE_URL}/compass`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ mood })
+      });
+      return await response.json();
+    } catch (error) {
+      console.error('Error fetching compass guidance:', error);
+      return [];
+    }
+  },
+
+  postPulse: async (country) => {
+    try {
+      await fetch(`${BASE_URL}/pulse`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ country })
+      });
+    } catch (error) {
+      console.log('Pulse error:', error);
+    }
+  },
 };
+
+
+

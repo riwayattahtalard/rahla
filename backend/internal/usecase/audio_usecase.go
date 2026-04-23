@@ -14,8 +14,11 @@ func NewAudioUsecase(audioRepo domain.AudioRepository) domain.AudioUsecase {
 	}
 }
 
-func (u *audioUsecase) GetAudioForEntity(entityType string, entityID string) (*domain.AudioMetadata, error) {
-	// For now, we just fetch from DB. 
-	// Future: In integrated MinIO/S3, this would generate a Presigned URL if the file is private.
-	return u.audioRepo.GetByEntity(entityType, entityID)
+func (u *audioUsecase) GetAudioForEntity(entityType string, entityID string, reciterID int) (*domain.AudioMetadata, error) {
+	return u.audioRepo.GetByEntity(entityType, entityID, reciterID)
 }
+
+func (u *audioUsecase) GetReciters() ([]domain.Reciter, error) {
+	return u.audioRepo.GetReciters()
+}
+

@@ -16,6 +16,22 @@ const ADHAN_COPY = {
   }
 };
 
+const SMART_COPY = {
+  en: {
+    streak_title: "Don't Break Your Streak!",
+    streak_body: (days) => `You are on a ${days}-day spiritual streak. Read a few verses now to keep it alive!`,
+    circle_title: "Spiritual Community",
+    circle_body: "Your circle is growing! Check in to see how your brothers and sisters are progressing.",
+  },
+  fr: {
+    streak_title: "Ne brisez pas votre série !",
+    streak_body: (days) => `Vous avez une série spirituelle de ${days} jours. Lisez quelques versets maintenant pour la maintenir !`,
+    circle_title: "Communauté Spirituelle",
+    circle_body: "Votre cercle s'agrandit ! Connectez-vous pour voir les progrès des autres membres.",
+  }
+};
+
+
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldShowAlert: true,
@@ -88,5 +104,64 @@ export const NotificationService = {
 
   cancelAll: async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
+  },
+
+  scheduleSmartReminders: async (journeyData, lang = 'en') => {
+    const copy = SMART_COPY[lang] || SMART_COPY.en;
+    const { current_streak } = journeyData;
+
+    // 1. Streak Reminder (Daily at 8 PM)
+    const trigger = new Date();
+    trigger.setHours(20);
+    trigger.setMinutes(0);
+    trigger.setSeconds(0);
+    
+    if (trigger < new Date()) trigger.setDate(trigger.getDate() + 1);
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: copy.streak_title,
+        body: copy.streak_body(current_streak),
+        data: { type: 'streak' },
+      },
+      trigger,
+    });
+
+    // 2. Circle Prompt (Every 3 days)
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: copy.circle_title,
+        body: copy.circle_body,
+        data: { type: 'circle' },
+      },
+      trigger: {
+        seconds: 60 * 60 * 24 * 3, // 3 days
+        repeats: true,
+      },
+    });
+  },
+
+  notifyBadgeEarned: async (badgeName, lang = 'en') => {
+    const titles = {
+      en: "New Milestone Reached! 🏅",
+      fr: "Nouveau jalon atteint ! 🏅",
+      ar: "تم تحقيق إنجاز جديد! 🏅"
+    };
+    const bodies = {
+      en: `Congratulations! You've earned the "${badgeName}" badge.`,
+      fr: `Félicitations ! Vous avez obtenu le badge "${badgeName}".`,
+      ar: `تهانينا! لقد حصلت على وسام "${badgeName}".`
+    };
+
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: titles[lang] || titles.en,
+        body: bodies[lang] || bodies.en,
+        data: { type: 'badge' },
+      },
+      trigger: null, // Immediate
+    });
   }
 };
+
+

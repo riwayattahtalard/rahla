@@ -23,6 +23,20 @@ import PrayerTimesScreen from './src/screens/PrayerTimesScreen';
 import FavoritesScreen from './src/screens/FavoritesScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import SearchScreen from './src/screens/SearchScreen';
+import JourneyScreen from './src/screens/JourneyScreen';
+import CirclesScreen from './src/screens/CirclesScreen';
+import CircleDetailScreen from './src/screens/CircleDetailScreen';
+import PublicJourneyScreen from './src/screens/PublicJourneyScreen';
+import MonthlyRecapScreen from './src/screens/MonthlyRecapScreen';
+import AudioStatsScreen from './src/screens/AudioStatsScreen';
+import { GardenScreen, CompassScreen } from './src/screens/InnovationScreens';
+import ARQiblaScreen from './src/screens/ARQiblaScreen';
+import ProfileScreen from './src/screens/ProfileScreen';
+
+
+
+
+
 import { NotificationService } from './src/notificationService';
 import { AudioProvider } from './src/context/AudioContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
@@ -73,6 +87,11 @@ function MoreStack({ T, themeKey, setThemeKey, setIsAuthed }) {
         {(props) => <FavoritesScreen {...props} T={T} />}
       </Stack.Screen>
     </Stack.Navigator>
+
+
+
+
+
   );
 }
 
@@ -129,6 +148,7 @@ function MainTabs({ T, themeKey, setThemeKey, setIsAuthed }) {
 export default function App() {
   const [themeKey, setThemeKey] = useState('emerald');
   const [isAuthed, setIsAuthed] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const T = THEMES[themeKey];
 
@@ -149,12 +169,8 @@ export default function App() {
     }
   };
 
-  if (checkingAuth) {
-    return (
-      <View style={{ flex: 1, backgroundColor: T.page, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color={T.accent} />
-      </View>
-    );
+  if (showSplash) {
+    return <SplashScreen T={T} onDone={() => setShowSplash(false)} />;
   }
 
   return (
@@ -184,6 +200,36 @@ export default function App() {
                       </Stack.Screen>
                       <Stack.Screen name="Search">
                         {(props) => <SearchScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="Garden">
+                        {(props) => <GardenScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="Compass">
+                        {(props) => <CompassScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="ARQibla">
+                        {(props) => <ARQiblaScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="Profile">
+                        {(props) => <ProfileScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="Journey">
+                        {(props) => <JourneyScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="Circles">
+                        {(props) => <CirclesScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="CircleDetail">
+                        {(props) => <CircleDetailScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="PublicJourney">
+                        {(props) => <PublicJourneyScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="MonthlyRecap">
+                        {(props) => <MonthlyRecapScreen {...props} T={T} />}
+                      </Stack.Screen>
+                      <Stack.Screen name="AudioStats">
+                        {(props) => <AudioStatsScreen {...props} T={T} />}
                       </Stack.Screen>
                     </Stack.Navigator>
                     <AudioPlayerBar T={T} />

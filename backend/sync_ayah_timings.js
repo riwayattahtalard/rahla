@@ -32,12 +32,12 @@ async function sync() {
                 const ayahNum = parts[1];
 
                 await client.query(
-                    `UPDATE ayahs SET audio_timestamp_start = $1, audio_timestamp_end = $2 
+                    `UPDATE ayahs SET audio_timestamp_start = $1, audio_timestamp_end = $2, word_timings = $5 
                      WHERE surah_number = $3 AND number_in_surah = $4`,
-                    [ts.timestamp_from, ts.timestamp_to, surahNum, ayahNum]
+                    [ts.timestamp_from, ts.timestamp_to, surahNum, ayahNum, JSON.stringify(ts.segments)]
                 );
             }
-            console.log(`DONE (${timestamps.length} Ayahs).`);
+            console.log(`DONE (${timestamps.length} Ayahs with Word Timings).`);
         } catch (err) {
             console.log(`FAILED: ${err.message}`);
         }

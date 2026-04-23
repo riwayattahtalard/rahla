@@ -1,0 +1,140 @@
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { Page, Typography } from '../theme';
+import { Ionicons } from '@expo/vector-icons';
+import { api } from '../api';
+import { IslamicPattern, Ornament } from '../components/IslamicDesign';
+
+export default function ProfileScreen({ T, navigation }) {
+  const [profile, setProfile] = useState(null);
+  const [journey, setJourney] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      const p = await api.getProfile();
+      const j = await api.getUserJourney();
+      setProfile(p);
+      setJourney(j);
+    } catch (e) {
+      console.log(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) return <Page T={T}><View style={styles.center}><ActivityIndicator color={T.accent} /></View></Page>;
+
+  return (
+    <Page T={T} pad={false}>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                <Ionicons name="chevron-back" size={24} color={T.ink} />
+            </TouchableOpacity>
+            <Text style={[styles.headerTitle, { color: T.ink }]}>Spiritual Profile</Text>
+            <View style={{ width: 40 }} />
+        </View>
+
+        <View style={styles.hero}>
+            <View style={[styles.avatarWrapper, { borderColor: T.accent, backgroundColor: T.surface }]}>
+                <Text style={[styles.avatarText, { color: T.accent }]}>
+                    {profile?.full_name?.charAt(0).toUpperCase() || 'U'}
+                </Text>
+            </View>
+            <Text style={[styles.userName, { color: T.ink }]}>{profile?.full_name}</Text>
+            <Text style={[styles.userEmail, { color: T.muted }]}>{profile?.email}</Text>
+            <View style={[styles.locationBadge, { backgroundColor: T.accent + '15' }]}>
+                <Ionicons name="location-outline" size={12} color={T.accent} />
+                <Text style={[styles.locationText, { color: T.accent }]}>{profile?.city}, {profile?.country}</Text>
+            </View>
+        </View>
+
+        <View style={styles.statsRow}>
+            <StatItem label="STREAK" value={`${journey?.streak?.current_streak || 0}d`} icon="flame-outline" color="#FF9800" T={T} />
+            <StatItem label="TOTAL AYAH" value={journey?.total_ayahs || 0} icon="book-outline" color="#4CAF50" T={T} />
+            <StatItem label="OASIS" value={journey?.oasis_score || 0} icon="leaf-outline" color="#2196F3" T={T} />
+        </View>
+
+        <View style={styles.content}>
+            <Text style={[styles.sectionTitle, { color: T.muted }]}>SPIRITUAL BADGES</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.badgesScroll}>
+                <Badge icon="shield-checkmark-outline" label="Verified" T={T} />
+                <Badge icon="moon-outline" label="Early Riser" T={T} />
+                <Badge icon="water-outline" label="Faithful" T={T} />
+                <Badge icon="sunny-outline" label="Radiant" T={T} />
+            </ScrollView>
+
+            <Text style={[styles.sectionTitle, { color: T.muted, marginTop: 32 }]}>ACCOUNT DETAILS</Text>
+            <View style={[styles.detailsBox, { backgroundColor: T.surface, borderColor: T.hairline, borderWidth: 1 }]}>
+                <DetailRow label="Member Since" value={new Date(profile?.created_at).toLocaleDateString()} T={T} />
+                <DetailRow label="Preferred Lang" value={profile?.language?.toUpperCase() || 'EN'} T={T} last />
+            </View>
+            
+            <TouchableOpacity 
+                style={[styles.editBtn, { backgroundColor: T.accent }]}
+                onPress={() => navigation.navigate('Tabs', { screen: 'More' })}
+            >
+                <Text style={styles.editBtnText}>Edit Preferences</Text>
+            </TouchableOpacity>
+        </View>
+        <View style={{ height: 40 }} />
+      </ScrollView>
+    </Page>
+  );
+}
+
+const StatItem = ({ label, value, icon, color, T }) => (
+    <View style={[styles.statItem, { backgroundColor: T.surface, borderColor: T.hairline, borderWidth: 1 }]}>
+        <Ionicons name={icon} size={20} color={color} />
+        <Text style={[styles.statValue, { color: T.ink }]}>{value}</Text>
+        <Text style={[styles.statLabel, { color: T.muted }]}>{label}</Text>
+    </View>
+);
+
+const Badge = ({ icon, label, T }) => (
+    <View style={[styles.badgeCard, { backgroundColor: T.surface, borderColor: T.hairline, borderWidth: 1 }]}>
+        <Ionicons name={icon} size={24} color={T.accent} />
+        <Text style={[styles.badgeLabel, { color: T.ink }]}>{label}</Text>
+    </View>
+);
+
+const DetailRow = ({ label, value, T, last }) => (
+    <View style={[styles.detailRow, !last && { borderBottomWidth: 1, borderBottomColor: T.hairline }]}>
+        <Text style={[styles.detailLabel, { color: T.muted }]}>{label}</Text>
+        <Text style={[styles.detailValue, { color: T.ink }]}>{value}</Text>
+    </View>
+);
+
+const styles = StyleSheet.create({
+  center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  header: { paddingHorizontal: 22, paddingTop: 64, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  headerTitle: { fontSize: 18, fontWeight: '700', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  hero: { alignItems: 'center', marginTop: 32 },
+  avatarWrapper: { width: 100, height: 100, borderRadius: 50, borderWidth: 2, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 4 },
+  avatarText: { fontSize: 40, fontWeight: '700' },
+  userName: { fontSize: 24, fontWeight: '700', marginTop: 16, fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  userEmail: { fontSize: 14, opacity: 0.7, marginTop: 4 },
+  locationBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, marginTop: 12 },
+  locationText: { fontSize: 11, fontWeight: '700' },
+  statsRow: { flexDirection: 'row', paddingHorizontal: 22, gap: 10, marginTop: 32 },
+  statItem: { flex: 1, padding: 16, borderRadius: 24, alignItems: 'center' },
+  statValue: { fontSize: 18, fontWeight: '700', marginTop: 8, fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  statLabel: { fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', marginTop: 2 },
+  content: { paddingHorizontal: 22, marginTop: 32 },
+  sectionTitle: { fontSize: 10, letterSpacing: 1.5, fontWeight: '800', marginBottom: 16 },
+  badgesScroll: { gap: 12 },
+  badgeCard: { width: 100, height: 100, borderRadius: 24, alignItems: 'center', justifyContent: 'center', padding: 12 },
+  badgeLabel: { fontSize: 10, fontWeight: '700', marginTop: 8, textAlign: 'center' },
+  detailsBox: { borderRadius: 24, paddingHorizontal: 20 },
+  detailRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 18 },
+  detailLabel: { fontSize: 14 },
+  detailValue: { fontSize: 14, fontWeight: '600' },
+  editBtn: { height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginTop: 32 },
+  editBtnText: { color: '#fff', fontWeight: '700', fontSize: 15, letterSpacing: 0.5 }
+});

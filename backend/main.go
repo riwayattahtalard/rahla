@@ -62,7 +62,7 @@ func main() {
 	// Initialize Auth Components
 	jwtConfig := authutil.JWTConfig{
 		Secret:        os.Getenv("JWT_SECRET"),
-		AccessExpiry:  15 * time.Minute,
+		AccessExpiry:  24 * time.Hour,
 		RefreshExpiry: 7 * 24 * time.Hour,
 	}
 	if jwtConfig.Secret == "" {
@@ -81,35 +81,56 @@ func main() {
 
 	authRepo := postgres.NewAuthRepository(database.DB)
 	authUC := usecase.NewAuthUseCase(authRepo, jwtConfig, emailSvc)
-	http.NewAuthHandler(apiGroup, authUC)
+	http.NewAuthHandler(apiGroup, authUC, jwtConfig.Secret)
+
+	// Create Protected Group
+	protected := apiGroup.Group("/", http.JWTMiddleware(jwtConfig.Secret))
 
 	// Azkar Features
 	azkarRepo := postgres.NewAzkarRepository(database.DB)
 	azkarUC := usecase.NewAzkarUseCase(azkarRepo)
-	http.NewAzkarHandler(apiGroup, azkarUC)
+	http.NewAzkarHandler(protected, azkarUC)
 
 	// Quran Features
 	quranRepo := postgres.NewQuranRepository(database.DB)
 	quranUC := usecase.NewQuranUseCase(quranRepo)
-	http.NewQuranHandler(apiGroup, quranUC)
+	http.NewQuranHandler(protected, quranUC)
 
 	// Audio Features
 	audioRepo := postgres.NewAudioRepository(database.DB)
 	audioUC := usecase.NewAudioUsecase(audioRepo)
-	http.NewAudioHandler(apiGroup, audioUC)
+	http.NewAudioHandler(protected, audioUC)
+
+	// Analytics, Circle & Goal Features
+	analyticsRepo := postgres.NewAnalyticsRepository(database.DB)
+	circleRepo := postgres.NewCircleRepository(database.DB)
+	goalRepo := postgres.NewGoalRepository(database.DB)
+	
+	circleUC := usecase.NewCircleUsecase(circleRepo, analyticsRepo)
+	goalUC := usecase.NewGoalUsecase(goalRepo, analyticsRepo)
+	analyticsUC := usecase.NewAnalyticsUsecase(analyticsRepo, circleUC, goalUC)
 
 	// Admin Features
-	http.NewAdminHandler(apiGroup, audioRepo, quranRepo, azkarRepo)
+	adminGroup := apiGroup.Group("/admin") // Dedicated group for admin
+	http.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleUC)
 
-	// Analytics Features
-	analyticsRepo := postgres.NewAnalyticsRepository(database.DB)
-	analyticsUC := usecase.NewAnalyticsUsecase(analyticsRepo)
-	http.NewAnalyticsHandler(apiGroup, analyticsUC)
+	http.NewAnalyticsHandler(protected, analyticsUC)
+	http.NewCircleHandler(protected, circleUC)
+	http.NewGoalHandler(protected, goalUC)
 
 	// Global Search Engine
 	searchRepo := postgres.NewSearchRepository(database.DB)
 	searchUC := usecase.NewSearchUseCase(searchRepo)
-	http.NewSearchHandler(apiGroup, searchUC)
+	http.NewSearchHandler(protected, searchUC)
+
+	// Innovation Phase 8: Independent Spiritual Intelligence
+	innovationRepo := postgres.NewInnovationRepository(database.DB)
+	innovationUC := usecase.NewInnovationUsecase(innovationRepo)
+	http.NewInnovationHandler(protected, innovationUC)
+
+
+
+
 
 	port := os.Getenv("PORT")
 	if port == "" {

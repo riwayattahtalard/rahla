@@ -23,7 +23,9 @@ export default function HomeScreen({ T, navigation }) {
   const [user, setUser] = useState(null);
   const [prayers, setPrayers] = useState([]);
   const [nextPrayer, setNextPrayer] = useState(null);
+  const [journey, setJourney] = useState(null);
   const [loading, setLoading] = useState(true);
+
 
   // Entrance Animations
   const fade1 = useRef(new Animated.Value(0)).current;
@@ -95,9 +97,18 @@ export default function HomeScreen({ T, navigation }) {
     } catch (e) {
       console.log('Error fetching prayer times:', e);
     } finally {
+      // Also fetch journey for streak info
+      api.getUserJourney().then(data => {
+        setJourney(data);
+        if (data) {
+          NotificationService.scheduleSmartReminders(data, lang);
+        }
+      }).catch(console.log);
       setLoading(false);
     }
   };
+
+
 
   useFocusEffect(
     useCallback(() => {
@@ -167,6 +178,23 @@ export default function HomeScreen({ T, navigation }) {
           </View>
         </Animated.View>
 
+        {/* Journey Streak Card */}
+
+        <Animated.View style={[styles.heroWrapper, { opacity: fade2, marginTop: 12 }]}>
+          <TouchableOpacity 
+            onPress={() => navigation.navigate('Journey')}
+            style={[styles.journeyCard, { backgroundColor: T.accent }]}
+          >
+             <View style={styles.journeyInfo}>
+                <Text style={styles.journeyLabel}>SPIRITUAL JOURNEY</Text>
+                <Text style={styles.journeyStreak}>{journey?.current_streak || 0} DAY STREAK</Text>
+             </View>
+             <Ionicons name="flame" size={32} color="#fff" />
+             <Ionicons name="chevron-forward" size={18} color="#fff" opacity={0.6} />
+          </TouchableOpacity>
+        </Animated.View>
+
+
         {/* Prayer Strip */}
         <Animated.View style={[styles.stripWrapper, { opacity: fade2 }]}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripContent}>
@@ -224,22 +252,73 @@ export default function HomeScreen({ T, navigation }) {
           </View>
         </Animated.View>
 
+        {/* Phase 8: Innovation Hub */}
+        <Animated.View style={[styles.gridSection, { opacity: fade4, marginTop: 26 }]}>
+           <View style={styles.gridHeader}>
+              <Text style={[styles.gridTitle, { color: T.ink }]}>Innovation Hub</Text>
+              <Ionicons name="flash" size={18} color={T.accent} />
+           </View>
+           <View style={styles.innovationGrid}>
+              <InnovationCard 
+                label="Garden" 
+                icon="leaf" 
+                color="#4CAF50" 
+                T={T} 
+                onPress={() => navigation.navigate('Garden')} 
+              />
+              <InnovationCard 
+                label="Compass" 
+                icon="compass" 
+                color="#2196F3" 
+                T={T} 
+                onPress={() => navigation.navigate('Compass')} 
+              />
+              <InnovationCard 
+                label="AR Qibla" 
+                icon="camera" 
+                color="#FF9800" 
+                T={T} 
+                onPress={() => navigation.navigate('ARQibla')} 
+              />
+           </View>
+        </Animated.View>
+
         {/* Quick Actions */}
         <Animated.View style={[styles.actionsRow, { opacity: fade4 }]}>
-          {['Tasbih', 'Qibla', 'Saved'].map((act, i) => (
+          {['Tasbih', 'Circles', 'Qibla', 'Saved'].map((act, i) => (
             <TouchableOpacity 
               key={act}
-              onPress={() => act === 'Tasbih' ? navigation.navigate('Tasbih') : act === 'Qibla' ? navigation.navigate('Qibla') : navigation.navigate('More', { screen: 'Saved' })} 
+              onPress={() => {
+                if (act === 'Tasbih') navigation.navigate('Tasbih');
+                else if (act === 'Qibla') navigation.navigate('Qibla');
+                else if (act === 'Circles') navigation.navigate('Circles');
+                else navigation.navigate('More', { screen: 'Saved' });
+              }} 
               style={[styles.actionBtn, { borderColor: T.hairlineStrong }]}
             >
-               <Ionicons name={act === 'Tasbih' ? 'disc' : act === 'Qibla' ? 'compass' : 'heart'} size={18} color={T.ink} />
+               <Ionicons name={act === 'Tasbih' ? 'disc' : act === 'Qibla' ? 'compass' : act === 'Circles' ? 'people' : 'heart'} size={18} color={T.ink} />
                <Text style={[styles.actionText, { color: T.ink }]}>{act}</Text>
             </TouchableOpacity>
           ))}
+
         </Animated.View>
         <View style={{ height: 40 }} />
       </ScrollView>
     </Page>
+  );
+}
+
+function InnovationCard({ label, icon, color, T, onPress }) {
+  return (
+    <TouchableOpacity 
+      onPress={onPress}
+      style={[styles.innovCard, { backgroundColor: T.surface, borderColor: T.hairline }]}
+    >
+      <View style={[styles.innovIcon, { backgroundColor: color + '20' }]}>
+        <Ionicons name={icon} size={20} color={color} />
+      </View>
+      <Text style={[styles.innovLabel, { color: T.ink }]}>{label}</Text>
+    </TouchableOpacity>
   );
 }
 
@@ -259,7 +338,30 @@ const styles = StyleSheet.create({
   heroPrayerName: { fontSize: 44, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif', lineHeight: 48 },
   heroPrayerAr: { fontSize: 26, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
   heroSub: { fontSize: 13, letterSpacing: 0.4, marginTop: 6 },
+  journeyCard: {
+    borderRadius: 22,
+    padding: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  journeyInfo: {
+    flex: 1,
+  },
+  journeyLabel: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 1.5,
+  },
+  journeyStreak: {
+    color: '#fff',
+    fontSize: 18,
+    fontWeight: '800',
+    marginTop: 4,
+  },
   stripWrapper: { marginTop: 18 },
+
   stripContent: { paddingHorizontal: 22, gap: 8 },
   stripItem: { minWidth: 70, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, borderWidth: 1, alignItems: 'center' },
   stripName: { fontSize: 10, letterSpacing: 0.8, fontWeight: '700' },
@@ -279,6 +381,10 @@ const styles = StyleSheet.create({
   verseCard: { borderRadius: 20, borderWidth: 1, padding: 22, overflow: 'hidden' },
   verseAr: { fontSize: 24, lineHeight: 46, textAlign: 'center', marginTop: 14, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
   verseEn: { fontSize: 15, fontStyle: 'italic', textAlign: 'center', marginTop: 10, lineHeight: 22, fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  innovationGrid: { flexDirection: 'row', gap: 10 },
+  innovCard: { flex: 1, padding: 16, borderRadius: 18, borderWidth: 1, alignItems: 'center' },
+  innovIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  innovLabel: { fontSize: 12, fontWeight: '600' },
   actionsRow: { paddingHorizontal: 22, flexDirection: 'row', gap: 10, marginTop: 18, paddingBottom: 40 },
   actionBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, borderRadius: 14, borderWidth: 1 },
   actionText: { fontSize: 13, fontWeight: '500' }

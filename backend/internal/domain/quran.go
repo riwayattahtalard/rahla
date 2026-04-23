@@ -9,14 +9,16 @@ type Surah struct {
 }
 
 type Ayah struct {
-	ID                  int    `json:"id" db:"id"`
-	SurahNumber         int    `json:"surah_number" db:"surah_number"`
-	NumberInSurah       int    `json:"number_in_surah" db:"number_in_surah"`
-	TextAr              string `json:"text_ar" db:"text_ar"`
-	TextEn              string `json:"text_en" db:"text_en"`
-	JuzNumber           int    `json:"juz_number" db:"juz_number"`
-	AudioTimestampStart int    `json:"audio_timestamp_start" db:"audio_timestamp_start"`
-	AudioTimestampEnd   int    `json:"audio_timestamp_end" db:"audio_timestamp_end"`
+	ID                  int         `json:"id" db:"id"`
+	SurahNumber         int         `json:"surah_number" db:"surah_number"`
+	NumberInSurah       int         `json:"number_in_surah" db:"number_in_surah"`
+	TextAr              string      `json:"text_ar" db:"text_ar"`
+	TextEn              string      `json:"text_en" db:"text_en"`
+	Translation         string      `json:"translation" db:"translation"`
+	JuzNumber           int         `json:"juz_number" db:"juz_number"`
+	AudioTimestampStart int         `json:"audio_timestamp_start" db:"audio_timestamp_start"`
+	AudioTimestampEnd   int         `json:"audio_timestamp_end" db:"audio_timestamp_end"`
+	WordTimings         interface{} `json:"word_timings" db:"word_timings"`
 }
 
 type Juz struct {
@@ -32,13 +34,32 @@ type Bookmark struct {
 	EntityID   string `json:"entity_id"`
 }
 
+type QuranProgress struct {
+	UserID        string `json:"user_id"`
+	SurahNumber   int    `json:"surah_number"`
+	AyahNumber    int    `json:"ayah_number"`
+	JuzNumber     int    `json:"juz_number"`
+	AudioPosition int    `json:"audio_position"`
+	UpdatedAt     string `json:"updated_at"`
+}
+
+type LanguageStat struct {
+	LanguageCode string `json:"language_code"`
+	Count        int    `json:"count"`
+}
+
+
 type QuranRepository interface {
 	GetSurahs() ([]Surah, error)
-	GetAyahsBySurah(surahNumber int) ([]Ayah, error)
-	GetAyahsByJuz(juzNumber int) ([]Ayah, error)
+	GetAyahsBySurah(surahNumber int, lang string) ([]Ayah, error)
+	GetAyahsByJuz(juzNumber int, lang string) ([]Ayah, error)
 	GetJuzList() ([]Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]Bookmark, error)
+	GetProgress(userID string) (*QuranProgress, error)
+	UpdateProgress(p *QuranProgress) error
+	GetLanguageStats() ([]LanguageStat, error)
+
 
 	// Admin CRUD
 	CreateSurah(s *Surah) error
@@ -51,11 +72,13 @@ type QuranRepository interface {
 
 type QuranUseCase interface {
 	GetAllSurahs() ([]Surah, error)
-	GetSurahContent(number int) ([]Ayah, error)
-	GetJuzContent(number int) ([]Ayah, error)
+	GetSurahContent(number int, lang string) ([]Ayah, error)
+	GetJuzContent(number int, lang string) ([]Ayah, error)
 	GetJuzList() ([]Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]Bookmark, error)
+	GetProgress(userID string) (*QuranProgress, error)
+	UpdateProgress(p *QuranProgress) error
 
 	// Admin CRUD
 	AddSurah(s *Surah) error
@@ -65,3 +88,4 @@ type QuranUseCase interface {
 	UpdateAyah(a *Ayah) error
 	DeleteAyah(id int) error
 }
+

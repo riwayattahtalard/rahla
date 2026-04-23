@@ -1,0 +1,7 @@
+static/audio
+uploads
+.git
+node_modules
+
+dist
+vendor

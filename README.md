@@ -38,10 +38,53 @@ Quarn features a studio-grade synchronization engine designed for deep spiritual
 - **Smart Reader**: Powered by `FlatList`, the reader features automated smooth-scrolling and intro-calibration for "Isti'adha" and "Basmala" formulas.
 - **Local Hosting**: All 114 Surahs are hosted locally on the backend, served via optimized Docker volume mounts for zero-latency retrieval.
 
-## 🎨 Admin Dashboard (React)
-A dedicated management portal for the project administrators to upload and link professional studio recordings.
-- **Aesthetic**: Matches the Quarn emerald gold design system.
 - **Workflow**: Upload high-quality MP3/AAC -> Automatic unique safe-filename generation -> Direct DB linking to Surah/Ayah/Azkar.
+
+---
+
+## 🏆 Gamified Social Ecosystem
+Quarn 2 introduces a robust social layer designed to foster communal accountability and collective spiritual growth.
+
+### 👥 Spiritual Circles
+- **Collaborative Mastery**: Create or join private circles to track spiritual progress together.
+- **Shared Circle Goals**: Set communal targets (e.g., "1,000 verses this week") where every member's contribution counts toward a single, unified progress bar.
+- **Social Nudge Engine**: Real-time activity feed that celebrates personal and communal milestones (Goal Met, Badge Earned, Circle Victory).
+- **Hall of Fame**: Persistent circle-wide milestones like "Communal Pioneers" that memorialize the group's long-term spiritual legacy.
+
+### 🔥 Momentum & Streaks
+- **Individual & Group Streaks**: Track consecutive days/weeks of goal completion with visual "flame" indicators to maintain spiritual momentum.
+- **Goal Achievers Leaderboard**: Real-time ranking of the most consistent members within a circle based on successful goal completion.
+
+### 🤝 Shared Reflection Spaces
+- **Reflective Interaction**: Dedicated spaces within circles for members to share spiritual thoughts, insights, and reflections on their journey.
+- **Communal Unity**: Fosters a culture of mutual support and shared wisdom through threaded spiritual commentary.
+
+### 🎨 Dynamic Circle Themes
+- **Themed Dashboards**: Unlock premium visual themes (Gold, Emerald, Rose) for circles as they achieve higher milestones, personalizing the communal experience.
+
+---
+
+## 🧠 Independent Spiritual Intelligence (Phase 8)
+Quarn 2 moves beyond being a tool to becoming an intelligent, independent spiritual companion.
+
+### 🌿 Spiritual Garden
+- **Visual Gamification**: A living dashboard that grows as you maintain your spiritual habits.
+- **Growth & Decay Logic**: 
+  - **Water**: Increased by Quran reading activity.
+  - **Sunlight**: Increased by Dhikr/Azkar completion.
+  - **Evolution**: The garden evolves from a "Seed" to a "Lush Oasis" as users maintain high consistency levels. Neglect causes the garden to slowly fade, providing a gentle, non-intrusive nudge.
+
+### 🧭 AI Spiritual Compass
+- **Independent Guidance**: A privacy-first, local emotional mapping engine (no external AI APIs).
+- **Mood-Based Curation**: Users can input their current emotional state (e.g., Stressed, Grateful, Lost) to receive a "Spiritual Prescription"—curated Ayahs, Duas, and Insights tailored to their heart's needs.
+
+### 🕋 AR Kaaba Vision
+- **Augmented Orientation**: Uses device camera and magnetometer sensors to visualize the Kaaba in the user's real-world environment.
+- **Precision Alignment**: Interactive feedback that visually guides the user toward the exact direction of Makkah through a high-tech AR interface.
+
+### 🌍 Silent Solidarity
+- **Anonymous Community Pulse**: A live global map showing anonymous pulses of other users currently engaged in prayer or reading across the world.
+- **Global Ummah Connection**: Build a sense of spiritual unity without the distractions of traditional social media.
 
 ---
 

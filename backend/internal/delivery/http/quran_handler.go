@@ -20,6 +20,33 @@ func NewQuranHandler(router fiber.Router, useCase domain.QuranUseCase) {
 	quran.Get("/juz/:number", handler.GetJuzContent)
 	quran.Post("/bookmark", handler.ToggleBookmark)
 	quran.Get("/bookmarks", handler.GetBookmarks)
+	quran.Get("/progress", handler.GetProgress)
+	quran.Post("/progress", handler.UpdateProgress)
+}
+
+func (h *QuranHandler) GetProgress(c *fiber.Ctx) error {
+	userID := c.Locals("userID").(string)
+	p, err := h.useCase.GetProgress(userID)
+	if err != nil {
+		return err
+	}
+	if p == nil {
+		return c.Status(404).JSON(fiber.Map{"error": "No progress found"})
+	}
+	return c.JSON(p)
+}
+
+func (h *QuranHandler) UpdateProgress(c *fiber.Ctx) error {
+	userID := c.Locals("userID").(string)
+	p := new(domain.QuranProgress)
+	if err := c.BodyParser(p); err != nil {
+		return err
+	}
+	p.UserID = userID
+	if err := h.useCase.UpdateProgress(p); err != nil {
+		return err
+	}
+	return c.JSON(p)
 }
 
 func (h *QuranHandler) GetSurahs(c *fiber.Ctx) error {
@@ -32,7 +59,8 @@ func (h *QuranHandler) GetSurahs(c *fiber.Ctx) error {
 
 func (h *QuranHandler) GetSurahContent(c *fiber.Ctx) error {
 	num, _ := strconv.Atoi(c.Params("number"))
-	ayahs, err := h.useCase.GetSurahContent(num)
+	lang := c.Query("lang", "en")
+	ayahs, err := h.useCase.GetSurahContent(num, lang)
 	if err != nil {
 		return err
 	}
@@ -49,15 +77,17 @@ func (h *QuranHandler) GetJuzList(c *fiber.Ctx) error {
 
 func (h *QuranHandler) GetJuzContent(c *fiber.Ctx) error {
 	num, _ := strconv.Atoi(c.Params("number"))
-	ayahs, err := h.useCase.GetJuzContent(num)
+	lang := c.Query("lang", "en")
+	ayahs, err := h.useCase.GetJuzContent(num, lang)
 	if err != nil {
 		return err
 	}
 	return c.JSON(ayahs)
 }
 
+
 func (h *QuranHandler) ToggleBookmark(c *fiber.Ctx) error {
-	userID := "00000000-0000-0000-0000-000000000000"
+	userID := c.Locals("userID").(string)
 	
 	payload := struct {
 		Type string `json:"type"`
@@ -78,7 +108,7 @@ func (h *QuranHandler) ToggleBookmark(c *fiber.Ctx) error {
 }
 
 func (h *QuranHandler) GetBookmarks(c *fiber.Ctx) error {
-	userID := "00000000-0000-0000-0000-000000000000"
+	userID := c.Locals("userID").(string)
 	
 	bookmarks, err := h.useCase.GetBookmarks(userID)
 	if err != nil {

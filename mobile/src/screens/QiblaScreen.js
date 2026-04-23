@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line, Text as SvgText, G, Path } from 'react-native-svg';
 import { Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
+import * as Haptics from 'expo-haptics';
+
 
 export default function QiblaScreen({ T }) {
   const [heading, setHeading] = useState(0); // Qibla Bearing (Degrees from North)
@@ -63,6 +65,13 @@ export default function QiblaScreen({ T }) {
 
   const diff = ((heading - current + 360) % 360);
   const aligned = diff < 5 || diff > 355;
+
+  useEffect(() => {
+    if (aligned) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
+  }, [aligned]);
+
 
   return (
     <Page T={T} pad={false}>

@@ -11,12 +11,14 @@ import (
 )
 
 type AuthHandler struct {
-	useCase domain.AuthUseCase
+	useCase   domain.AuthUseCase
+	jwtSecret string
 }
 
-func NewAuthHandler(router fiber.Router, useCase domain.AuthUseCase) {
+func NewAuthHandler(router fiber.Router, useCase domain.AuthUseCase, jwtSecret string) {
 	handler := &AuthHandler{
-		useCase: useCase,
+		useCase:   useCase,
+		jwtSecret: jwtSecret,
 	}
 
 	auth := router.Group("/auth")
@@ -25,8 +27,11 @@ func NewAuthHandler(router fiber.Router, useCase domain.AuthUseCase) {
 	auth.Post("/social", handler.SocialAuth)
 	auth.Post("/forgot-password", handler.ForgotPassword)
 	auth.Post("/reset-password", handler.ResetPassword)
-	auth.Get("/profile", handler.GetProfile)
-	auth.Post("/location", handler.UpdateLocation)
+
+	// Protected routes
+	protected := auth.Group("/", JWTMiddleware(jwtSecret))
+	protected.Get("/profile", handler.GetProfile)
+	protected.Post("/location", handler.UpdateLocation)
 }
 
 type registerRequest struct {
@@ -135,9 +140,9 @@ func (h *AuthHandler) ResetPassword(c *fiber.Ctx) error {
 }
 
 func (h *AuthHandler) GetProfile(c *fiber.Ctx) error {
-	// For testing, use the dummy user ID
-	userID, _ := uuid.Parse("00000000-0000-0000-0000-000000000000")
-	
+	userIDStr := c.Locals("userID").(string)
+	userID, _ := uuid.Parse(userIDStr)
+
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
@@ -151,8 +156,9 @@ func (h *AuthHandler) GetProfile(c *fiber.Ctx) error {
 }
 
 func (h *AuthHandler) UpdateLocation(c *fiber.Ctx) error {
-	userID, _ := uuid.Parse("00000000-0000-0000-0000-000000000000")
-	
+	userIDStr := c.Locals("userID").(string)
+	userID, _ := uuid.Parse(userIDStr)
+
 	var req struct {
 		City    string `json:"city"`
 		Country string `json:"country"`

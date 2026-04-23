@@ -33,18 +33,19 @@ export const THEMES = {
   },
   emerald: {
     name: 'Emerald',
-    page: '#1B2823',
-    surface: '#243530',
-    surfaceDeep: '#15201C',
-    ink: '#F1EFE8',
-    muted: '#A8B5AE',
-    subtle: '#7A8B84',
-    accent: '#C8A96A',
-    accentDeep: '#A68844',
-    hairline: 'rgba(241,239,232,0.08)',
-    hairlineStrong: 'rgba(241,239,232,0.16)',
+    page: '#0A120F', // Deeper black-emerald
+    surface: '#121F1A', 
+    surfaceDeep: '#050A08',
+    ink: '#F1F1F1',
+    muted: '#8A9A93',
+    subtle: '#4D5E57',
+    accent: '#E6C17A', // More vibrant gold
+    accentDeep: '#C29D55',
+    hairline: 'rgba(255,255,255,0.05)',
+    hairlineStrong: 'rgba(255,255,255,0.12)',
     dark: true,
   },
+
   blue: {
     name: 'Serene',
     page: '#ECF0F2',

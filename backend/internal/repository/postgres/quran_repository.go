@@ -2,6 +2,7 @@ package postgres
 
 import (
 	"database/sql"
+	"encoding/json"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
@@ -31,8 +32,20 @@ func (r *quranRepository) GetSurahs() ([]domain.Surah, error) {
 	return surahs, nil
 }
 
-func (r *quranRepository) GetAyahsBySurah(surahNumber int) ([]domain.Ayah, error) {
-	rows, err := r.db.Query("SELECT id, surah_number, number_in_surah, text_ar, text_en, juz_number, audio_timestamp_start, audio_timestamp_end FROM ayahs WHERE surah_number = $1 ORDER BY number_in_surah", surahNumber)
+func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string) ([]domain.Ayah, error) {
+	if lang == "" {
+		lang = "en"
+	}
+	query := `
+		SELECT a.id, a.surah_number, a.number_in_surah, a.text_ar, a.text_en, 
+		       COALESCE(t.translation_text, a.text_en) as translation,
+		       a.juz_number, a.audio_timestamp_start, a.audio_timestamp_end, a.word_timings 
+		FROM ayahs a
+		LEFT JOIN translations t ON t.ayah_id = a.id AND t.language_code = $2
+		WHERE a.surah_number = $1 
+		ORDER BY a.number_in_surah`
+	
+	rows, err := r.db.Query(query, surahNumber, lang)
 	if err != nil {
 		return nil, err
 	}
@@ -41,16 +54,32 @@ func (r *quranRepository) GetAyahsBySurah(surahNumber int) ([]domain.Ayah, error
 	var ayahs []domain.Ayah
 	for rows.Next() {
 		var a domain.Ayah
-		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd); err != nil {
+		var timingsJSON []byte
+		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.Translation, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd, &timingsJSON); err != nil {
 			return nil, err
+		}
+		if timingsJSON != nil {
+			json.Unmarshal(timingsJSON, &a.WordTimings)
 		}
 		ayahs = append(ayahs, a)
 	}
 	return ayahs, nil
 }
 
-func (r *quranRepository) GetAyahsByJuz(juzNumber int) ([]domain.Ayah, error) {
-	rows, err := r.db.Query("SELECT id, surah_number, number_in_surah, text_ar, text_en, juz_number, audio_timestamp_start, audio_timestamp_end FROM ayahs WHERE juz_number = $1 ORDER BY surah_number, number_in_surah", juzNumber)
+func (r *quranRepository) GetAyahsByJuz(juzNumber int, lang string) ([]domain.Ayah, error) {
+	if lang == "" {
+		lang = "en"
+	}
+	query := `
+		SELECT a.id, a.surah_number, a.number_in_surah, a.text_ar, a.text_en, 
+		       COALESCE(t.translation_text, a.text_en) as translation,
+		       a.juz_number, a.audio_timestamp_start, a.audio_timestamp_end, a.word_timings 
+		FROM ayahs a
+		LEFT JOIN translations t ON t.ayah_id = a.id AND t.language_code = $2
+		WHERE a.juz_number = $1 
+		ORDER BY a.surah_number, a.number_in_surah`
+
+	rows, err := r.db.Query(query, juzNumber, lang)
 	if err != nil {
 		return nil, err
 	}
@@ -59,13 +88,18 @@ func (r *quranRepository) GetAyahsByJuz(juzNumber int) ([]domain.Ayah, error) {
 	var ayahs []domain.Ayah
 	for rows.Next() {
 		var a domain.Ayah
-		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd); err != nil {
+		var timingsJSON []byte
+		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.Translation, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd, &timingsJSON); err != nil {
 			return nil, err
+		}
+		if timingsJSON != nil {
+			json.Unmarshal(timingsJSON, &a.WordTimings)
 		}
 		ayahs = append(ayahs, a)
 	}
 	return ayahs, nil
 }
+
 
 func (r *quranRepository) GetJuzList() ([]domain.Juz, error) {
 	query := `
@@ -159,3 +193,49 @@ func (r *quranRepository) DeleteAyah(id int) error {
 	_, err := r.db.Exec("DELETE FROM ayahs WHERE id = $1", id)
 	return err
 }
+
+func (r *quranRepository) GetProgress(userID string) (*domain.QuranProgress, error) {
+	var p domain.QuranProgress
+	query := `SELECT user_id, surah_number, ayah_number, juz_number, audio_position, updated_at FROM user_quran_progress WHERE user_id = $1`
+	err := r.db.QueryRow(query, userID).Scan(&p.UserID, &p.SurahNumber, &p.AyahNumber, &p.JuzNumber, &p.AudioPosition, &p.UpdatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+func (r *quranRepository) UpdateProgress(p *domain.QuranProgress) error {
+	query := `
+		INSERT INTO user_quran_progress (user_id, surah_number, ayah_number, juz_number, audio_position, updated_at)
+		VALUES ($1, $2, $3, $4, $5, NOW())
+		ON CONFLICT (user_id) DO UPDATE SET
+			surah_number = EXCLUDED.surah_number,
+			ayah_number = EXCLUDED.ayah_number,
+			juz_number = EXCLUDED.juz_number,
+			audio_position = EXCLUDED.audio_position,
+			updated_at = NOW()`
+	_, err := r.db.Exec(query, p.UserID, p.SurahNumber, p.AyahNumber, p.JuzNumber, p.AudioPosition)
+	return err
+}
+
+func (r *quranRepository) GetLanguageStats() ([]domain.LanguageStat, error) {
+	rows, err := r.db.Query("SELECT language_code, count(*) FROM translations GROUP BY language_code")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var stats []domain.LanguageStat
+	for rows.Next() {
+		var s domain.LanguageStat
+		if err := rows.Scan(&s.LanguageCode, &s.Count); err != nil {
+			return nil, err
+		}
+		stats = append(stats, s)
+	}
+	return stats, nil
+}
+

@@ -88,8 +88,10 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     setSaving(false);
     if (!res.error) {
       Alert.alert('Success', 'Your location has been updated.');
+    } else if (res.authError) {
+      Alert.alert('Session Expired', 'Please log out and log in again to update your settings.');
     } else {
-      Alert.alert('Error', 'Failed to update location.');
+      Alert.alert('Error', res.error);
     }
   };
 
@@ -171,14 +173,31 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        {/* Profile Section */}
+        <View style={styles.section}>
+          <TouchableOpacity 
+            onPress={() => navigation.navigate('Profile')}
+            style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, flexDirection: 'row', alignItems: 'center', gap: 16 }]}
+          >
+            <View style={[styles.profileAvatar, { backgroundColor: T.accent + '20' }]}>
+                <Ionicons name="person" size={24} color={T.accent} />
+            </View>
+            <View style={{ flex: 1 }}>
+                <Text style={[styles.profileName, { color: T.ink }]}>My Spiritual Profile</Text>
+                <Text style={[styles.profileSub, { color: T.muted }]}>View your journey, badges & stats</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={T.muted} />
+          </TouchableOpacity>
+        </View>
+
         {/* Location Section */}
         <View style={styles.section}>
-          <Text style={[styles.label, { color: T.muted }]}>LOCATION (FOR PRAYER TIMES)</Text>
-          <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, gap: 12 }]}>
+          <Text style={[styles.label, { color: T.muted }]}>PRAYER LOCATION</Text>
+          <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             
             <TouchableOpacity 
               onPress={() => setShowCountryModal(true)} 
-              style={[styles.selectorBtn, { borderColor: T.hairlineStrong }]}
+              style={[styles.selectorBtn, { borderColor: T.hairlineStrong, marginBottom: 12 }]}
             >
               <View style={styles.selectorMain}>
                 <Ionicons name="globe-outline" size={18} color={T.muted} />
@@ -190,8 +209,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             </TouchableOpacity>
 
             <TouchableOpacity 
-              onPress={() => country ? setShowCityModal(true) : Alert.alert('Select Country First')} 
-              style={[styles.selectorBtn, { borderColor: T.hairlineStrong, opacity: country ? 1 : 0.5 }]}
+              onPress={() => country ? setShowCityModal(true) : Alert.alert('Selection Required', 'Please select a country first.')} 
+              style={[styles.selectorBtn, { borderColor: T.hairlineStrong, opacity: country ? 1 : 0.5, marginBottom: 16 }]}
             >
               <View style={styles.selectorMain}>
                 <Ionicons name="location-outline" size={18} color={T.muted} />
@@ -207,8 +226,27 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               disabled={saving}
               style={[styles.saveBtn, { backgroundColor: T.accent }]}
             >
-              {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Update Prayer Location</Text>}
+              {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Update Location</Text>}
             </TouchableOpacity>
+          </View>
+
+          {/* Manual Fallback Section */}
+          <View style={{ marginTop: 12, paddingHorizontal: 4 }}>
+              <Text style={{ fontSize: 10, color: T.muted, marginBottom: 8 }}>DIFFICULTY FINDING YOUR CITY?</Text>
+              <TextInput 
+                placeholder="Enter Manually: City, Country"
+                placeholderTextColor={T.muted}
+                style={[styles.manualInput, { backgroundColor: T.surface, borderColor: T.hairline, color: T.ink }]}
+                onChangeText={(val) => {
+                    if (val.includes(',')) {
+                        const parts = val.split(',');
+                        if (parts.length >= 2) {
+                            setCity(parts[0].trim());
+                            setCountry(parts[1].trim());
+                        }
+                    }
+                }}
+              />
           </View>
         </View>
 
@@ -259,6 +297,25 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 </TouchableOpacity>
               ))}
             </View>
+          </View>
+        </View>
+
+        {/* Spiritual Ecosystem */}
+        <View style={styles.section}>
+          <Text style={[styles.label, { color: T.muted }]}>SPIRITUAL ECOSYSTEM</Text>
+          <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
+            {[
+              { label: 'Spiritual Journey', icon: 'trail-sign-outline', to: 'Journey' },
+              { label: 'Spiritual Circles', icon: 'people-outline', to: 'Circles' },
+              { label: 'Monthly Recap', icon: 'calendar-outline', to: 'MonthlyRecap' },
+              { label: 'Audio Insights', icon: 'stats-chart-outline', to: 'AudioStats' },
+            ].map((it, i) => (
+              <TouchableOpacity key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
+                <Ionicons name={it.icon} size={20} color={T.accentDeep} />
+                <Text style={[styles.rowLabel, { color: T.ink }]}>{it.label}</Text>
+                <Ionicons name="chevron-forward" size={16} color={T.muted} />
+              </TouchableOpacity>
+            ))}
           </View>
         </View>
 
@@ -339,6 +396,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
   },
+  profileAvatar: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileName: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  profileSub: {
+    fontSize: 12,
+    marginTop: 2,
+  },
   selectorBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -375,6 +447,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 14,
     letterSpacing: 0.5,
+  },
+  manualInput: {
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    fontSize: 13,
   },
   langRow: {
     flexDirection: 'row',

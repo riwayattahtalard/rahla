@@ -7,22 +7,26 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/username/quarn-backend/internal/domain"
+	"os/exec"
 )
+
 
 type AdminHandler struct {
 	audioRepo domain.AudioRepository 
 	quranRepo domain.QuranRepository
 	azkarRepo domain.AzkarRepository
+	circleUC  domain.CircleUsecase
 }
 
-func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, quranRepo domain.QuranRepository, azkarRepo domain.AzkarRepository) {
+func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, quranRepo domain.QuranRepository, azkarRepo domain.AzkarRepository, circleUC domain.CircleUsecase) {
 	handler := &AdminHandler{
 		audioRepo: audioRepo,
 		quranRepo: quranRepo,
 		azkarRepo: azkarRepo,
+		circleUC:  circleUC,
 	}
 	
-	admin := router.Group("/admin")
+	admin := router
 	admin.Post("/audio/upload", handler.UploadAudio)
 	
 	// Quran Admin
@@ -41,7 +45,16 @@ func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, qura
 	admin.Delete("/azkar/item/:id", handler.DeleteAzkarItem)
 	admin.Get("/azkar/categories", handler.ListCategories)
 	admin.Post("/azkar/category", handler.AddAzkarCategory)
+	admin.Get("/languages/status", handler.GetLanguageStatus)
+	admin.Post("/languages/sync", handler.SyncTranslations)
+
+	// Ecosystem Admin
+	admin.Get("/circles", handler.ListAllCircles)
+	admin.Delete("/circles/:id", handler.DeleteCircle)
+	admin.Get("/ecosystem/stats", handler.GetEcosystemStats)
 }
+
+
 
 func (h *AdminHandler) AddAzkarCategory(c *fiber.Ctx) error {
 	var cat domain.AzkarCategory
@@ -166,7 +179,7 @@ func (h *AdminHandler) ListSurahs(c *fiber.Ctx) error {
 
 	result := make([]enrichedSurah, len(surahs))
 	for i, s := range surahs {
-		audio, _ := h.audioRepo.GetByEntity("surah", fmt.Sprintf("%d", s.Number))
+		audio, _ := h.audioRepo.GetByEntity("surah", fmt.Sprintf("%d", s.Number), 0)
 		result[i] = enrichedSurah{
 			Surah:    s,
 			HasAudio: audio != nil,
@@ -178,12 +191,14 @@ func (h *AdminHandler) ListSurahs(c *fiber.Ctx) error {
 
 func (h *AdminHandler) ListAyahs(c *fiber.Ctx) error {
 	num, _ := c.ParamsInt("number")
-	ayahs, err := h.quranRepo.GetAyahsBySurah(num)
+	lang := c.Query("lang", "en")
+	ayahs, err := h.quranRepo.GetAyahsBySurah(num, lang)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 	return c.JSON(ayahs)
 }
+
 
 func (h *AdminHandler) AddAyah(c *fiber.Ctx) error {
 	var a domain.Ayah
@@ -261,7 +276,7 @@ func (h *AdminHandler) ListAzkarItems(c *fiber.Ctx) error {
 	result := make([]enrichedItem, len(items))
 	for i, item := range items {
 		// Check for audio for this item using its real ID
-		audio, _ := h.audioRepo.GetByEntity("azkar_item", fmt.Sprintf("%d", item.ID)) 
+		audio, _ := h.audioRepo.GetByEntity("azkar_item", fmt.Sprintf("%d", item.ID), 0) 
 		result[i] = enrichedItem{
 			AzkarItem: item,
 			HasAudio:  audio != nil,
@@ -291,4 +306,61 @@ func (h *AdminHandler) ListCategories(c *fiber.Ctx) error {
 	}
 	
 	return c.JSON(result)
+}
+
+func (h *AdminHandler) GetLanguageStatus(c *fiber.Ctx) error {
+	stats, err := h.quranRepo.GetLanguageStats()
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(stats)
+}
+func (h *AdminHandler) SyncTranslations(c *fiber.Ctx) error {
+	var payload struct {
+		LanguageCode string `json:"language_code"`
+	}
+	if err := c.BodyParser(&payload); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
+	}
+
+	if payload.LanguageCode == "" {
+		return c.Status(400).JSON(fiber.Map{"error": "Language code is required"})
+	}
+
+	// For production, this should be a job queue. 
+	// For now we spawn a background process.
+	go func() {
+
+		cmd := exec.Command("node", "sync_translations.js", payload.LanguageCode)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			fmt.Printf("Sync failed for %s: %v\nOutput: %s\n", payload.LanguageCode, err, string(out))
+		}
+	}()
+
+	return c.JSON(fiber.Map{"message": "Sync started in background for " + payload.LanguageCode})
+}
+
+func (h *AdminHandler) ListAllCircles(c *fiber.Ctx) error {
+	circles, err := h.circleUC.GetAllCircles()
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(circles)
+}
+
+func (h *AdminHandler) DeleteCircle(c *fiber.Ctx) error {
+	id := c.Params("id")
+	if err := h.circleUC.DeleteCircle(id); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *AdminHandler) GetEcosystemStats(c *fiber.Ctx) error {
+	stats, err := h.circleUC.GetGlobalStats()
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(stats)
 }
