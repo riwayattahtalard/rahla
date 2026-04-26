@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, ActivityIndicator, Dimensions, Modal, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, ActivityIndicator, Dimensions, Modal, TextInput, Alert } from 'react-native';
 
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,11 +10,13 @@ import * as SecureStore from 'expo-secure-store';
 import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
 import SpiritualAnalytics from '../components/SpiritualAnalytics';
+import { useAuth } from '../context/AuthContext';
 
 
 const { width } = Dimensions.get('window');
 
 export default function JourneyScreen({ T, navigation }) {
+  const { logoutWithAlert } = useAuth();
   const [journey, setJourney] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isPublic, setIsPublic] = useState(false);
@@ -33,6 +35,12 @@ export default function JourneyScreen({ T, navigation }) {
         api.getUserJourney(),
         api.getGoals()
       ]);
+      
+      if ((jData && jData.authError) || (gData && gData.authError)) {
+        logoutWithAlert(Alert);
+        return;
+      }
+
       setJourney(jData);
       setGoals(gData);
       setIsPublic(jData?.is_public || false);
@@ -163,7 +171,7 @@ export default function JourneyScreen({ T, navigation }) {
           <StatBox 
             T={T} 
             label="Quran Completion" 
-            value={`${Math.round(journey?.completion_pct || 0)}%`} 
+            value={`${Math.round(isFinite(journey?.completion_pct) ? journey.completion_pct : 0)}%`} 
             icon="book" 
           />
           <StatBox 

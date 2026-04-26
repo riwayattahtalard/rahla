@@ -24,12 +24,12 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
       const response = await api.login(email, password);
       
       if (response.access_token) {
-        await SecureStore.setItemAsync('userToken', response.access_token);
+        onAuthed(response.access_token);
+      } else {
+        Alert.alert('Login Failed', 'Invalid credentials or missing token');
       }
-      
-      onAuthed(response.user);
     } catch (error) {
-      Alert.alert('Login Failed', error.message);
+      Alert.alert('Login Failed', error.message || 'Check your internet connection');
     } finally {
       setLoading(false);
     }

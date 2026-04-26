@@ -65,10 +65,10 @@ func (r *analyticsRepository) GetUserJourney(userID string) (*domain.SpiritualJo
 		}
 	}
 
+	var dates []string
 	rows, err = r.db.Query(`SELECT DISTINCT TO_CHAR(created_at, 'YYYY-MM-DD') as date FROM user_activity_logs WHERE user_id = $1 ORDER BY date DESC`, userID)
 	if err == nil {
 		defer rows.Close()
-		var dates []string
 		for rows.Next() {
 			var d string
 			if err := rows.Scan(&d); err == nil { dates = append(dates, d) }
@@ -89,8 +89,119 @@ func (r *analyticsRepository) GetUserJourney(userID string) (*domain.SpiritualJo
 
 	r.awardBadges(userID, journey)
 	r.predictMilestones(userID, journey)
-	return journey, nil
 
+	// New Premium Insights
+	journey.SpiritualRhythm = r.getSpiritualRhythm(userID)
+	journey.GrowthMindset = r.getGrowthMindset(userID)
+	journey.SpiritualResilience = r.calculateResilience(dates)
+	journey.TadabburDepth = r.calculateTadabburDepth(userID)
+
+	return journey, nil
+}
+
+func (r *analyticsRepository) getSpiritualRhythm(userID string) []domain.RhythmPoint {
+	windows := []struct {
+		Name string
+		H1, H2 int
+	}{
+		{"Fajr", 3, 6},
+		{"Sunrise", 7, 10},
+		{"Dhuhr", 12, 14},
+		{"Asr", 15, 17},
+		{"Maghrib", 18, 19},
+		{"Isha", 20, 23},
+	}
+
+	res := []domain.RhythmPoint{}
+	for _, w := range windows {
+		var count int
+		r.db.QueryRow(`
+			SELECT COUNT(*) FROM user_activity_logs 
+			WHERE user_id = $1 AND EXTRACT(HOUR FROM created_at) BETWEEN $2 AND $3
+		`, userID, w.H1, w.H2).Scan(&count)
+		res = append(res, domain.RhythmPoint{Window: w.Name, Count: count})
+	}
+	return res
+}
+
+func (r *analyticsRepository) getGrowthMindset(userID string) []domain.ThematicPoint {
+	themes := map[string][]int{
+		"Faith & Belief": {1, 112, 113, 114},
+		"Wisdom & Stories": {12, 18, 20, 28},
+		"Mercy & Peace": {55, 19, 21},
+		"Action & Law": {2, 3, 4, 5},
+		"Heart & Soul": {36, 67, 78},
+	}
+
+	res := []domain.ThematicPoint{}
+	for theme, surahs := range themes {
+		var count int
+		// Convert surahs slice to string for query
+		surahList := ""
+		for i, s := range surahs {
+			if i > 0 { surahList += "," }
+			surahList += fmt.Sprintf("%d", s)
+		}
+		
+		query := fmt.Sprintf(`
+			SELECT COUNT(*) FROM user_activity_logs 
+			WHERE user_id = $1 AND event_type = 'view_content' AND entity_type = 'surah'
+			AND entity_id IN (%s)
+		`, surahList)
+		
+		r.db.QueryRow(query, userID).Scan(&count)
+		res = append(res, domain.ThematicPoint{Theme: theme, Value: count})
+	}
+	return res
+}
+
+func (r *analyticsRepository) calculateResilience(dates []string) float64 {
+	if len(dates) < 2 { return 100.0 }
+	
+	parseDate := func(s string) time.Time { t, _ := time.Parse("2006-01-02", s); return t }
+	
+	totalGap := 0
+	gaps := 0
+	for i := 0; i < len(dates)-1; i++ {
+		d1 := parseDate(dates[i])
+		d2 := parseDate(dates[i+1])
+		gap := int(d1.Sub(d2).Hours() / 24)
+		if gap > 1 {
+			totalGap += (gap - 1)
+			gaps++
+		}
+	}
+	
+	if gaps == 0 { return 100.0 }
+	avgGap := float64(totalGap) / float64(gaps)
+	
+	// Score from 0 to 100. 1 day gap is good, 10 days is bad.
+	score := 100.0 - (avgGap * 7.0)
+	if score < 0 { score = 0 }
+	return score
+}
+
+func (r *analyticsRepository) calculateTadabburDepth(userID string) float64 {
+	var totalTime int
+	r.db.QueryRow(`
+		SELECT COALESCE(SUM((metadata->>'duration')::int), 0) 
+		FROM user_activity_logs 
+		WHERE user_id = $1 AND event_type = 'play_audio'
+	`, userID).Scan(&totalTime)
+
+	var totalItems int
+	r.db.QueryRow(`
+		SELECT COUNT(*) FROM user_activity_logs 
+		WHERE user_id = $1 AND event_type = 'play_audio'
+	`, userID).Scan(&totalItems)
+
+	if totalItems == 0 { return 0 }
+	
+	avgTimePerItem := float64(totalTime) / float64(totalItems)
+	// If they listen more than 2 minutes (120s) per item on average, high depth
+	depth := (avgTimePerItem / 120.0) * 100.0
+	if depth > 100 { depth = 100 }
+	return depth
 }
 
 func (r *analyticsRepository) AwardNewBadges(userID string) ([]string, error) {

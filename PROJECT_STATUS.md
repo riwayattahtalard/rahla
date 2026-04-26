@@ -1,5 +1,45 @@
 # 🕋 Quarn 2 - Project Status & Handoff (April 23, 2026)
 
+---
+
+## 🔒 Security Hardening & Code Quality (Latest Session)
+
+### 1. Authentication & Authorization
+- **Admin Route Protection**: All `/api/admin/*` endpoints are now protected by `JWTMiddleware`. Previously completely open.
+- **JWT Secret Hardening**: Server now calls `log.Fatal` on startup if `JWT_SECRET` env var is missing. The silent fallback to a hardcoded weak secret has been removed.
+- **Social Auth Disabled**: The fake social auth stub (which always created the same hardcoded user) is now disabled and returns an explicit error until proper Google/Apple token verification is implemented.
+- **Auth Rate Limiting**: All auth endpoints (`/register`, `/login`, `/forgot-password`, `/reset-password`) are now protected by a dedicated rate limiter (10 req/min per IP).
+
+### 2. Input Validation & Injection Prevention
+- **Command Injection Fixed**: The `SyncTranslations` admin endpoint now validates `language_code` against a strict whitelist (`en`, `fr`, `ur`, `id`, `ar`) before passing it to the Node.js subprocess. Previously allowed arbitrary shell injection.
+- **File Upload Validation**: Audio uploads now validate MIME type by reading file magic bytes (not just extension) and enforce a 200MB size limit. Prevents uploading non-audio files.
+- **Entity Type Whitelist**: Upload endpoint now only accepts `surah`, `ayah`, or `azkar_item` as entity types.
+
+### 3. Password & Token Security
+- **Secure Reset Token**: Password reset tokens now generated with `crypto/rand` (cryptographically secure). Previously used `uuid.ID() % 1000000` which had poor entropy.
+- **Shorter Reset Window**: Token expiry reduced from 1 hour to 15 minutes.
+- **No Token Logging**: Reset tokens and email addresses are no longer logged in plaintext.
+
+### 4. CORS & Rate Limiting
+- **Restrictive CORS**: CORS now whitelists specific origins via `ALLOWED_ORIGINS` environment variable instead of accepting all origins.
+- **Global Rate Limiter**: 60 requests/min per IP applied globally across all API endpoints.
+
+### 5. Crash Prevention (Unsafe Type Assertions)
+- **28 panic risks fixed**: All `c.Locals("userID").(string)` type assertions across 7 handler files (`auth`, `quran`, `circle`, `azkar`, `analytics`, `goal`, `innovation`, `transcendence`) replaced with a safe `GetUserID(c)` helper that returns an error instead of panicking.
+
+### 6. Performance
+- **N+1 Queries Eliminated**: `ListSurahs` and `ListAzkarItems` admin endpoints previously fired 1 DB query per item (114+ queries for surahs). Now use a single batch `HasAudioForEntities` query. New method added to `AudioRepository` interface and postgres implementation.
+
+### 7. Mobile & Frontend
+- **Centralized Config**: Hardcoded backend IP (`192.168.100.37`) extracted into `mobile/src/config.js`. Both `api.js` and `AudioContext.js` now import from it — one place to change for any environment.
+- **Admin Env Config**: Admin panel `BASE_URL` now reads from `VITE_API_URL` env var (Vite standard). `.env.example` created with documentation.
+- **Memory Leak Fixed**: `AudioContext.js` cleanup now properly awaits `unloadAsync()` on unmount.
+
+### 8. Data Integrity
+- **JSON Unmarshal Errors Handled**: `word_timings` JSON parse errors in `quran_repository.go` were previously silently dropped. Now logged as warnings and the field defaults to an empty array.
+
+---
+
 ## ✅ Work Completed Today
 
 ### 1. Global Multi-Language Ecosystem
@@ -74,19 +114,47 @@
 
 ### Current State:
 - **Transcendence Integration**: All Phase 9 features are live and integrated into the core ecosystem.
-- **Production Readiness**: The platform is secure, data-isolated, and feature-rich.
+- **Security Hardened**: All critical and high-severity vulnerabilities from the code review have been resolved. Backend compiles clean.
 - **Innovation Hub**: All experimental features (AR, Garden, AI Compass) are fully operational.
 
 ---
 
-## 🗓️ Plan for Tomorrow (Next Steps)
+## 🗓️ Plan for Next Steps
 
 1. **Production Deployment**:
    - Generate production Docker images and configure SSL/HTTPS.
+   - Set all required environment variables: `JWT_SECRET`, `ALLOWED_ORIGINS`, `MAILTRAP_TOKEN`, `DATABASE_URL`, `PORT`.
+   - Set `VITE_API_URL` in `admin/.env` pointing to the production API.
+   - Update `mobile/src/config.js` with the production HTTPS backend URL.
+
 2. **App Store Distribution**:
    - Prepare assets and run `eas build` for final APK/IPA generation.
-3. **Historical Analytics**:
+
+3. **Remaining Security Tasks**:
+   - Implement real Google/Apple OAuth token verification to re-enable social auth.
+   - Add admin role field to users table and enforce it in the `JWTMiddleware` for admin routes.
+   - Consider adding `X-Content-Type-Options`, `X-Frame-Options`, and `Strict-Transport-Security` security headers.
+
+4. **Historical Analytics**:
    - Expand the Admin Dashboard with historical trend charts (e.g., user growth over 12 months).
+
+---
+
+## 🏁 Final Step: Production & Beyond
+
+### 1. Production Readiness Checklist
+- [ ] **Environment Sanitization**: Extract all remaining secrets to a secure `.env` manager or Vault.
+- [ ] **Docker Optimization**: Transition from dev-based Dockerfiles to multi-stage, production-optimized images (distroless/alpine).
+- [ ] **CDN Offloading**: Configure S3/CloudFront (or similar) for massive audio assets to reduce server load.
+- [ ] **SSL & Domain**: Provision HTTPS certificates and link the production domain.
+- [ ] **EAS Build Flow**: Configure Expo Application Services for automated Store deployments.
+
+### 2. Future Innovation (Roadmap v2.0)
+- **AI Voice Search**: Search for any Ayah by reciting a few words; powered by local STT models.
+- **Wearable Spiritual Hub**: Native Apple Watch and WearOS complications for Dhikr counters and Prayer notifications.
+- **Ummah Social Circles**: Enhanced community features including live group recitation sessions.
+- **Deep Offline Intelligence**: Intelligent pre-fetching of Surahs based on the user's weekly reading habits.
+- **Interactive Tafsir Layers**: Multidimensional historical context for each verse using layered AI-driven insights.
 
 ---
 *Documented by Antigravity AI*

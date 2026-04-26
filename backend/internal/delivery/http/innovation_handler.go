@@ -19,7 +19,7 @@ func NewInnovationHandler(router fiber.Router, useCase domain.InnovationUsecase)
 }
 
 func (h *InnovationHandler) GetGarden(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	state, err := h.useCase.GetGarden(userID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
@@ -28,7 +28,7 @@ func (h *InnovationHandler) GetGarden(c *fiber.Ctx) error {
 }
 
 func (h *InnovationHandler) GetGuidance(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	var payload struct {
 		Mood string `json:"mood"`
 	}
@@ -44,7 +44,7 @@ func (h *InnovationHandler) GetGuidance(c *fiber.Ctx) error {
 }
 
 func (h *InnovationHandler) Pulse(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	if err := h.useCase.BroadcastPulse(userID); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}

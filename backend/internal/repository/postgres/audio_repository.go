@@ -2,7 +2,10 @@ package postgres
 
 import (
 	"database/sql"
+	"fmt"
 	"log"
+	"strings"
+
 	"github.com/username/quarn-backend/internal/domain"
 )
 
@@ -54,6 +57,42 @@ func (r *audioRepository) GetByEntity(entityType string, entityID string, recite
 		return nil, err
 	}
 	return &audio, nil
+}
+
+func (r *audioRepository) HasAudioForEntities(entityType string, entityIDs []string) (map[string]bool, error) {
+	result := make(map[string]bool, len(entityIDs))
+	if len(entityIDs) == 0 {
+		return result, nil
+	}
+
+	// Build parameterized placeholders: $2, $3, ... $N
+	placeholders := make([]string, len(entityIDs))
+	args := make([]interface{}, len(entityIDs)+1)
+	args[0] = entityType
+	for i, id := range entityIDs {
+		placeholders[i] = fmt.Sprintf("$%d", i+2)
+		args[i+1] = id
+	}
+
+	query := fmt.Sprintf(
+		`SELECT DISTINCT entity_id FROM audio_metadata WHERE entity_type = $1 AND entity_id IN (%s)`,
+		strings.Join(placeholders, ","),
+	)
+
+	rows, err := r.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		result[id] = true
+	}
+	return result, rows.Err()
 }
 
 func (r *audioRepository) GetReciters() ([]domain.Reciter, error) {

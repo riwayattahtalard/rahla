@@ -9,6 +9,7 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/joho/godotenv"
 	"github.com/username/quarn-backend/internal/database"
@@ -42,7 +43,24 @@ func main() {
 
 	// Middleware
 	app.Use(logger.New())
-	app.Use(cors.New())
+
+	// CORS — restrict to known origins in production
+	allowedOrigins := os.Getenv("ALLOWED_ORIGINS")
+	if allowedOrigins == "" {
+		allowedOrigins = "http://localhost:3000,http://localhost:8081"
+	}
+	app.Use(cors.New(cors.Config{
+		AllowOrigins: allowedOrigins,
+		AllowMethods: "GET,POST,PUT,DELETE,OPTIONS",
+		AllowHeaders: "Content-Type,Authorization",
+		MaxAge:       86400,
+	}))
+
+	// Global rate limiter: 60 req/min per IP
+	app.Use(limiter.New(limiter.Config{
+		Max:        60,
+		Expiration: 1 * time.Minute,
+	}))
 
 	// Serve static files from the uploads and static directory
 	app.Static("/uploads", "./uploads")
@@ -60,13 +78,14 @@ func main() {
 	apiGroup := app.Group("/api")
 
 	// Initialize Auth Components
+	jwtSecret := os.Getenv("JWT_SECRET")
+	if jwtSecret == "" {
+		log.Fatal("FATAL: JWT_SECRET environment variable is not set. Refusing to start.")
+	}
 	jwtConfig := authutil.JWTConfig{
-		Secret:        os.Getenv("JWT_SECRET"),
+		Secret:        jwtSecret,
 		AccessExpiry:  24 * time.Hour,
 		RefreshExpiry: 7 * 24 * time.Hour,
-	}
-	if jwtConfig.Secret == "" {
-		jwtConfig.Secret = "super-secret-key-change-me"
 	}
 
 	// Initialize Email Service (Mailtrap API)
@@ -81,7 +100,13 @@ func main() {
 
 	authRepo := postgres.NewAuthRepository(database.DB)
 	authUC := usecase.NewAuthUseCase(authRepo, jwtConfig, emailSvc)
-	http.NewAuthHandler(apiGroup, authUC, jwtConfig.Secret)
+
+	// Stricter rate limit for auth endpoints: 10 req/min per IP
+	authLimiter := limiter.New(limiter.Config{
+		Max:        10,
+		Expiration: 1 * time.Minute,
+	})
+	http.NewAuthHandler(apiGroup, authUC, jwtConfig.Secret, authLimiter)
 
 	// Create Protected Group
 	protected := apiGroup.Group("/", http.JWTMiddleware(jwtConfig.Secret))
@@ -110,8 +135,8 @@ func main() {
 	goalUC := usecase.NewGoalUsecase(goalRepo, analyticsRepo)
 	analyticsUC := usecase.NewAnalyticsUsecase(analyticsRepo, circleUC, goalUC)
 
-	// Admin Features
-	adminGroup := apiGroup.Group("/admin") // Dedicated group for admin
+	// Admin Features — protected by JWT
+	adminGroup := apiGroup.Group("/admin", http.JWTMiddleware(jwtConfig.Secret))
 	http.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleUC)
 
 	http.NewAnalyticsHandler(protected, analyticsUC)

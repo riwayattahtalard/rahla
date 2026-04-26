@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, ActivityIndicator, Platform, Alert } from 'react-native';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
-
 export default function ProfileScreen({ T, navigation }) {
+  const { logoutWithAlert } = useAuth();
   const [profile, setProfile] = useState(null);
   const [journey, setJourney] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -17,6 +18,10 @@ export default function ProfileScreen({ T, navigation }) {
   const loadData = async () => {
     try {
       const p = await api.getProfile();
+      if (p && p.authError) {
+        logoutWithAlert(Alert);
+        return;
+      }
       const j = await api.getUserJourney();
       setProfile(p);
       setJourney(j);

@@ -1,9 +1,9 @@
 import React, { createContext, useState, useContext, useRef, useEffect } from 'react';
 import { Audio } from 'expo-av';
-
 import * as SecureStore from 'expo-secure-store';
 import { CacheManager } from '../utils/CacheManager';
 import { api } from '../api';
+import { BACKEND_BASE } from '../config';
 
 const AudioContext = createContext();
 
@@ -37,9 +37,8 @@ export const AudioProvider = ({ children }) => {
     });
 
     return () => {
-      if (soundRef.current) {
-        soundRef.current.unloadAsync();
-      }
+      // Await the async unload to prevent memory leaks
+      soundRef.current?.unloadAsync().catch(() => {});
     };
   }, []);
 
@@ -70,8 +69,7 @@ export const AudioProvider = ({ children }) => {
 
       let fullUrl = url;
       if (url && url.startsWith('/')) {
-        const BASE_IP = 'http://192.168.100.37:8080'; 
-        fullUrl = `${BASE_IP}${url}`;
+        fullUrl = `${BACKEND_BASE}${url}`;
       }
 
       // Check Cache

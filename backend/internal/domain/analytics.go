@@ -37,14 +37,28 @@ type ActivityHour struct {
 }
 
 type SpiritualJourney struct {
-	CurrentStreak   int                   `json:"current_streak"`
-	LongestStreak   int                   `json:"longest_streak"`
-	ActivityHeatmap []DailyCount          `json:"activity_heatmap"`
-	ReadingStats    []ReadingStat         `json:"reading_stats"`
-	CompletionPct   float64               `json:"completion_pct"`
-	Badges          []AwardedBadge        `json:"badges"`
-	IsPublic        bool                  `json:"is_public"`
-	Predictions     []MilestonePrediction `json:"predictions"`
+	CurrentStreak      int                   `json:"current_streak"`
+	LongestStreak      int                   `json:"longest_streak"`
+	ActivityHeatmap    []DailyCount          `json:"activity_heatmap"`
+	ReadingStats       []ReadingStat         `json:"reading_stats"`
+	CompletionPct      float64               `json:"completion_pct"`
+	Badges             []AwardedBadge        `json:"badges"`
+	IsPublic           bool                  `json:"is_public"`
+	Predictions        []MilestonePrediction `json:"predictions"`
+	SpiritualRhythm    []RhythmPoint         `json:"spiritual_rhythm"`
+	GrowthMindset      []ThematicPoint       `json:"growth_mindset"`
+	SpiritualResilience float64               `json:"spiritual_resilience"`
+	TadabburDepth      float64               `json:"tadabbur_depth"`
+}
+
+type RhythmPoint struct {
+	Window string `json:"window"`
+	Count  int    `json:"count"`
+}
+
+type ThematicPoint struct {
+	Theme string `json:"theme"`
+	Value int    `json:"value"`
 }
 
 type MilestonePrediction struct {

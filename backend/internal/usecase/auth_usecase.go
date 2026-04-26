@@ -2,9 +2,11 @@ package usecase
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log"
+	"math/big"
 	"time"
 
 	"github.com/google/uuid"
@@ -92,53 +94,26 @@ func (a *authUseCase) Login(ctx context.Context, email, password string) (*domai
 }
 
 func (a *authUseCase) SocialAuth(ctx context.Context, provider, idToken string) (*domain.TokenResponse, error) {
-	// TODO: Implement external API calls to Google/Apple to verify idToken
-	// For this prototype, we'll simulate a successful verification
-	
-	email := "social_user@example.com" // Extracted from token
-	providerID := "sub_12345"         // Extracted from token
-	fullName := "Social User"
-
-	user, err := a.repo.GetByProvider(ctx, provider, providerID)
-	if err != nil {
-		// Create new social user if not found
-		user = &domain.User{
-			ID:         uuid.New(),
-			Email:      email,
-			FullName:   fullName,
-			Provider:   provider,
-			ProviderID: providerID,
-			CreatedAt:  time.Now(),
-			UpdatedAt:  time.Now(),
-		}
-		if err := a.repo.Create(ctx, user); err != nil {
-			return nil, err
-		}
-	}
-
-	access, refresh, err := authutil.GenerateTokens(user.ID, a.jwtConfig)
-	if err != nil {
-		return nil, err
-	}
-
-	return &domain.TokenResponse{
-		AccessToken:  access,
-		RefreshToken: refresh,
-	}, nil
+	// Social authentication is not yet implemented.
+	// Requires proper token verification with Google/Apple before enabling.
+	return nil, errors.New("social authentication is not available")
 }
 
 func (a *authUseCase) RequestPasswordReset(ctx context.Context, email string) error {
 	user, err := a.repo.GetByEmail(ctx, email)
 	if err != nil {
-		log.Printf("[DEBUG] Password reset requested for UNKNOWN email: %s", email)
+		log.Printf("[DEBUG] Password reset requested for unknown email")
 		return nil // Avoid leaking email existence
 	}
 
-	log.Printf("[DEBUG] Generating reset token for user: %s", email)
-
-	// Generate a 6-digit token for easier mobile entry
-	token := fmt.Sprintf("%06d", uuid.New().ID()%1000000)
-	expiry := time.Now().Add(1 * time.Hour)
+	// Generate a cryptographically secure 6-digit token
+	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
+		log.Printf("[ERROR] Failed to generate secure token: %v", err)
+		return err
+	}
+	token := fmt.Sprintf("%06d", n.Int64())
+	expiry := time.Now().Add(15 * time.Minute) // Shorter window = safer
 
 	user.ResetToken = &token
 	user.ResetExpiry = &expiry
@@ -148,7 +123,7 @@ func (a *authUseCase) RequestPasswordReset(ctx context.Context, email string) er
 		return err
 	}
 
-	log.Printf("[DEBUG] Sending email to %s with token %s", email, token)
+	log.Printf("[DEBUG] Sending password reset email")
 	err = a.emailSvc.SendResetToken(email, token)
 	if err != nil {
 		log.Printf("[ERROR] Email delivery failed: %v", err)

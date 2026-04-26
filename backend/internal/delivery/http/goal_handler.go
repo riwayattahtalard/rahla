@@ -18,7 +18,7 @@ func NewGoalHandler(router fiber.Router, useCase domain.GoalUsecase) {
 }
 
 func (h *GoalHandler) GetGoals(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	goals, err := h.useCase.GetUserGoals(userID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch goals"})
@@ -27,7 +27,7 @@ func (h *GoalHandler) GetGoals(c *fiber.Ctx) error {
 }
 
 func (h *GoalHandler) SetGoal(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	var payload struct {
 		GoalType    string `json:"goal_type"`
 		TargetValue int    `json:"target_value"`

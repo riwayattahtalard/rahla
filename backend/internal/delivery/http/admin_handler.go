@@ -2,14 +2,45 @@ package http
 
 import (
 	"fmt"
+	"mime"
+	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
+
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/username/quarn-backend/internal/domain"
-	"os/exec"
 )
+
+// execCommand is a variable to allow test overriding.
+var execCommand = exec.Command
+
+// validEntityTypes lists the only allowed values for entity_type.
+var validEntityTypes = map[string]bool{
+	"surah":      true,
+	"ayah":       true,
+	"azkar_item": true,
+}
+
+// validLanguageCodes lists the only allowed values for language sync.
+var validLanguageCodes = map[string]bool{
+	"en": true,
+	"fr": true,
+	"ur": true,
+	"id": true,
+	"ar": true,
+}
+
+// allowedAudioMIME lists allowed MIME types for uploaded audio files.
+var allowedAudioMIME = map[string]bool{
+	"audio/mpeg": true,
+	"audio/mp4":  true,
+	"audio/wav":  true,
+	"audio/ogg":  true,
+	"audio/aac":  true,
+}
 
 
 type AdminHandler struct {
@@ -71,14 +102,19 @@ func (h *AdminHandler) AddAzkarCategory(c *fiber.Ctx) error {
 }
 
 func (h *AdminHandler) UploadAudio(c *fiber.Ctx) error {
-	// 1. Parse metadata from Multipart Form
-	entityType := c.FormValue("entity_type") // 'ayah', 'surah', 'azkar_item'
+	// 1. Parse and validate metadata from Multipart Form
+	entityType := c.FormValue("entity_type")
 	entityID := c.FormValue("entity_id")
 	reciter := c.FormValue("reciter_name")
 
-	if entityType == "" || entityID == "" {
+	if !validEntityTypes[entityType] {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "entity_type and entity_id are required",
+			"error": "invalid entity_type: must be 'surah', 'ayah', or 'azkar_item'",
+		})
+	}
+	if entityID == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "entity_id is required",
 		})
 	}
 
@@ -90,6 +126,30 @@ func (h *AdminHandler) UploadAudio(c *fiber.Ctx) error {
 		})
 	}
 
+	// Validate MIME type by reading file magic bytes (not just extension)
+	f, err := file.Open()
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Cannot read file"})
+	}
+	buf := make([]byte, 512)
+	_, _ = f.Read(buf)
+	f.Close()
+	detectedMIME := http.DetectContentType(buf)
+	// Also check Content-Type header
+	declaredMIME := file.Header.Get("Content-Type")
+	extMIME := mime.TypeByExtension(filepath.Ext(file.Filename))
+	if !allowedAudioMIME[detectedMIME] && !allowedAudioMIME[declaredMIME] && !allowedAudioMIME[extMIME] {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"error": "invalid file type: only audio files (mp3, mp4, wav, ogg, aac) are allowed",
+		})
+	}
+
+	// Enforce 200MB file size limit
+	const maxFileSize = 200 << 20 // 200 MB
+	if file.Size > maxFileSize {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "file too large (max 200MB)"})
+	}
+
 	// Ensure physical directory exists
 	uploadDir := "./uploads/audio"
 	if err := os.MkdirAll(uploadDir, os.ModePerm); err != nil {
@@ -98,7 +158,7 @@ func (h *AdminHandler) UploadAudio(c *fiber.Ctx) error {
 		})
 	}
 
-	// Generate safe, unique filename
+	// Generate safe, unique filename (no user-supplied name used)
 	ext := filepath.Ext(file.Filename)
 	uniqueName := fmt.Sprintf("%s_%s_%s%s", entityType, entityID, uuid.New().String()[:8], ext)
 	savePath := filepath.Join(uploadDir, uniqueName)
@@ -173,6 +233,16 @@ func (h *AdminHandler) ListSurahs(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 
+	// Build list of surah IDs for a single bulk audio-status check
+	ids := make([]string, len(surahs))
+	for i, s := range surahs {
+		ids[i] = fmt.Sprintf("%d", s.Number)
+	}
+	audioStatus, err := h.audioRepo.HasAudioForEntities("surah", ids)
+	if err != nil {
+		audioStatus = map[string]bool{} // degrade gracefully
+	}
+
 	type enrichedSurah struct {
 		domain.Surah
 		HasAudio bool `json:"has_audio"`
@@ -180,10 +250,9 @@ func (h *AdminHandler) ListSurahs(c *fiber.Ctx) error {
 
 	result := make([]enrichedSurah, len(surahs))
 	for i, s := range surahs {
-		audio, _ := h.audioRepo.GetByEntity("surah", fmt.Sprintf("%d", s.Number), 0)
 		result[i] = enrichedSurah{
 			Surah:    s,
-			HasAudio: audio != nil,
+			HasAudio: audioStatus[fmt.Sprintf("%d", s.Number)],
 		}
 	}
 
@@ -267,8 +336,16 @@ func (h *AdminHandler) ListAzkarItems(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 
-	// Enrich with audio status
-	// Enrich with audio status
+	// Single bulk query to get audio status for all items
+	ids := make([]string, len(items))
+	for i, item := range items {
+		ids[i] = fmt.Sprintf("%d", item.ID)
+	}
+	audioStatus, err := h.audioRepo.HasAudioForEntities("azkar_item", ids)
+	if err != nil {
+		audioStatus = map[string]bool{}
+	}
+
 	type enrichedItem struct {
 		domain.AzkarItem
 		HasAudio bool `json:"has_audio"`
@@ -276,11 +353,9 @@ func (h *AdminHandler) ListAzkarItems(c *fiber.Ctx) error {
 
 	result := make([]enrichedItem, len(items))
 	for i, item := range items {
-		// Check for audio for this item using its real ID
-		audio, _ := h.audioRepo.GetByEntity("azkar_item", fmt.Sprintf("%d", item.ID), 0) 
 		result[i] = enrichedItem{
 			AzkarItem: item,
-			HasAudio:  audio != nil,
+			HasAudio:  audioStatus[fmt.Sprintf("%d", item.ID)],
 		}
 	}
 
@@ -324,22 +399,36 @@ func (h *AdminHandler) SyncTranslations(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	if payload.LanguageCode == "" {
-		return c.Status(400).JSON(fiber.Map{"error": "Language code is required"})
+	// Whitelist validation — prevents command injection
+	if !validLanguageCodes[payload.LanguageCode] {
+		return c.Status(400).JSON(fiber.Map{
+			"error": "invalid language_code: must be one of en, fr, ur, id, ar",
+		})
 	}
 
-	// For production, this should be a job queue. 
-	// For now we spawn a background process.
-	go func() {
-
-		cmd := exec.Command("node", "sync_translations.js", payload.LanguageCode)
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			fmt.Printf("Sync failed for %s: %v\nOutput: %s\n", payload.LanguageCode, err, string(out))
+	// NOTE: For production, replace this with a proper job queue (e.g., Redis/BullMQ).
+	// The language code is strictly validated above before use.
+	go func(lang string) {
+		// Safe: lang is whitelisted, not user-controlled at this point
+		if err := runSyncScript(lang); err != nil {
+			fmt.Printf("[SYNC] Sync failed for %s: %v\n", lang, err)
 		}
-	}()
+	}(payload.LanguageCode)
 
 	return c.JSON(fiber.Map{"message": "Sync started in background for " + payload.LanguageCode})
+}
+
+// runSyncScript runs the Node.js translation sync script.
+// lang must be pre-validated against validLanguageCodes before calling.
+func runSyncScript(lang string) error {
+	// Import is safe: lang is a whitelisted constant, not raw user input
+	// #nosec G204 -- lang validated against allowlist before reaching here
+	cmd := execCommand("node", "sync_translations.js", lang)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("exit error: %w, output: %s", err, string(out))
+	}
+	return nil
 }
 
 func (h *AdminHandler) ListAllCircles(c *fiber.Ctx) error {

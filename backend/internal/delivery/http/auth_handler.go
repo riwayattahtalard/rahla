@@ -15,18 +15,19 @@ type AuthHandler struct {
 	jwtSecret string
 }
 
-func NewAuthHandler(router fiber.Router, useCase domain.AuthUseCase, jwtSecret string) {
+func NewAuthHandler(router fiber.Router, useCase domain.AuthUseCase, jwtSecret string, rateLimiter fiber.Handler) {
 	handler := &AuthHandler{
 		useCase:   useCase,
 		jwtSecret: jwtSecret,
 	}
 
 	auth := router.Group("/auth")
-	auth.Post("/register", handler.Register)
-	auth.Post("/login", handler.Login)
-	auth.Post("/social", handler.SocialAuth)
-	auth.Post("/forgot-password", handler.ForgotPassword)
-	auth.Post("/reset-password", handler.ResetPassword)
+	auth.Post("/register", rateLimiter, handler.Register)
+	auth.Post("/login", rateLimiter, handler.Login)
+	auth.Post("/forgot-password", rateLimiter, handler.ForgotPassword)
+	auth.Post("/reset-password", rateLimiter, handler.ResetPassword)
+	// Social auth endpoint is disabled until properly implemented
+	// auth.Post("/social", handler.SocialAuth)
 
 	// Protected routes
 	protected := auth.Group("/", JWTMiddleware(jwtSecret))
@@ -142,8 +143,14 @@ func (h *AuthHandler) ResetPassword(c *fiber.Ctx) error {
 }
 
 func (h *AuthHandler) GetProfile(c *fiber.Ctx) error {
-	userIDStr := c.Locals("userID").(string)
-	userID, _ := uuid.Parse(userIDStr)
+	userIDStr, err := GetUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	}
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "invalid user id"})
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -158,8 +165,14 @@ func (h *AuthHandler) GetProfile(c *fiber.Ctx) error {
 }
 
 func (h *AuthHandler) UpdateLocation(c *fiber.Ctx) error {
-	userIDStr := c.Locals("userID").(string)
-	userID, _ := uuid.Parse(userIDStr)
+	userIDStr, err := GetUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	}
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "invalid user id"})
+	}
 
 	var req struct {
 		City    string `json:"city"`

@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, Platform, Alert } from 'react-native';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { LineChart } from 'react-native-chart-kit';
 
 const { width } = Dimensions.get('window');
 
 export default function MonthlyRecapScreen({ T, route, navigation }) {
   const { month } = route.params || { month: new Date().toISOString().slice(0, 7) };
+  const { logoutWithAlert } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -20,9 +22,14 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
     setLoading(true);
     try {
       const res = await api.getMonthlyRecap(month);
-      setData(res);
+      if (res && res.authError) {
+        logoutWithAlert(Alert);
+        return;
+      }
+      setData(res && !res.error ? res : null);
     } catch (e) {
       console.log(e);
+      setData(null);
     } finally {
       setLoading(false);
     }
@@ -35,6 +42,20 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
       <Page T={T}>
         <View style={{ flex: 1, justifyContent: 'center' }}>
           <ActivityIndicator color={T.accent} />
+        </View>
+      </Page>
+    );
+  }
+
+  if (!data) {
+    return (
+      <Page T={T}>
+        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 }}>
+          <Ionicons name="alert-circle-outline" size={48} color={T.muted} />
+          <Text style={{ color: T.ink, marginTop: 16, textAlign: 'center', fontWeight: '600' }}>Failed to load your recap.</Text>
+          <TouchableOpacity onPress={fetchRecap} style={{ marginTop: 20, padding: 12, backgroundColor: T.accent, borderRadius: 12 }}>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>Try Again</Text>
+          </TouchableOpacity>
         </View>
       </Page>
     );
@@ -55,11 +76,11 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
         {/* Hero Stats */}
         <View style={styles.heroRow}>
            <View style={[styles.heroCard, { backgroundColor: T.accent }]}>
-              <Text style={styles.heroVal}>{data.total_days}</Text>
+              <Text style={styles.heroVal}>{data.total_days || 0}</Text>
               <Text style={styles.heroLabel}>DAYS ACTIVE</Text>
            </View>
            <View style={[styles.heroCard, { backgroundColor: T.accentDeep }]}>
-              <Text style={styles.heroVal}>{data.total_ayahs}</Text>
+              <Text style={styles.heroVal}>{data.total_ayahs || 0}</Text>
               <Text style={styles.heroLabel}>AYAHS READ</Text>
            </View>
         </View>
@@ -68,40 +89,42 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
         <View style={styles.statsGrid}>
            <View style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <Ionicons name="heart" size={20} color={T.accent} />
-              <Text style={[styles.statVal, { color: T.ink }]}>{data.total_azkar}</Text>
+              <Text style={[styles.statVal, { color: T.ink }]}>{data.total_azkar || 0}</Text>
               <Text style={[styles.statLabel, { color: T.muted }]}>Azkar Done</Text>
            </View>
            <View style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <Ionicons name="headset" size={20} color={T.accent} />
-              <Text style={[styles.statVal, { color: T.ink }]}>{data.total_audio}</Text>
+              <Text style={[styles.statVal, { color: T.ink }]}>{data.total_audio || 0}</Text>
               <Text style={[styles.statLabel, { color: T.muted }]}>Full Audios</Text>
            </View>
         </View>
 
         {/* Activity Trend */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: T.ink }]}>MONTHLY CONSISTENCY</Text>
-          <LineChart
-            data={{
-              labels: data.activity_trends.filter((_, i) => i % 5 === 0).map(d => d.date.slice(8)),
-              datasets: [{ data: data.activity_trends.map(d => d.count) }]
-            }}
-            width={width - 44}
-            height={180}
-            chartConfig={{
-              backgroundColor: T.surface,
-              backgroundGradientFrom: T.surface,
-              backgroundGradientTo: T.surface,
-              decimalPlaces: 0,
-              color: (opacity = 1) => T.accent,
-              labelColor: (opacity = 1) => T.muted,
-              style: { borderRadius: 16 },
-              propsForDots: { r: "3", strokeWidth: "1", stroke: T.accentDeep }
-            }}
-            bezier
-            style={{ marginVertical: 8, borderRadius: 16 }}
-          />
-        </View>
+        {data.activity_trends && data.activity_trends.length > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>MONTHLY CONSISTENCY</Text>
+            <LineChart
+              data={{
+                labels: data.activity_trends.filter((_, i) => i % 5 === 0).map(d => d.date.slice(8)),
+                datasets: [{ data: data.activity_trends.map(d => d.count) }]
+              }}
+              width={width - 44}
+              height={180}
+              chartConfig={{
+                backgroundColor: T.surface,
+                backgroundGradientFrom: T.surface,
+                backgroundGradientTo: T.surface,
+                decimalPlaces: 0,
+                color: (opacity = 1) => T.accent,
+                labelColor: (opacity = 1) => T.muted,
+                style: { borderRadius: 16 },
+                propsForDots: { r: "3", strokeWidth: "1", stroke: T.accentDeep }
+              }}
+              bezier
+              style={{ marginVertical: 8, borderRadius: 16 }}
+            />
+          </View>
+        )}
 
         {/* Badges Earned */}
         {data.badges_earned?.length > 0 && (

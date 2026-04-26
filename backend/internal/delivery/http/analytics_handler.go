@@ -34,7 +34,7 @@ func NewAnalyticsHandler(router fiber.Router, useCase domain.AnalyticsUsecase) {
 
 
 func (h *AnalyticsHandler) LogEvent(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 
 	var payload struct {
 		EventType  string                 `json:"event_type"`
@@ -56,7 +56,7 @@ func (h *AnalyticsHandler) LogEvent(c *fiber.Ctx) error {
 }
 
 func (h *AnalyticsHandler) GetUserJourney(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 
 	journey, err := h.useCase.GetUserJourney(userID)
 	if err != nil {
@@ -83,7 +83,7 @@ func (h *AnalyticsHandler) GetPublicJourney(c *fiber.Ctx) error {
 }
 
 func (h *AnalyticsHandler) TogglePrivacy(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	var payload struct {
 		Public bool `json:"public"`
 	}
@@ -99,7 +99,7 @@ func (h *AnalyticsHandler) TogglePrivacy(c *fiber.Ctx) error {
 }
 
 func (h *AnalyticsHandler) GetMonthlyRecap(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	month := c.Params("month")
 
 	recap, err := h.useCase.GetMonthlyRecap(userID, month)
@@ -111,7 +111,7 @@ func (h *AnalyticsHandler) GetMonthlyRecap(c *fiber.Ctx) error {
 }
 
 func (h *AnalyticsHandler) GetAudioStats(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	stats, err := h.useCase.GetAudioStats(userID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch audio stats"})

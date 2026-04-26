@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"log"
 	"strings"
 
@@ -39,4 +40,18 @@ func JWTMiddleware(secret string) fiber.Handler {
 		log.Printf("[DEBUG] JWTMiddleware: Authenticated User: %s", claims.UserID.String())
 		return c.Next()
 	}
+}
+
+// GetUserID safely extracts userID from Fiber context locals.
+// Returns an error instead of panicking if the value is missing or wrong type.
+func GetUserID(c *fiber.Ctx) (string, error) {
+	val := c.Locals("userID")
+	if val == nil {
+		return "", errors.New("userID not found in context")
+	}
+	id, ok := val.(string)
+	if !ok || id == "" {
+		return "", errors.New("userID has invalid type in context")
+	}
+	return id, nil
 }

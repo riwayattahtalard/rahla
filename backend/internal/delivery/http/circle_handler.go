@@ -34,7 +34,7 @@ func NewCircleHandler(router fiber.Router, useCase domain.CircleUsecase) {
 
 
 func (h *CircleHandler) CreateCircle(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 
 	var payload struct {
 		Name        string `json:"name"`
@@ -54,7 +54,7 @@ func (h *CircleHandler) CreateCircle(c *fiber.Ctx) error {
 }
 
 func (h *CircleHandler) GetMyCircles(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 
 	circles, err := h.useCase.GetMyCircles(userID)
 	if err != nil {
@@ -65,7 +65,7 @@ func (h *CircleHandler) GetMyCircles(c *fiber.Ctx) error {
 }
 
 func (h *CircleHandler) JoinCircle(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 
 	var payload struct {
 		InviteCode string `json:"invite_code"`
@@ -98,7 +98,7 @@ func (h *CircleHandler) GetCircleDetails(c *fiber.Ctx) error {
 }
 
 func (h *CircleHandler) LeaveCircle(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	id := c.Params("id")
 
 	err := h.useCase.LeaveCircle(id, userID)
@@ -109,7 +109,7 @@ func (h *CircleHandler) LeaveCircle(c *fiber.Ctx) error {
 	return c.SendStatus(200)
 }
 func (h *CircleHandler) GetCircleAnalytics(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	id := c.Params("id")
 
 	analytics, err := h.useCase.GetCircleAnalytics(id, userID)
@@ -161,7 +161,7 @@ func (h *CircleHandler) GetCircleGoals(c *fiber.Ctx) error {
 
 func (h *CircleHandler) AddReflection(c *fiber.Ctx) error {
 	circleID := c.Params("id")
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 
 	var payload struct {
 		Content string `json:"content"`

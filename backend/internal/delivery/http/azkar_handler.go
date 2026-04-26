@@ -21,7 +21,7 @@ func NewAzkarHandler(router fiber.Router, useCase domain.AzkarUseCase) {
 }
 
 func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	
 	categories, streak, err := h.useCase.GetAzkar(userID)
 	if err != nil {
@@ -35,7 +35,7 @@ func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) CompleteAzkar(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 
 	streak, err := h.useCase.CompleteAzkar(userID)
 	if err != nil {
@@ -46,7 +46,7 @@ func (h *AzkarHandler) CompleteAzkar(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) ToggleFavorite(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	
 	payload := struct {
 		AzkarID string `json:"azkar_id"`
@@ -66,7 +66,7 @@ func (h *AzkarHandler) ToggleFavorite(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) GetFavorites(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	
 	favorites, err := h.useCase.GetFavorites(userID)
 	if err != nil {
@@ -77,7 +77,7 @@ func (h *AzkarHandler) GetFavorites(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) UpdateProgress(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, _ := GetUserID(c)
 	
 	payload := struct {
 		AzkarID string `json:"azkar_id"`

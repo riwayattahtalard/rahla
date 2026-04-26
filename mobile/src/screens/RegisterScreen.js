@@ -46,12 +46,12 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
         const response = await api.register(email, password, fullName);
         
         if (response.access_token) {
-          await SecureStore.setItemAsync('userToken', response.access_token);
+          onAuthed(response.access_token);
+        } else {
+          Alert.alert('Registration Failed', 'Account created but missing session token');
         }
-        
-        onAuthed(response.user);
       } catch (error) {
-        Alert.alert('Registration Failed', error.message);
+        Alert.alert('Registration Failed', error.message || 'Check your internet connection');
       } finally {
         setLoading(false);
       }

@@ -29,7 +29,7 @@ func NewTranscendenceHandler(router fiber.Router, useCase domain.TranscendenceUs
 }
 
 func (h *TranscendenceHandler) GetHabits(c *fiber.Ctx) error {
-	userIDStr := c.Locals("userID").(string)
+	userIDStr, _ := GetUserID(c)
 	userID, _ := uuid.Parse(userIDStr)
 
 	habits, err := h.useCase.GetHabits(c.Context(), userID)
@@ -40,7 +40,7 @@ func (h *TranscendenceHandler) GetHabits(c *fiber.Ctx) error {
 }
 
 func (h *TranscendenceHandler) AddHabit(c *fiber.Ctx) error {
-	userIDStr := c.Locals("userID").(string)
+	userIDStr, _ := GetUserID(c)
 	userID, _ := uuid.Parse(userIDStr)
 
 	habit := new(domain.Habit)
@@ -55,7 +55,7 @@ func (h *TranscendenceHandler) AddHabit(c *fiber.Ctx) error {
 }
 
 func (h *TranscendenceHandler) TrackHabit(c *fiber.Ctx) error {
-	userIDStr := c.Locals("userID").(string)
+	userIDStr, _ := GetUserID(c)
 	userID, _ := uuid.Parse(userIDStr)
 
 	var req struct {
@@ -73,7 +73,7 @@ func (h *TranscendenceHandler) TrackHabit(c *fiber.Ctx) error {
 }
 
 func (h *TranscendenceHandler) GetTafsir(c *fiber.Ctx) error {
-	userIDStr := c.Locals("userID").(string)
+	userIDStr, _ := GetUserID(c)
 	userID, _ := uuid.Parse(userIDStr)
 
 	surah, _ := c.ParamsInt("surah")

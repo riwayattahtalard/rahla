@@ -41,6 +41,7 @@ import PlannerScreen from './src/screens/PlannerScreen';
 import { NotificationService } from './src/notificationService';
 import { AudioProvider } from './src/context/AudioContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
+import { AuthProvider, useAuth } from './src/context/AuthContext';
 import AudioPlayerBar from './src/components/AudioPlayerBar';
 
 const Stack = createNativeStackNavigator();
@@ -96,8 +97,9 @@ function MoreStack({ T, themeKey, setThemeKey, setIsAuthed }) {
   );
 }
 
-function MainTabs({ T, themeKey, setThemeKey, setIsAuthed }) {
+function MainTabs({ T, themeKey, setThemeKey }) {
   const { t } = useLanguage();
+  const { logout } = useAuth();
 
   return (
     <Tab.Navigator
@@ -141,110 +143,100 @@ function MainTabs({ T, themeKey, setThemeKey, setIsAuthed }) {
         {(props) => <PlannerScreen {...props} T={T} />}
       </Tab.Screen>
       <Tab.Screen name="Settings" options={{ tabBarLabel: 'Settings' }}>
-        {() => <MoreStack T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={setIsAuthed} />}
+        {() => <MoreStack T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={(val) => !val && logout()} />}
       </Tab.Screen>
     </Tab.Navigator>
   );
 }
 
-export default function App() {
+function NavigationRoot() {
   const [themeKey, setThemeKey] = useState('emerald');
-  const [isAuthed, setIsAuthed] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
-  const [checkingAuth, setCheckingAuth] = useState(true);
+  const { isAuthed, loading, login } = useAuth();
   const T = THEMES[themeKey];
 
-  useEffect(() => {
-    checkLoginStatus();
-  }, []);
-
-  const checkLoginStatus = async () => {
-    try {
-      const token = await SecureStore.getItemAsync('userToken');
-      if (token) {
-        setIsAuthed(true);
-      }
-    } catch (e) {
-      console.log('Error checking login status:', e);
-    } finally {
-      setCheckingAuth(false);
-    }
-  };
-
-  if (showSplash) {
+  if (showSplash || loading) {
     return <SplashScreen T={T} onDone={() => setShowSplash(false)} />;
   }
 
   return (
-    <LanguageProvider>
-      <AudioProvider>
-        <NavigationContainer>
-          <Stack.Navigator screenOptions={{ headerShown: false }}>
-            {!isAuthed ? (
-              <>
-                <Stack.Screen name="Login">
-                  {(props) => <LoginScreen {...props} T={T} onAuthed={() => setIsAuthed(true)} />}
-                </Stack.Screen>
-                <Stack.Screen name="Register">
-                  {(props) => <RegisterScreen {...props} T={T} onAuthed={() => setIsAuthed(true)} />}
-                </Stack.Screen>
-                <Stack.Screen name="ForgotPassword">
-                  {(props) => <ForgotPasswordScreen {...props} T={T} />}
-                </Stack.Screen>
-              </>
-            ) : (
-              <Stack.Screen name="MainApp">
-                {() => (
-                  <View style={{ flex: 1 }}>
-                    <Stack.Navigator screenOptions={{ headerShown: false }}>
-                      <Stack.Screen name="Tabs">
-                        {(props) => <MainTabs {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={setIsAuthed} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="Search">
-                        {(props) => <SearchScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="Garden">
-                        {(props) => <GardenScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="Compass">
-                        {(props) => <CompassScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="ARQibla">
-                        {(props) => <ARQiblaScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="Profile">
-                        {(props) => <ProfileScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="Journey">
-                        {(props) => <JourneyScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="Circles">
-                        {(props) => <CirclesScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="CircleDetail">
-                        {(props) => <CircleDetailScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="PublicJourney">
-                        {(props) => <PublicJourneyScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="MonthlyRecap">
-                        {(props) => <MonthlyRecapScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="AudioStats">
-                        {(props) => <AudioStatsScreen {...props} T={T} />}
-                      </Stack.Screen>
-                      <Stack.Screen name="Planner">
-                        {(props) => <PlannerScreen {...props} T={T} />}
-                      </Stack.Screen>
-                    </Stack.Navigator>
-                    <AudioPlayerBar T={T} />
-                  </View>
-                )}
-              </Stack.Screen>
+    <NavigationContainer>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        {!isAuthed ? (
+          <>
+            <Stack.Screen name="Login">
+              {(props) => <LoginScreen {...props} T={T} onAuthed={login} />}
+            </Stack.Screen>
+            <Stack.Screen name="Register">
+              {(props) => <RegisterScreen {...props} T={T} onAuthed={login} />}
+            </Stack.Screen>
+            <Stack.Screen name="ForgotPassword">
+              {(props) => <ForgotPasswordScreen {...props} T={T} />}
+            </Stack.Screen>
+          </>
+        ) : (
+          <Stack.Screen name="MainApp">
+            {() => (
+              <View style={{ flex: 1 }}>
+                <Stack.Navigator screenOptions={{ headerShown: false }}>
+                  <Stack.Screen name="Tabs">
+                    {(props) => <MainTabs {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Search">
+                    {(props) => <SearchScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Garden">
+                    {(props) => <GardenScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Compass">
+                    {(props) => <CompassScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="ARQibla">
+                    {(props) => <ARQiblaScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Profile">
+                    {(props) => <ProfileScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Journey">
+                    {(props) => <JourneyScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Circles">
+                    {(props) => <CirclesScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="CircleDetail">
+                    {(props) => <CircleDetailScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="PublicJourney">
+                    {(props) => <PublicJourneyScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="MonthlyRecap">
+                    {(props) => <MonthlyRecapScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="AudioStats">
+                    {(props) => <AudioStatsScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Planner">
+                    {(props) => <PlannerScreen {...props} T={T} />}
+                  </Stack.Screen>
+                </Stack.Navigator>
+                <AudioPlayerBar T={T} />
+              </View>
             )}
-          </Stack.Navigator>
-        </NavigationContainer>
-      </AudioProvider>
+          </Stack.Screen>
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+export default function App() {
+  return (
+    <LanguageProvider>
+      <AuthProvider>
+        <AudioProvider>
+          <NavigationRoot />
+        </AudioProvider>
+      </AuthProvider>
     </LanguageProvider>
   );
 }

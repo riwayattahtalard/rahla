@@ -116,4 +116,34 @@
 - **Crash Immunity**: Added robust optional chaining and a premium error fallback state when API data is missing or network connectivity fails.
 
 ---
+
+# Session Logs: April 23, 2026 (Evening) — Security Hardening
+
+## 🎯 Completed: Full Fullstack Code Review + Security Remediation
+
+### 1. Backend — Critical Security Fixes
+- **Admin Auth**: Added `JWTMiddleware` to all `/api/admin/*` routes. Previously 100% open to the public.
+- **JWT Secret**: Server now fails fast (`log.Fatal`) if `JWT_SECRET` is not set. Removed silent fallback to hardcoded weak secret.
+- **Command Injection**: `SyncTranslations` endpoint now validates `language_code` against a strict whitelist before passing to `exec.Command`. Previous code was directly injectable.
+- **Social Auth Disabled**: Removed hardcoded fake social auth stub. Returns explicit error until real OAuth verification is implemented.
+- **Rate Limiting**: Added global rate limiter (60 req/min) and stricter auth limiter (10 req/min) on login, register, forgot/reset-password.
+- **CORS**: Replaced open `cors.New()` with allowlist-based config driven by `ALLOWED_ORIGINS` env var.
+
+### 2. Backend — Input Validation & Data Integrity
+- **File Upload Security**: Audio upload endpoint now validates MIME type by reading file magic bytes, enforces 200MB limit, and whitelists entity types.
+- **Password Reset Token**: Replaced weak `uuid.ID() % 1000000` entropy with `crypto/rand`. Expiry window reduced from 1h to 15 min. Tokens/emails no longer logged in plaintext.
+- **JSON Errors**: `word_timings` unmarshal errors in `quran_repository.go` are now logged and handled gracefully instead of silently dropped.
+
+### 3. Backend — Performance
+- **N+1 Queries Eliminated**: `ListSurahs` and `ListAzkarItems` admin endpoints replaced 114+ sequential DB queries with a single batch `HasAudioForEntities` query. New method added to `AudioRepository` interface and PostgreSQL implementation.
+
+### 4. Backend — Crash Prevention
+- **28 Panic Risks Fixed**: All `c.Locals("userID").(string)` unsafe type assertions across 7 handler files replaced with a safe `GetUserID(c *fiber.Ctx) (string, error)` helper in `middleware.go`.
+
+### 5. Mobile & Admin — Configuration
+- **Centralized Config**: Extracted hardcoded backend IP from `api.js` and `AudioContext.js` into a single `mobile/src/config.js` file.
+- **Admin Env**: Admin `BASE_URL` now reads from `VITE_API_URL` env var. Created `admin/.env.example`.
+- **Memory Leak**: Fixed `AudioContext.js` cleanup — `unloadAsync()` is now properly awaited on unmount.
+
+---
 *Documented by Antigravity AI*

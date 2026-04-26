@@ -5,7 +5,9 @@ import {
 } from 'lucide-react';
 import axios from 'axios';
 
-const BASE_URL = 'http://192.168.100.37:8080/api';
+// Set VITE_API_URL in admin/.env for your environment.
+// Default falls back to localhost for local development.
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('content'); // 'content' or 'analytics'

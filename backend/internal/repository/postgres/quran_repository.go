@@ -63,7 +63,10 @@ func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string, reciterI
 			return nil, err
 		}
 		if timingsJSON != nil {
-			json.Unmarshal(timingsJSON, &a.WordTimings)
+			if err := json.Unmarshal(timingsJSON, &a.WordTimings); err != nil {
+				log.Printf("[WARN] Invalid word_timings JSON for ayah %d: %v", a.ID, err)
+				a.WordTimings = []interface{}{}
+			}
 		}
 		ayahs = append(ayahs, a)
 	}
@@ -100,7 +103,10 @@ func (r *quranRepository) GetAyahsByJuz(juzNumber int, lang string, reciterID in
 			return nil, err
 		}
 		if timingsJSON != nil {
-			json.Unmarshal(timingsJSON, &a.WordTimings)
+			if err := json.Unmarshal(timingsJSON, &a.WordTimings); err != nil {
+				log.Printf("[WARN] Invalid word_timings JSON for ayah %d: %v", a.ID, err)
+				a.WordTimings = []interface{}{}
+			}
 		}
 		ayahs = append(ayahs, a)
 	}

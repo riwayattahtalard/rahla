@@ -25,7 +25,10 @@ func NewQuranHandler(router fiber.Router, useCase domain.QuranUseCase) {
 }
 
 func (h *QuranHandler) GetProgress(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, err := GetUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	}
 	p, err := h.useCase.GetProgress(userID)
 	if err != nil {
 		return err
@@ -37,7 +40,10 @@ func (h *QuranHandler) GetProgress(c *fiber.Ctx) error {
 }
 
 func (h *QuranHandler) UpdateProgress(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, err := GetUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	}
 	p := new(domain.QuranProgress)
 	if err := c.BodyParser(p); err != nil {
 		return err
@@ -89,7 +95,10 @@ func (h *QuranHandler) GetJuzContent(c *fiber.Ctx) error {
 
 
 func (h *QuranHandler) ToggleBookmark(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, err := GetUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	}
 	
 	payload := struct {
 		Type string `json:"type"`
@@ -110,7 +119,10 @@ func (h *QuranHandler) ToggleBookmark(c *fiber.Ctx) error {
 }
 
 func (h *QuranHandler) GetBookmarks(c *fiber.Ctx) error {
-	userID := c.Locals("userID").(string)
+	userID, err := GetUserID(c)
+	if err != nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
+	}
 	
 	bookmarks, err := h.useCase.GetBookmarks(userID)
 	if err != nil {

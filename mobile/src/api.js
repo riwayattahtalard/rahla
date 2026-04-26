@@ -1,9 +1,5 @@
-import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-
-// Use your computer's local IP so physical devices (Expo Go) can connect to the backend
-const BACKEND_IP = '192.168.100.37'; 
-const BASE_URL = `http://${BACKEND_IP}:8080/api`;
+import { BASE_URL, BACKEND_BASE } from './config';
 
 const getHeaders = async () => {
   const headers = { 'Content-Type': 'application/json' };
@@ -29,7 +25,7 @@ export const api = {
   getAzkar: async () => {
     try {
       const response = await fetch(`${BASE_URL}/azkar`, { headers: await getHeaders() });
-      return await response.json();
+      return await handleResponse(response);
     } catch (error) {
       console.error('Error fetching azkar:', error);
       return { categories: [], streak: { current_streak: 0 } };
@@ -65,7 +61,7 @@ export const api = {
   getFavorites: async () => {
     try {
       const response = await fetch(`${BASE_URL}/azkar/favorites`, { headers: await getHeaders() });
-      return await response.json();
+      return await handleResponse(response);
     } catch (error) {
       console.error('Error fetching favorites:', error);
       return [];
@@ -179,8 +175,7 @@ export const api = {
   getQuranProgress: async () => {
     try {
       const response = await fetch(`${BASE_URL}/quran/progress`, { headers: await getHeaders() });
-      if (!response.ok) return null;
-      return await response.json();
+      return await handleResponse(response);
     } catch (error) {
       console.error('Error fetching quran progress:', error);
       return null;
@@ -215,7 +210,7 @@ export const api = {
       const data = await response.json();
       // Prefix the FileURL with the BASE_URL if it's a relative path
       if (data.file_url && data.file_url.startsWith('/')) {
-        data.file_url = `http://${BACKEND_IP}:8080${data.file_url}`;
+        data.file_url = `${BACKEND_BASE}${data.file_url}`;
       }
       return data;
     } catch (error) {
@@ -237,7 +232,7 @@ export const api = {
 
   getHealth: async () => {
     try {
-      const response = await fetch(`${BASE_URL.replace('/api', '')}/health`);
+      const response = await fetch(`${BACKEND_BASE}/health`);
       return await response.json();
     } catch (error) {
       return { status: 'unreachable' };

@@ -31,6 +31,9 @@ type AudioMetadata struct {
 
 type AudioRepository interface {
 	GetByEntity(entityType string, entityID string, reciterID int) (*AudioMetadata, error)
+	// HasAudioForEntities returns a map of entityID -> bool for a batch of IDs.
+	// Replaces N individual GetByEntity calls.
+	HasAudioForEntities(entityType string, entityIDs []string) (map[string]bool, error)
 	Create(audio *AudioMetadata) error
 	GetReciters() ([]Reciter, error)
 }
