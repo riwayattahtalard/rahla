@@ -1,0 +1,363 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ScrollView,
+  Dimensions,
+  Animated,
+  ActivityIndicator,
+} from 'react-native';
+import { Page } from '../theme';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { api } from '../api';
+import { evaluatePronunciation } from '../utils/arabicSimilarity';
+
+const { width } = Dimensions.get('window');
+
+export default function AlphabetExerciseScreen({ T, navigation, route }) {
+  const { lesson } = route.params;
+  const [exercises, setExercises] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [totalScore, setTotalScore] = useState(0);
+  const [done, setDone] = useState(false);
+
+  // Speaking state (Mocked for Expo Go)
+  const [isListening, setIsListening] = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const [speakingResult, setSpeakingResult] = useState(null);
+  const [matchingResults, setMatchingResults] = useState(null);
+
+  const startTime = useRef(Date.now());
+  const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  // ── Load exercises ────────────────────────────────────────────
+  useEffect(() => {
+    (async () => {
+      try {
+        const data = await api.getAlphabetExercises(lesson.id);
+        setExercises(data);
+      } catch (e) {
+        console.error("Failed to load exercises:", e);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, [lesson.id]);
+
+  const exercise = exercises[currentIdx];
+  const progress = exercises.length > 0 ? (currentIdx + 1) / exercises.length : 0;
+
+  function fadeTransition(cb) {
+    Animated.timing(fadeAnim, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => {
+      cb();
+      Animated.timing(fadeAnim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+    });
+  }
+
+  function advanceOrFinish(earnedPoints) {
+    const newScore = totalScore + (earnedPoints || 0);
+    if (currentIdx + 1 >= exercises.length) {
+      fadeTransition(() => { setDone(true); setTotalScore(newScore); });
+    } else {
+      fadeTransition(() => {
+        setCurrentIdx((i) => i + 1);
+        setSelected(null);
+        setConfirmed(false);
+        setSpeakingResult(null);
+        setTranscript('');
+        setMatchingResults(null);
+        setTotalScore(newScore);
+        startTime.current = Date.now();
+      });
+    }
+  }
+
+  // ── Matching ─────────────────────────────────────────────────
+  async function handleMatchingComplete(isCorrect, score) {
+    if (confirmed) return;
+    setConfirmed(true);
+    setMatchingResults({ isCorrect, score });
+    const timeMs = Date.now() - startTime.current;
+    Haptics.impactAsync(isCorrect ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Heavy);
+    await api.submitAlphabetAttempt(exercise.id, isCorrect, timeMs, score);
+    setTimeout(() => advanceOrFinish(isCorrect ? exercise.points : 0), 1500);
+  }
+
+  // ── Multiple choice ──────────────────────────────────────────
+  async function handleCheck() {
+    if (!selected || confirmed) return;
+    setConfirmed(true);
+    const isCorrect = selected.is_correct;
+    const timeMs = Date.now() - startTime.current;
+    Haptics.impactAsync(isCorrect ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Heavy);
+    await api.submitAlphabetAttempt(exercise.id, isCorrect, timeMs, isCorrect ? 100 : 0);
+    setTimeout(() => advanceOrFinish(isCorrect ? exercise.points : 0), 900);
+  }
+
+  // ── Speaking (Mocked for Expo Go compatibility) ───────────────
+  async function startListening() {
+    setSpeakingResult({ error: 'Speaking requires a native build. Use the Android emulator or create a Dev Build to test voice recognition.' });
+  }
+
+  function stopListening() {}
+
+  if (loading) {
+    return (
+      <Page T={T} pad={false}>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+          <ActivityIndicator size="large" color={T.accent} />
+        </View>
+      </Page>
+    );
+  }
+
+  if (done) {
+    const maxScore = exercises.reduce((sum, ex) => sum + ex.points, 0);
+    const pct = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
+    return (
+      <Page T={T} pad={false} scroll={false}>
+        <View style={styles.doneContainer}>
+          <Text style={{ fontSize: 64 }}>{pct >= 70 ? '🎉' : '💪'}</Text>
+          <Text style={[styles.doneTitle, { color: T.ink }]}>Lesson Complete!</Text>
+          <Text style={[styles.donePoints, { color: T.muted }]}>You earned {totalScore} points</Text>
+          <TouchableOpacity style={[styles.doneBtn, { backgroundColor: T.accent }]} onPress={() => navigation.goBack()}>
+            <Text style={styles.doneBtnText}>BACK TO LESSONS</Text>
+          </TouchableOpacity>
+        </View>
+      </Page>
+    );
+  }
+
+  return (
+    <Page T={T} pad={false} scroll={false}>
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
+          <Ionicons name="close" size={28} color={T.ink} />
+        </TouchableOpacity>
+        <View style={styles.progressBar}>
+          <Animated.View style={[styles.progressFill, { backgroundColor: T.accent, width: `${progress * 100}%` }]} />
+        </View>
+        <Text style={[styles.scoreText, { color: T.accent }]}>{totalScore} pts</Text>
+      </View>
+
+      <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
+        <Text style={[styles.question, { color: T.ink }]}>{exercise.question}</Text>
+
+        {exercise.type === 'multiple_choice' && (
+          <MultipleChoice
+            options={exercise.options}
+            selected={selected}
+            confirmed={confirmed}
+            onSelect={setSelected}
+            T={T}
+          />
+        )}
+        {exercise.type === 'speaking' && (
+          <SpeakingExercise
+            exercise={exercise}
+            isListening={isListening}
+            transcript={transcript}
+            result={speakingResult}
+            onStart={startListening}
+            onStop={stopListening}
+            T={T}
+          />
+        )}
+        {exercise.type === 'matching' && (
+          <MatchingExercise
+            options={exercise.options}
+            confirmed={confirmed}
+            onComplete={(isCorrect, score) => handleMatchingComplete(isCorrect, score)}
+            T={T}
+          />
+        )}
+      </Animated.View>
+
+      {exercise.type === 'multiple_choice' && (
+        <View style={styles.footer}>
+          <TouchableOpacity
+            disabled={!selected || confirmed}
+            onPress={handleCheck}
+            style={[styles.checkBtn, { backgroundColor: selected ? T.accent : T.subtle, opacity: (selected && !confirmed) ? 1 : 0.6 }]}
+          >
+            <Text style={styles.checkBtnText}>{confirmed ? 'CONTINUING...' : 'CHECK ANSWER'}</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+    </Page>
+  );
+}
+
+function MultipleChoice({ options, selected, confirmed, onSelect, T }) {
+  const opts = Array.isArray(options) ? options : [];
+  return (
+    <View style={styles.optionsGrid}>
+      {opts.map((opt) => {
+        const isSelected = selected?.id === opt.id;
+        let bg = T.surface, border = T.hairline;
+        if (confirmed && isSelected) {
+          bg = opt.is_correct ? '#E8F5E9' : '#FFEBEE';
+          border = opt.is_correct ? '#4CAF50' : '#F44336';
+        } else if (isSelected) {
+          border = T.accent; bg = T.accent + '18';
+        } else if (confirmed && opt.is_correct) {
+          border = '#4CAF50'; bg = '#E8F5E9';
+        }
+        return (
+          <TouchableOpacity
+            key={opt.id}
+            onPress={() => onSelect(opt)}
+            style={[styles.optionCard, { backgroundColor: bg, borderColor: border }]}
+            activeOpacity={0.75}
+          >
+            <Text style={[styles.optionText, { color: T.ink }]}>{opt.text}</Text>
+            {confirmed && opt.is_correct && (
+              <Ionicons name="checkmark-circle" size={20} color="#4CAF50" style={styles.optionIcon} />
+            )}
+            {confirmed && isSelected && !opt.is_correct && (
+              <Ionicons name="close-circle" size={20} color="#F44336" style={styles.optionIcon} />
+            )}
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+function MatchingExercise({ options, confirmed, onComplete, T }) {
+  const [leftSelected, setLeftSelected] = useState(null);
+  const [rightSelected, setRightSelected] = useState(null);
+  const [matches, setMatches] = useState([]);
+  const [wrongMatch, setWrongMatch] = useState(null);
+
+  const pairs = options?.pairs || [];
+  const leftItems = React.useMemo(() => [...pairs].sort(() => Math.random() - 0.5), [pairs]);
+  const rightItems = React.useMemo(() => [...pairs].sort(() => Math.random() - 0.5), [pairs]);
+
+  useEffect(() => {
+    if (leftSelected && rightSelected) {
+      const isCorrect = leftSelected.id === rightSelected.id;
+      if (isCorrect) {
+        const newMatches = [...matches, { leftId: leftSelected.id, rightId: rightSelected.id }];
+        setMatches(newMatches);
+        setLeftSelected(null);
+        setRightSelected(null);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        if (newMatches.length === pairs.length) onComplete(true, 100);
+      } else {
+        setWrongMatch({ leftId: leftSelected.id, rightId: rightSelected.id });
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        setTimeout(() => { setWrongMatch(null); setLeftSelected(null); setRightSelected(null); }, 600);
+      }
+    }
+  }, [leftSelected, rightSelected]);
+
+  return (
+    <View style={styles.matchingGrid}>
+      <View style={styles.matchingCol}>
+        {leftItems.map((item) => {
+          const isMatched = matches.some(m => m.leftId === item.id);
+          const isSelected = leftSelected?.id === item.id;
+          const isWrong = wrongMatch?.leftId === item.id;
+          return (
+            <TouchableOpacity
+              key={item.id}
+              disabled={isMatched || confirmed}
+              onPress={() => setLeftSelected(item)}
+              style={[
+                styles.matchCard,
+                { backgroundColor: T.surface, borderColor: T.hairline },
+                isSelected && { borderColor: T.accent, backgroundColor: T.accent + '10' },
+                isMatched && { opacity: 0.4, borderColor: '#4CAF50' },
+                isWrong && { borderColor: '#F44336', backgroundColor: '#FFEBEE' }
+              ]}
+            >
+              <Text style={[styles.matchText, { color: T.ink, fontSize: 24 }]}>{item.left}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+      <View style={styles.matchingCol}>
+        {rightItems.map((item) => {
+          const isMatched = matches.some(m => m.rightId === item.id);
+          const isSelected = rightSelected?.id === item.id;
+          const isWrong = wrongMatch?.rightId === item.id;
+          return (
+            <TouchableOpacity
+              key={item.id}
+              disabled={isMatched || confirmed}
+              onPress={() => setRightSelected(item)}
+              style={[
+                styles.matchCard,
+                { backgroundColor: T.surface, borderColor: T.hairline },
+                isSelected && { borderColor: T.accent, backgroundColor: T.accent + '10' },
+                isMatched && { opacity: 0.4, borderColor: '#4CAF50' },
+                isWrong && { borderColor: '#F44336', backgroundColor: '#FFEBEE' }
+              ]}
+            >
+              <Text style={[styles.matchText, { color: T.ink, fontSize: 16 }]}>{item.right}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function SpeakingExercise({ exercise, isListening, transcript, result, onStart, onStop, T }) {
+  return (
+    <View style={styles.speakingArea}>
+      <View style={[styles.expectedBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+        <Text style={[styles.expectedLabel, { color: T.muted }]}>Say this letter:</Text>
+        <Text style={[styles.expectedText, { color: T.ink }]}>{exercise.expected_text}</Text>
+      </View>
+
+      {result?.error ? (
+        <View style={[styles.resultBox, { backgroundColor: '#FFF3E0', borderColor: '#FFE0B2' }]}>
+          <Text style={{ color: '#E65100', textAlign: 'center', fontSize: 13 }}>{result.error}</Text>
+        </View>
+      ) : (
+        <TouchableOpacity style={[styles.micBtn, { backgroundColor: isListening ? '#F44336' : T.accent }]} onPress={isListening ? onStop : onStart}>
+          <Ionicons name={isListening ? "stop" : "mic"} size={32} color="#fff" />
+        </TouchableOpacity>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  header: { height: 110, paddingHorizontal: 20, paddingTop: 60, flexDirection: 'row', alignItems: 'center', gap: 15 },
+  closeBtn: { padding: 4 },
+  progressBar: { flex: 1, height: 10, backgroundColor: 'rgba(0,0,0,0.05)', borderRadius: 5, overflow: 'hidden' },
+  progressFill: { height: '100%', borderRadius: 5 },
+  scoreText: { fontWeight: '700', fontSize: 14, minWidth: 60, textAlign: 'right' },
+  content: { flex: 1, paddingHorizontal: 24, paddingTop: 20 },
+  question: { fontSize: 24, fontWeight: '700', marginBottom: 30 },
+  optionsGrid: { gap: 12 },
+  optionCard: { height: 72, borderRadius: 18, borderWidth: 2, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  optionText: { fontSize: 20, fontWeight: '600' },
+  footer: { padding: 24, paddingBottom: 40 },
+  checkBtn: { height: 62, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  checkBtnText: { color: '#fff', fontSize: 18, fontWeight: '800', letterSpacing: 0.5 },
+  speakingArea: { flex: 1, alignItems: 'center', paddingTop: 20 },
+  expectedBox: { width: '100%', padding: 30, borderRadius: 24, borderWidth: 1, alignItems: 'center', marginBottom: 40 },
+  expectedLabel: { fontSize: 14, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1 },
+  expectedText: { fontSize: 80, fontWeight: '700' },
+  micBtn: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8 },
+  resultBox: { marginTop: 20, padding: 15, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 10, alignItems: 'center' },
+  doneContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
+  doneTitle: { fontSize: 32, fontWeight: '700', marginTop: 20 },
+  donePoints: { fontSize: 16, marginTop: 6, marginBottom: 40 },
+  doneBtn: { height: 56, paddingHorizontal: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  doneBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 1 },
+  matchingGrid: { flexDirection: 'row', gap: 20, paddingTop: 10 },
+  matchingCol: { flex: 1, gap: 12 },
+  matchCard: { height: 60, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  matchText: { fontWeight: '700' },
+});

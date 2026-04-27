@@ -28,7 +28,11 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      ["expo-speech-recognition", {
+        "microphonePermission": "Allow Quarn to use the microphone for Arabic pronunciation exercises.",
+        "speechRecognitionPermission": "Allow Quarn to recognize your speech for Arabic letter learning."
+      }]
     ]
   }
 }

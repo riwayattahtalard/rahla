@@ -3,7 +3,6 @@ package postgres
 import (
 	"database/sql"
 	"fmt"
-	"log"
 	"strings"
 
 	"github.com/username/quarn-backend/internal/domain"
@@ -31,7 +30,6 @@ func (r *audioRepository) GetByEntity(entityType string, entityID string, recite
 		query += " AND reciter_id = $3"
 		args = append(args, reciterID)
 	} else {
-		// Default to first available or marked as default if we had that flag
 		query += " ORDER BY reciter_id ASC"
 	}
 	
@@ -65,7 +63,6 @@ func (r *audioRepository) HasAudioForEntities(entityType string, entityIDs []str
 		return result, nil
 	}
 
-	// Build parameterized placeholders: $2, $3, ... $N
 	placeholders := make([]string, len(entityIDs))
 	args := make([]interface{}, len(entityIDs)+1)
 	args[0] = entityType
@@ -95,34 +92,31 @@ func (r *audioRepository) HasAudioForEntities(entityType string, entityIDs []str
 	return result, rows.Err()
 }
 
-func (r *audioRepository) GetReciters() ([]domain.Reciter, error) {
-	query := `
-		SELECT id, name, slug, style, avatar_url, audio_url_template, audio_offset_ms, audio_offset_ms_s1, audio_offset_ms_sn, is_active, created_at
-		FROM reciters
-		WHERE is_active = true
-		ORDER BY id ASC
-	`
-	rows, err := r.db.Query(query)
+func (r *audioRepository) ListAll() ([]domain.AudioMetadata, error) {
+	rows, err := r.db.Query(`
+		SELECT id, entity_type, entity_id, reciter_id, reciter_name, file_url, file_size, duration, format, created_at
+		FROM audio_metadata
+		ORDER BY created_at DESC
+	`)
 	if err != nil {
-		log.Printf("[ERROR] GetReciters Query failed: %v", err)
 		return nil, err
 	}
 	defer rows.Close()
 
-	var reciters []domain.Reciter
+	var list []domain.AudioMetadata
 	for rows.Next() {
-		var rec domain.Reciter
-		if err := rows.Scan(
-			&rec.ID, &rec.Name, &rec.Slug, &rec.Style, &rec.AvatarURL, &rec.AudioURLTemplate,
-			&rec.AudioOffsetMS, &rec.AudioOffsetMSS1, &rec.AudioOffsetMSSN,
-			&rec.IsActive, &rec.CreatedAt,
-		); err != nil {
-			log.Printf("[ERROR] GetReciters Scan failed: %v", err)
+		var m domain.AudioMetadata
+		if err := rows.Scan(&m.ID, &m.EntityType, &m.EntityID, &m.ReciterID, &m.ReciterName, &m.FileURL, &m.FileSize, &m.Duration, &m.Format, &m.CreatedAt); err != nil {
 			return nil, err
 		}
-		reciters = append(reciters, rec)
+		list = append(list, m)
 	}
-	return reciters, nil
+	return list, nil
+}
+
+func (r *audioRepository) Delete(id int) error {
+	_, err := r.db.Exec(`DELETE FROM audio_metadata WHERE id = $1`, id)
+	return err
 }
 
 func (r *audioRepository) Create(audio *domain.AudioMetadata) error {
@@ -144,3 +138,54 @@ func (r *audioRepository) Create(audio *domain.AudioMetadata) error {
 	).Scan(&audio.ID, &audio.CreatedAt)
 }
 
+// Reciter management
+
+func (r *audioRepository) GetReciters() ([]domain.Reciter, error) {
+	query := `
+		SELECT id, name, slug, style, avatar_url, audio_url_template, audio_offset_ms, audio_offset_ms_s1, audio_offset_ms_sn, is_active, created_at
+		FROM reciters
+		ORDER BY id ASC
+	`
+	rows, err := r.db.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var reciters []domain.Reciter
+	for rows.Next() {
+		var rec domain.Reciter
+		if err := rows.Scan(
+			&rec.ID, &rec.Name, &rec.Slug, &rec.Style, &rec.AvatarURL, &rec.AudioURLTemplate,
+			&rec.AudioOffsetMS, &rec.AudioOffsetMSS1, &rec.AudioOffsetMSSN,
+			&rec.IsActive, &rec.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		reciters = append(reciters, rec)
+	}
+	return reciters, nil
+}
+
+func (r *audioRepository) CreateReciter(rec *domain.Reciter) error {
+	return r.db.QueryRow(`
+		INSERT INTO reciters (name, slug, style, avatar_url, audio_url_template, audio_offset_ms, audio_offset_ms_s1, audio_offset_ms_sn, is_active)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING id, created_at
+	`, rec.Name, rec.Slug, rec.Style, rec.AvatarURL, rec.AudioURLTemplate, rec.AudioOffsetMS, rec.AudioOffsetMSS1, rec.AudioOffsetMSSN, rec.IsActive).Scan(&rec.ID, &rec.CreatedAt)
+}
+
+func (r *audioRepository) UpdateReciter(rec *domain.Reciter) error {
+	_, err := r.db.Exec(`
+		UPDATE reciters 
+		SET name = $1, slug = $2, style = $3, avatar_url = $4, audio_url_template = $5, 
+		    audio_offset_ms = $6, audio_offset_ms_s1 = $7, audio_offset_ms_sn = $8, is_active = $9
+		WHERE id = $10
+	`, rec.Name, rec.Slug, rec.Style, rec.AvatarURL, rec.AudioURLTemplate, rec.AudioOffsetMS, rec.AudioOffsetMSS1, rec.AudioOffsetMSSN, rec.IsActive, rec.ID)
+	return err
+}
+
+func (r *audioRepository) DeleteReciter(id int) error {
+	_, err := r.db.Exec(`DELETE FROM reciters WHERE id = $1`, id)
+	return err
+}

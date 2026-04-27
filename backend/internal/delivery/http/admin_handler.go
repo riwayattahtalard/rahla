@@ -44,18 +44,22 @@ var allowedAudioMIME = map[string]bool{
 
 
 type AdminHandler struct {
-	audioRepo domain.AudioRepository 
-	quranRepo domain.QuranRepository
-	azkarRepo domain.AzkarRepository
-	circleUC  domain.CircleUsecase
+	audioRepo  domain.AudioRepository 
+	quranRepo  domain.QuranRepository
+	azkarRepo  domain.AzkarRepository
+	circleUC   domain.CircleUsecase
+	alphabetUC domain.AlphabetUseCase
+	audioUC    domain.AudioUsecase
 }
 
-func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, quranRepo domain.QuranRepository, azkarRepo domain.AzkarRepository, circleUC domain.CircleUsecase) {
+func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, quranRepo domain.QuranRepository, azkarRepo domain.AzkarRepository, circleUC domain.CircleUsecase, alphabetUC domain.AlphabetUseCase, audioUC domain.AudioUsecase) {
 	handler := &AdminHandler{
-		audioRepo: audioRepo,
-		quranRepo: quranRepo,
-		azkarRepo: azkarRepo,
-		circleUC:  circleUC,
+		audioRepo:  audioRepo,
+		quranRepo:  quranRepo,
+		azkarRepo:  azkarRepo,
+		circleUC:   circleUC,
+		alphabetUC: alphabetUC,
+		audioUC:    audioUC,
 	}
 	
 	admin := router
@@ -84,6 +88,24 @@ func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, qura
 	admin.Get("/circles", handler.ListAllCircles)
 	admin.Delete("/circles/:id", handler.DeleteCircle)
 	admin.Get("/ecosystem/stats", handler.GetEcosystemStats)
+
+	// Alphabet Admin
+	admin.Get("/alphabet/lessons", handler.ListAlphabetLessons)
+	admin.Post("/alphabet/lessons", handler.AddAlphabetLesson)
+	admin.Put("/alphabet/lessons/:id", handler.UpdateAlphabetLesson)
+	admin.Delete("/alphabet/lessons/:id", handler.DeleteAlphabetLesson)
+	admin.Get("/alphabet/lessons/:id/exercises", handler.ListAlphabetExercises)
+	admin.Post("/alphabet/exercises", handler.AddAlphabetExercise)
+	admin.Put("/alphabet/exercises/:id", handler.UpdateAlphabetExercise)
+	admin.Delete("/alphabet/exercises/:id", handler.DeleteAlphabetExercise)
+
+	// Audio Library Manager
+	admin.Get("/audio/library", handler.ListAudioLibrary)
+	admin.Delete("/audio/library/:id", handler.DeleteAudioLibraryItem)
+	admin.Get("/reciters", handler.ListReciters)
+	admin.Post("/reciters", handler.AddReciter)
+	admin.Put("/reciters/:id", handler.UpdateReciter)
+	admin.Delete("/reciters/:id", handler.DeleteReciter)
 }
 
 
@@ -453,4 +475,141 @@ func (h *AdminHandler) GetEcosystemStats(c *fiber.Ctx) error {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 	return c.JSON(stats)
+}
+
+func (h *AdminHandler) ListAlphabetLessons(c *fiber.Ctx) error {
+	lessons, err := h.alphabetUC.GetLessons("")
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(lessons)
+}
+
+func (h *AdminHandler) AddAlphabetLesson(c *fiber.Ctx) error {
+	var l domain.AlphabetLesson
+	if err := c.BodyParser(&l); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
+	}
+	if err := h.alphabetUC.CreateLesson(&l); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(l)
+}
+
+func (h *AdminHandler) UpdateAlphabetLesson(c *fiber.Ctx) error {
+	id, _ := c.ParamsInt("id")
+	var l domain.AlphabetLesson
+	if err := c.BodyParser(&l); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
+	}
+	l.ID = id
+	if err := h.alphabetUC.UpdateLesson(&l); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(l)
+}
+
+func (h *AdminHandler) DeleteAlphabetLesson(c *fiber.Ctx) error {
+	id, _ := c.ParamsInt("id")
+	if err := h.alphabetUC.DeleteLesson(id); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *AdminHandler) ListAlphabetExercises(c *fiber.Ctx) error {
+	lessonID, _ := c.ParamsInt("id")
+	exercises, err := h.alphabetUC.GetExercises(lessonID)
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(exercises)
+}
+
+func (h *AdminHandler) AddAlphabetExercise(c *fiber.Ctx) error {
+	var ex domain.AlphabetExercise
+	if err := c.BodyParser(&ex); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
+	}
+	if err := h.alphabetUC.CreateExercise(&ex); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(ex)
+}
+
+func (h *AdminHandler) UpdateAlphabetExercise(c *fiber.Ctx) error {
+	id, _ := c.ParamsInt("id")
+	var ex domain.AlphabetExercise
+	if err := c.BodyParser(&ex); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
+	}
+	ex.ID = id
+	if err := h.alphabetUC.UpdateExercise(&ex); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(ex)
+}
+
+func (h *AdminHandler) DeleteAlphabetExercise(c *fiber.Ctx) error {
+	id, _ := c.ParamsInt("id")
+	if err := h.alphabetUC.DeleteExercise(id); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *AdminHandler) ListAudioLibrary(c *fiber.Ctx) error {
+	list, err := h.audioUC.ListAllAudio()
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(list)
+}
+
+func (h *AdminHandler) DeleteAudioLibraryItem(c *fiber.Ctx) error {
+	id, _ := c.ParamsInt("id")
+	if err := h.audioUC.DeleteAudio(id); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+func (h *AdminHandler) ListReciters(c *fiber.Ctx) error {
+	list, err := h.audioUC.GetReciters()
+	if err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(list)
+}
+
+func (h *AdminHandler) AddReciter(c *fiber.Ctx) error {
+	var r domain.Reciter
+	if err := c.BodyParser(&r); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
+	}
+	if err := h.audioUC.CreateReciter(&r); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(r)
+}
+
+func (h *AdminHandler) UpdateReciter(c *fiber.Ctx) error {
+	id, _ := c.ParamsInt("id")
+	var r domain.Reciter
+	if err := c.BodyParser(&r); err != nil {
+		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
+	}
+	r.ID = id
+	if err := h.audioUC.UpdateReciter(&r); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.JSON(r)
+}
+
+func (h *AdminHandler) DeleteReciter(c *fiber.Ctx) error {
+	id, _ := c.ParamsInt("id")
+	if err := h.audioUC.DeleteReciter(id); err != nil {
+		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	}
+	return c.SendStatus(fiber.StatusNoContent)
 }

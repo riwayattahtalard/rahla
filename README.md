@@ -88,6 +88,15 @@ Quarn 2 moves beyond being a tool to becoming an intelligent, independent spirit
 
 ---
 
+## 📚 Alphabet & Noorani Qaida (Phase 10)
+Quarn includes a dedicated learning module for the Arabic alphabet and Tajweed basics.
+- **Native ASR Speaking Exercises**: Uses `expo-speech-recognition` for real-time pronunciation feedback.
+- **Dynamic Lessons**: Structured curriculum from Beginner to Advanced levels.
+- **Lenient Matching**: Custom `arabicSimilarity` engine that handles dialectal variations and diacritic-free transcriptions.
+- **Reference Grid**: Quick access to all 28 Arabic letters with high-quality audio examples.
+
+---
+
 ## 🚀 Getting Started
 
 ### Prerequisites

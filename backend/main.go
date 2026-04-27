@@ -135,9 +135,14 @@ func main() {
 	goalUC := usecase.NewGoalUsecase(goalRepo, analyticsRepo)
 	analyticsUC := usecase.NewAnalyticsUsecase(analyticsRepo, circleUC, goalUC)
 
+	// Alphabet Learning
+	alphabetRepo := postgres.NewAlphabetRepository(database.DB)
+	alphabetUC := usecase.NewAlphabetUseCase(alphabetRepo)
+	http.NewAlphabetHandler(protected, alphabetUC)
+
 	// Admin Features — protected by JWT
 	adminGroup := apiGroup.Group("/admin", http.JWTMiddleware(jwtConfig.Secret))
-	http.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleUC)
+	http.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleUC, alphabetUC, audioUC)
 
 	http.NewAnalyticsHandler(protected, analyticsUC)
 	http.NewCircleHandler(protected, circleUC)
@@ -157,7 +162,6 @@ func main() {
 	transcendenceRepo := postgres.NewTranscendenceRepository(database.DB)
 	transcendenceUC := usecase.NewTranscendenceUseCase(transcendenceRepo)
 	http.NewTranscendenceHandler(protected, transcendenceUC)
-
 
 
 

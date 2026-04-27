@@ -661,6 +661,41 @@ export const api = {
       console.log('Pulse trigger error:', error);
     }
   },
+
+  // Alphabet Learning
+  getAlphabetLessons: async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/alphabet/lessons`, { headers: await getHeaders() });
+      const data = await handleResponse(response);
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      console.error('Error fetching alphabet lessons:', error);
+      return [];
+    }
+  },
+
+  getAlphabetExercises: async (lessonId) => {
+    try {
+      const response = await fetch(`${BASE_URL}/alphabet/lessons/${lessonId}/exercises`, { headers: await getHeaders() });
+      const data = await handleResponse(response);
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      console.error('Error fetching alphabet exercises:', error);
+      return [];
+    }
+  },
+
+  submitAlphabetAttempt: async (exerciseId, isCorrect, timeSpentMs, score = 0) => {
+    try {
+      await fetch(`${BASE_URL}/alphabet/exercises/${exerciseId}/attempt`, {
+        method: 'POST',
+        headers: await getHeaders(),
+        body: JSON.stringify({ is_correct: isCorrect, score, time_spent_ms: timeSpentMs }),
+      });
+    } catch (error) {
+      console.error('Error submitting alphabet attempt:', error);
+    }
+  },
 };
 
 

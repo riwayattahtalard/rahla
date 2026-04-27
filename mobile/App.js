@@ -33,6 +33,8 @@ import { GardenScreen, CompassScreen } from './src/screens/InnovationScreens';
 import ARQiblaScreen from './src/screens/ARQiblaScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
+import AlphabetScreen from './src/screens/AlphabetScreen';
+import AlphabetExerciseScreen from './src/screens/AlphabetExerciseScreen';
 
 
 
@@ -217,6 +219,12 @@ function NavigationRoot() {
                   </Stack.Screen>
                   <Stack.Screen name="Planner">
                     {(props) => <PlannerScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Alphabet">
+                    {(props) => <AlphabetScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="AlphabetExercise">
+                    {(props) => <AlphabetExerciseScreen {...props} T={T} />}
                   </Stack.Screen>
                 </Stack.Navigator>
                 <AudioPlayerBar T={T} />

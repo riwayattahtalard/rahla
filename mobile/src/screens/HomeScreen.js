@@ -259,13 +259,20 @@ export default function HomeScreen({ T, navigation }) {
           </View>
         </Animated.View>
 
-        {/* Phase 8: Innovation Hub */}
+        {/* Innovation Hub */}
         <Animated.View style={[styles.gridSection, { opacity: fade4, marginTop: 26 }]}>
            <View style={styles.gridHeader}>
               <Text style={[styles.gridTitle, { color: T.ink }]}>Innovation Hub</Text>
               <Ionicons name="flash" size={18} color={T.accent} />
            </View>
            <View style={styles.innovationGrid}>
+              <InnovationCard 
+                label="Alphabet" 
+                icon="book" 
+                color="#E91E63" 
+                T={T} 
+                onPress={() => navigation.navigate('Alphabet')} 
+              />
               <InnovationCard 
                 label="Garden" 
                 icon="leaf" 
@@ -395,8 +402,8 @@ const styles = StyleSheet.create({
   verseCard: { borderRadius: 20, borderWidth: 1, padding: 22, overflow: 'hidden' },
   verseAr: { fontSize: 24, lineHeight: 46, textAlign: 'center', marginTop: 14, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
   verseEn: { fontSize: 15, fontStyle: 'italic', textAlign: 'center', marginTop: 10, lineHeight: 22, fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
-  innovationGrid: { flexDirection: 'row', gap: 10 },
-  innovCard: { flex: 1, padding: 16, borderRadius: 18, borderWidth: 1, alignItems: 'center' },
+  innovationGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  innovCard: { width: (width - 54) / 2, padding: 16, borderRadius: 18, borderWidth: 1, alignItems: 'center' },
   innovIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   innovLabel: { fontSize: 12, fontWeight: '600' },
   actionsRow: { paddingHorizontal: 22, flexDirection: 'row', gap: 10, marginTop: 18, paddingBottom: 40 },
