@@ -2,15 +2,15 @@ package http
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type GoalHandler struct {
-	useCase domain.GoalUsecase
+	service service.GoalService
 }
 
-func NewGoalHandler(router fiber.Router, useCase domain.GoalUsecase) {
-	handler := &GoalHandler{useCase: useCase}
+func NewGoalHandler(router fiber.Router, service service.GoalService) {
+	handler := &GoalHandler{service: service}
 
 	goals := router.Group("/goals")
 	goals.Get("/", handler.GetGoals)
@@ -19,7 +19,7 @@ func NewGoalHandler(router fiber.Router, useCase domain.GoalUsecase) {
 
 func (h *GoalHandler) GetGoals(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
-	goals, err := h.useCase.GetUserGoals(userID)
+	goals, err := h.service.GetUserGoals(userID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch goals"})
 	}
@@ -38,7 +38,7 @@ func (h *GoalHandler) SetGoal(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	err := h.useCase.SetGoal(userID, payload.GoalType, payload.TargetValue, payload.Frequency)
+	err := h.service.SetGoal(userID, payload.GoalType, payload.TargetValue, payload.Frequency)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to set goal"})
 	}

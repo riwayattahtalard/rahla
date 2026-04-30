@@ -4,14 +4,16 @@ import (
 	"database/sql"
 	"encoding/json"
 	"log"
+
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
 type quranRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewQuranRepository(db *sql.DB) domain.QuranRepository {
+func NewQuranRepository(db *sqlx.DB) domain.QuranRepository {
 	return &quranRepository{db: db}
 }
 

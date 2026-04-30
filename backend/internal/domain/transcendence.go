@@ -82,19 +82,4 @@ type TranscendenceRepository interface {
 	GetGlobalPulse(ctx context.Context) (map[string]int, error)
 }
 
-type TranscendenceUseCase interface {
-	// Habits
-	AddHabit(ctx context.Context, userID uuid.UUID, habit *Habit) error
-	GetHabits(ctx context.Context, userID uuid.UUID) ([]Habit, error)
-	TrackHabit(ctx context.Context, userID uuid.UUID, habitID uint, value int) error
 
-	// Tafsir
-	GetTafsirInsight(ctx context.Context, userID uuid.UUID, surah, ayah int) (*TafsirInsight, error)
-
-	// Tajweed
-	AnalyzeTajweed(ctx context.Context, userID uuid.UUID, surah, ayah int, audioPath string) (*TajweedAnalysis, error)
-
-	// Pulse
-	TriggerPulse(ctx context.Context, eventType string, value int, country string) error
-	GetPulseStats(ctx context.Context) (map[string]int, error)
-}

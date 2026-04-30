@@ -4,17 +4,15 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
-
-
-
 type circleRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewCircleRepository(db *sql.DB) domain.CircleRepository {
+func NewCircleRepository(db *sqlx.DB) domain.CircleRepository {
 	return &circleRepository{db: db}
 }
 

@@ -54,16 +54,4 @@ type AlphabetRepository interface {
 	DeleteExercise(id int) error
 }
 
-type AlphabetUseCase interface {
-	GetLessons(userID string) ([]AlphabetLesson, error)
-	GetExercises(lessonID int) ([]AlphabetExercise, error)
-	SaveAttempt(userID string, exerciseID int, isCorrect bool, score float64, timeSpentMs int) error
-	
-	// Administrative Operations
-	CreateLesson(lesson *AlphabetLesson) error
-	UpdateLesson(lesson *AlphabetLesson) error
-	DeleteLesson(id int) error
-	CreateExercise(ex *AlphabetExercise) error
-	UpdateExercise(ex *AlphabetExercise) error
-	DeleteExercise(id int) error
-}
+

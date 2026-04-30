@@ -4,14 +4,15 @@ import (
 	"strconv"
 	"github.com/gofiber/fiber/v2"
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type QuranHandler struct {
-	useCase domain.QuranUseCase
+	service service.QuranService
 }
 
-func NewQuranHandler(router fiber.Router, useCase domain.QuranUseCase) {
-	handler := &QuranHandler{useCase: useCase}
+func NewQuranHandler(router fiber.Router, service service.QuranService) {
+	handler := &QuranHandler{service: service}
 
 	quran := router.Group("/quran")
 	quran.Get("/surahs", handler.GetSurahs)
@@ -29,7 +30,7 @@ func (h *QuranHandler) GetProgress(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
 	}
-	p, err := h.useCase.GetProgress(userID)
+	p, err := h.service.GetProgress(userID)
 	if err != nil {
 		return err
 	}
@@ -49,14 +50,14 @@ func (h *QuranHandler) UpdateProgress(c *fiber.Ctx) error {
 		return err
 	}
 	p.UserID = userID
-	if err := h.useCase.UpdateProgress(p); err != nil {
+	if err := h.service.UpdateProgress(p); err != nil {
 		return err
 	}
 	return c.JSON(p)
 }
 
 func (h *QuranHandler) GetSurahs(c *fiber.Ctx) error {
-	surahs, err := h.useCase.GetAllSurahs()
+	surahs, err := h.service.GetAllSurahs()
 	if err != nil {
 		return err
 	}
@@ -67,7 +68,7 @@ func (h *QuranHandler) GetSurahContent(c *fiber.Ctx) error {
 	num, _ := strconv.Atoi(c.Params("number"))
 	lang := c.Query("lang", "en")
 	reciterID, _ := strconv.Atoi(c.Query("reciter_id", "1"))
-	ayahs, err := h.useCase.GetSurahContent(num, lang, reciterID)
+	ayahs, err := h.service.GetSurahContent(num, lang, reciterID)
 	if err != nil {
 		return err
 	}
@@ -75,7 +76,7 @@ func (h *QuranHandler) GetSurahContent(c *fiber.Ctx) error {
 }
 
 func (h *QuranHandler) GetJuzList(c *fiber.Ctx) error {
-	juzs, err := h.useCase.GetJuzList()
+	juzs, err := h.service.GetJuzList()
 	if err != nil {
 		return err
 	}
@@ -86,7 +87,7 @@ func (h *QuranHandler) GetJuzContent(c *fiber.Ctx) error {
 	num, _ := strconv.Atoi(c.Params("number"))
 	lang := c.Query("lang", "en")
 	reciterID, _ := strconv.Atoi(c.Query("reciter_id", "1"))
-	ayahs, err := h.useCase.GetJuzContent(num, lang, reciterID)
+	ayahs, err := h.service.GetJuzContent(num, lang, reciterID)
 	if err != nil {
 		return err
 	}
@@ -108,7 +109,7 @@ func (h *QuranHandler) ToggleBookmark(c *fiber.Ctx) error {
 		return err
 	}
 
-	isBookmarked, err := h.useCase.ToggleBookmark(userID, payload.Type, payload.ID)
+	isBookmarked, err := h.service.ToggleBookmark(userID, payload.Type, payload.ID)
 	if err != nil {
 		return err
 	}
@@ -124,7 +125,7 @@ func (h *QuranHandler) GetBookmarks(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
 	}
 	
-	bookmarks, err := h.useCase.GetBookmarks(userID)
+	bookmarks, err := h.service.GetBookmarks(userID)
 	if err != nil {
 		return err
 	}

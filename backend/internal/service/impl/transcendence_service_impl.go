@@ -1,4 +1,4 @@
-package usecase
+package impl
 
 import (
 	"context"
@@ -7,26 +7,27 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
-type transcendenceUseCase struct {
+type transcendenceService struct {
 	repo domain.TranscendenceRepository
 }
 
-func NewTranscendenceUseCase(repo domain.TranscendenceRepository) domain.TranscendenceUseCase {
-	return &transcendenceUseCase{repo: repo}
+func NewTranscendenceService(repo domain.TranscendenceRepository) service.TranscendenceService {
+	return &transcendenceService{repo: repo}
 }
 
-func (u *transcendenceUseCase) AddHabit(ctx context.Context, userID uuid.UUID, habit *domain.Habit) error {
+func (u *transcendenceService) AddHabit(ctx context.Context, userID uuid.UUID, habit *domain.Habit) error {
 	habit.UserID = userID
 	return u.repo.CreateHabit(ctx, habit)
 }
 
-func (u *transcendenceUseCase) GetHabits(ctx context.Context, userID uuid.UUID) ([]domain.Habit, error) {
+func (u *transcendenceService) GetHabits(ctx context.Context, userID uuid.UUID) ([]domain.Habit, error) {
 	return u.repo.GetUserHabits(ctx, userID.String())
 }
 
-func (u *transcendenceUseCase) TrackHabit(ctx context.Context, userID uuid.UUID, habitID uint, value int) error {
+func (u *transcendenceService) TrackHabit(ctx context.Context, userID uuid.UUID, habitID uint, value int) error {
 	log := &domain.HabitLog{
 		HabitID: habitID,
 		UserID:  userID,
@@ -36,7 +37,7 @@ func (u *transcendenceUseCase) TrackHabit(ctx context.Context, userID uuid.UUID,
 	return u.repo.LogHabit(ctx, log)
 }
 
-func (u *transcendenceUseCase) GetTafsirInsight(ctx context.Context, userID uuid.UUID, surah, ayah int) (*domain.TafsirInsight, error) {
+func (u *transcendenceService) GetTafsirInsight(ctx context.Context, userID uuid.UUID, surah, ayah int) (*domain.TafsirInsight, error) {
 	// Placeholder for AI Integration (Gemini/OpenAI)
 	// In a real implementation, we would call an AI API here.
 	insightText := fmt.Sprintf("AI Spiritual Reflection for Surah %d, Ayah %d: This verse emphasizes spiritual steadfastness and the importance of mindful devotion.", surah, ayah)
@@ -54,7 +55,7 @@ func (u *transcendenceUseCase) GetTafsirInsight(ctx context.Context, userID uuid
 	return insight, err
 }
 
-func (u *transcendenceUseCase) AnalyzeTajweed(ctx context.Context, userID uuid.UUID, surah, ayah int, audioPath string) (*domain.TajweedAnalysis, error) {
+func (u *transcendenceService) AnalyzeTajweed(ctx context.Context, userID uuid.UUID, surah, ayah int, audioPath string) (*domain.TajweedAnalysis, error) {
 	// Placeholder for Audio Analysis logic
 	analysis := &domain.TajweedAnalysis{
 		UserID:    userID,
@@ -69,7 +70,7 @@ func (u *transcendenceUseCase) AnalyzeTajweed(ctx context.Context, userID uuid.U
 	return analysis, err
 }
 
-func (u *transcendenceUseCase) TriggerPulse(ctx context.Context, eventType string, value int, country string) error {
+func (u *transcendenceService) TriggerPulse(ctx context.Context, eventType string, value int, country string) error {
 	event := &domain.PulseEvent{
 		Type:    eventType,
 		Value:   value,
@@ -78,6 +79,6 @@ func (u *transcendenceUseCase) TriggerPulse(ctx context.Context, eventType strin
 	return u.repo.CreatePulseEvent(ctx, event)
 }
 
-func (u *transcendenceUseCase) GetPulseStats(ctx context.Context) (map[string]int, error) {
+func (u *transcendenceService) GetPulseStats(ctx context.Context) (map[string]int, error) {
 	return u.repo.GetGlobalPulse(ctx)
 }

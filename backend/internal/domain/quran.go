@@ -70,22 +70,5 @@ type QuranRepository interface {
 	DeleteAyah(id int) error
 }
 
-type QuranUseCase interface {
-	GetAllSurahs() ([]Surah, error)
-	GetSurahContent(number int, lang string, reciterID int) ([]Ayah, error)
-	GetJuzContent(number int, lang string, reciterID int) ([]Ayah, error)
-	GetJuzList() ([]Juz, error)
-	ToggleBookmark(userID, entityType, entityID string) (bool, error)
-	GetBookmarks(userID string) ([]Bookmark, error)
-	GetProgress(userID string) (*QuranProgress, error)
-	UpdateProgress(p *QuranProgress) error
 
-	// Admin CRUD
-	AddSurah(s *Surah) error
-	UpdateSurah(s *Surah) error
-	DeleteSurah(number int) error
-	AddAyah(a *Ayah) error
-	UpdateAyah(a *Ayah) error
-	DeleteAyah(id int) error
-}
 

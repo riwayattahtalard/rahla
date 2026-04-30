@@ -131,13 +131,5 @@ type AnalyticsRepository interface {
 
 
 
-type AnalyticsUsecase interface {
-	RecordEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error
-	GetDashboardData() (*AnalyticsStats, error)
-	GetUserJourney(userID string) (*SpiritualJourney, error)
-	GetPublicJourney(userID string) (*SpiritualJourney, error)
-	UpdatePrivacy(userID string, public bool) error
-	GetMonthlyRecap(userID, month string) (*MonthlyRecap, error)
-	GetAudioStats(userID string) (*AudioStats, error)
-}
+
 

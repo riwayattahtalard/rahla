@@ -1,4 +1,4 @@
-package usecase
+package impl
 
 import (
 	"errors"
@@ -7,20 +7,21 @@ import (
 	"time"
 
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 
-type circleUsecase struct {
+type circleService struct {
 	repo          domain.CircleRepository
 	analyticsRepo domain.AnalyticsRepository
 }
 
-func NewCircleUsecase(repo domain.CircleRepository, analyticsRepo domain.AnalyticsRepository) domain.CircleUsecase {
-	return &circleUsecase{repo: repo, analyticsRepo: analyticsRepo}
+func NewCircleService(repo domain.CircleRepository, analyticsRepo domain.AnalyticsRepository) service.CircleService {
+	return &circleService{repo: repo, analyticsRepo: analyticsRepo}
 }
 
 
-func (u *circleUsecase) CreateCircle(ownerID, name, description string) (*domain.Circle, error) {
+func (u *circleService) CreateCircle(ownerID, name, description string) (*domain.Circle, error) {
 	inviteCode := generateInviteCode()
 	
 	circle := &domain.Circle{
@@ -44,7 +45,7 @@ func (u *circleUsecase) CreateCircle(ownerID, name, description string) (*domain
 	return circle, nil
 }
 
-func (u *circleUsecase) JoinCircle(userID, inviteCode string) error {
+func (u *circleService) JoinCircle(userID, inviteCode string) error {
 	circle, err := u.repo.GetByInviteCode(inviteCode)
 	if err != nil {
 		return errors.New("invalid invite code")
@@ -53,15 +54,15 @@ func (u *circleUsecase) JoinCircle(userID, inviteCode string) error {
 	return u.repo.AddMember(circle.ID, userID)
 }
 
-func (u *circleUsecase) LeaveCircle(circleID, userID string) error {
+func (u *circleService) LeaveCircle(circleID, userID string) error {
 	return u.repo.RemoveMember(circleID, userID)
 }
 
-func (u *circleUsecase) GetMyCircles(userID string) ([]domain.Circle, error) {
+func (u *circleService) GetMyCircles(userID string) ([]domain.Circle, error) {
 	return u.repo.GetUserCircles(userID)
 }
 
-func (u *circleUsecase) GetCircleDetails(circleID string) (*domain.Circle, []domain.CircleProgress, error) {
+func (u *circleService) GetCircleDetails(circleID string) (*domain.Circle, []domain.CircleProgress, error) {
 	circle, err := u.repo.GetByID(circleID)
 	if err != nil {
 		return nil, nil, err
@@ -78,7 +79,7 @@ func (u *circleUsecase) GetCircleDetails(circleID string) (*domain.Circle, []dom
 }
 
 
-func (u *circleUsecase) GetCircleAnalytics(circleID, userID string) (*domain.CircleAnalytics, error) {
+func (u *circleService) GetCircleAnalytics(circleID, userID string) (*domain.CircleAnalytics, error) {
 	groupActivity, err := u.repo.GetCircleWeeklyActivity(circleID)
 	if err != nil {
 		return nil, err
@@ -128,11 +129,11 @@ func (u *circleUsecase) GetCircleAnalytics(circleID, userID string) (*domain.Cir
 }
 
 
-func (u *circleUsecase) GetCircleActivityFeed(circleID string) ([]domain.CircleActivity, error) {
+func (u *circleService) GetCircleActivityFeed(circleID string) ([]domain.CircleActivity, error) {
 	return u.repo.GetActivities(circleID)
 }
 
-func (u *circleUsecase) NudgeMilestone(userID, badgeID string) error {
+func (u *circleService) NudgeMilestone(userID, badgeID string) error {
 	circles, err := u.repo.GetUserCircles(userID)
 	if err != nil {
 		return err
@@ -159,7 +160,7 @@ func (u *circleUsecase) NudgeMilestone(userID, badgeID string) error {
 	return nil
 }
 
-func (u *circleUsecase) SetCircleGoal(circleID, goalType string, target int, frequency string) error {
+func (u *circleService) SetCircleGoal(circleID, goalType string, target int, frequency string) error {
 	goal := &domain.CircleGoal{
 		CircleID:    circleID,
 		GoalType:    goalType,
@@ -169,7 +170,7 @@ func (u *circleUsecase) SetCircleGoal(circleID, goalType string, target int, fre
 	return u.repo.UpsertGoal(goal)
 }
 
-func (u *circleUsecase) GetCircleGoals(circleID string) ([]domain.CircleGoalProgress, error) {
+func (u *circleService) GetCircleGoals(circleID string) ([]domain.CircleGoalProgress, error) {
 	goals, err := u.repo.GetGoals(circleID)
 	if err != nil {
 		return nil, err
@@ -204,7 +205,7 @@ func (u *circleUsecase) GetCircleGoals(circleID string) ([]domain.CircleGoalProg
 	return progress, nil
 }
 
-func (u *circleUsecase) getTimeRange(frequency string) time.Time {
+func (u *circleService) getTimeRange(frequency string) time.Time {
 	if frequency == "daily" {
 		return time.Now().Truncate(24 * time.Hour)
 	}
@@ -214,7 +215,7 @@ func (u *circleUsecase) getTimeRange(frequency string) time.Time {
 	return now.AddDate(0, 0, -(weekday - 1)).Truncate(24 * time.Hour)
 }
 
-func (u *circleUsecase) getEventType(goalType string) string {
+func (u *circleService) getEventType(goalType string) string {
 	switch goalType {
 	case "read_ayahs": return "view_content"
 	case "complete_azkar": return "complete_azkar"
@@ -223,7 +224,7 @@ func (u *circleUsecase) getEventType(goalType string) string {
 	return ""
 }
 
-func (u *circleUsecase) CheckSharedGoalCompletion(userID, eventType string) error {
+func (u *circleService) CheckSharedGoalCompletion(userID, eventType string) error {
 	circles, _ := u.repo.GetUserCircles(userID)
 	for _, circle := range circles {
 		goals, _ := u.repo.GetGoals(circle.ID)
@@ -261,27 +262,27 @@ func (u *circleUsecase) CheckSharedGoalCompletion(userID, eventType string) erro
 	return nil
 }
 
-func (u *circleUsecase) AddReflection(circleID, userID, content string) error {
+func (u *circleService) AddReflection(circleID, userID, content string) error {
 	return u.repo.AddReflection(circleID, userID, content)
 }
 
-func (u *circleUsecase) GetReflections(circleID string) ([]domain.CircleReflection, error) {
+func (u *circleService) GetReflections(circleID string) ([]domain.CircleReflection, error) {
 	return u.repo.GetReflections(circleID)
 }
 
-func (u *circleUsecase) SetTheme(circleID, theme string) error {
+func (u *circleService) SetTheme(circleID, theme string) error {
 	return u.repo.SetTheme(circleID, theme)
 }
 
-func (u *circleUsecase) GetAllCircles() ([]domain.Circle, error) {
+func (u *circleService) GetAllCircles() ([]domain.Circle, error) {
 	return u.repo.GetAllCircles()
 }
 
-func (u *circleUsecase) DeleteCircle(id string) error {
+func (u *circleService) DeleteCircle(id string) error {
 	return u.repo.Delete(id)
 }
 
-func (u *circleUsecase) GetGlobalStats() (map[string]interface{}, error) {
+func (u *circleService) GetGlobalStats() (map[string]interface{}, error) {
 	return u.repo.GetGlobalStats()
 }
 

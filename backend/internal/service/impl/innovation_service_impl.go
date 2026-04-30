@@ -1,19 +1,20 @@
-package usecase
+package impl
 
 import (
 	"time"
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
-type innovationUsecase struct {
+type innovationService struct {
 	repo domain.InnovationRepository
 }
 
-func NewInnovationUsecase(repo domain.InnovationRepository) domain.InnovationUsecase {
-	return &innovationUsecase{repo: repo}
+func NewInnovationService(repo domain.InnovationRepository) service.InnovationService {
+	return &innovationService{repo: repo}
 }
 
-func (u *innovationUsecase) GetGarden(userID string) (*domain.GardenState, error) {
+func (u *innovationService) GetGarden(userID string) (*domain.GardenState, error) {
 	state, err := u.repo.GetGardenState(userID)
 	if err != nil { return nil, err }
 	
@@ -39,7 +40,7 @@ func (u *innovationUsecase) GetGarden(userID string) (*domain.GardenState, error
 	return state, nil
 }
 
-func (u *innovationUsecase) TendGarden(userID, activityType string) (*domain.GardenState, error) {
+func (u *innovationService) TendGarden(userID, activityType string) (*domain.GardenState, error) {
 	state, err := u.repo.GetGardenState(userID)
 	if err != nil { return nil, err }
 	
@@ -60,15 +61,15 @@ func (u *innovationUsecase) TendGarden(userID, activityType string) (*domain.Gar
 	return state, err
 }
 
-func (u *innovationUsecase) GetCompassGuidance(userID, mood string) ([]domain.GuidanceItem, error) {
+func (u *innovationService) GetCompassGuidance(userID, mood string) ([]domain.GuidanceItem, error) {
 	return u.repo.GetGuidance(mood)
 }
 
-func (u *innovationUsecase) BroadcastPulse(userID string) error {
+func (u *innovationService) BroadcastPulse(userID string) error {
 	// In a real app, we'd get the country from the user profile
 	return u.repo.LogPulse(userID, "Global")
 }
 
-func (u *innovationUsecase) GetLivePulses() ([]domain.PulsePoint, error) {
+func (u *innovationService) GetLivePulses() ([]domain.PulsePoint, error) {
 	return u.repo.GetActivePulses()
 }

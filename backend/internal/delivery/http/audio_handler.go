@@ -2,15 +2,15 @@ package http
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type AudioHandler struct {
-	useCase domain.AudioUsecase
+	service service.AudioService
 }
 
-func NewAudioHandler(router fiber.Router, useCase domain.AudioUsecase) {
-	handler := &AudioHandler{useCase: useCase}
+func NewAudioHandler(router fiber.Router, service service.AudioService) {
+	handler := &AudioHandler{service: service}
 
 	audio := router.Group("/audio")
 	audio.Get("/reciters", handler.GetReciters)
@@ -18,7 +18,7 @@ func NewAudioHandler(router fiber.Router, useCase domain.AudioUsecase) {
 }
 
 func (h *AudioHandler) GetReciters(c *fiber.Ctx) error {
-	reciters, err := h.useCase.GetReciters()
+	reciters, err := h.service.GetReciters()
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": "Failed to fetch reciters",
@@ -32,7 +32,7 @@ func (h *AudioHandler) GetAudio(c *fiber.Ctx) error {
 	entityID := c.Params("id")
 	reciterID := c.QueryInt("reciter_id", 0)
 
-	audio, err := h.useCase.GetAudioForEntity(entityType, entityID, reciterID)
+	audio, err := h.service.GetAudioForEntity(entityType, entityID, reciterID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 			"error": "Failed to fetch audio metadata",

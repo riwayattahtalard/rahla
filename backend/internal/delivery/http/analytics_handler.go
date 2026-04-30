@@ -2,15 +2,15 @@ package http
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type AnalyticsHandler struct {
-	useCase domain.AnalyticsUsecase
+	service service.AnalyticsService
 }
 
-func NewAnalyticsHandler(router fiber.Router, useCase domain.AnalyticsUsecase) {
-	handler := &AnalyticsHandler{useCase: useCase}
+func NewAnalyticsHandler(router fiber.Router, service service.AnalyticsService) {
+	handler := &AnalyticsHandler{service: service}
 
 	// Create a dedicated group for /api/analytics
 	analytics := router.Group("/analytics")
@@ -47,7 +47,7 @@ func (h *AnalyticsHandler) LogEvent(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	err := h.useCase.RecordEvent(userID, payload.EventType, payload.EntityType, payload.EntityID, payload.Metadata)
+	err := h.service.RecordEvent(userID, payload.EventType, payload.EntityType, payload.EntityID, payload.Metadata)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to log event"})
 	}
@@ -58,7 +58,7 @@ func (h *AnalyticsHandler) LogEvent(c *fiber.Ctx) error {
 func (h *AnalyticsHandler) GetUserJourney(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
 
-	journey, err := h.useCase.GetUserJourney(userID)
+	journey, err := h.service.GetUserJourney(userID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch journey data"})
 	}
@@ -66,7 +66,7 @@ func (h *AnalyticsHandler) GetUserJourney(c *fiber.Ctx) error {
 	return c.JSON(journey)
 }
 func (h *AnalyticsHandler) GetStats(c *fiber.Ctx) error {
-	stats, err := h.useCase.GetDashboardData()
+	stats, err := h.service.GetDashboardData()
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch stats"})
 	}
@@ -75,7 +75,7 @@ func (h *AnalyticsHandler) GetStats(c *fiber.Ctx) error {
 }
 func (h *AnalyticsHandler) GetPublicJourney(c *fiber.Ctx) error {
 	targetID := c.Params("userID")
-	journey, err := h.useCase.GetPublicJourney(targetID)
+	journey, err := h.service.GetPublicJourney(targetID)
 	if err != nil {
 		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -91,7 +91,7 @@ func (h *AnalyticsHandler) TogglePrivacy(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	err := h.useCase.UpdatePrivacy(userID, payload.Public)
+	err := h.service.UpdatePrivacy(userID, payload.Public)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to update privacy"})
 	}
@@ -102,7 +102,7 @@ func (h *AnalyticsHandler) GetMonthlyRecap(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
 	month := c.Params("month")
 
-	recap, err := h.useCase.GetMonthlyRecap(userID, month)
+	recap, err := h.service.GetMonthlyRecap(userID, month)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch monthly recap"})
 	}
@@ -112,7 +112,7 @@ func (h *AnalyticsHandler) GetMonthlyRecap(c *fiber.Ctx) error {
 
 func (h *AnalyticsHandler) GetAudioStats(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
-	stats, err := h.useCase.GetAudioStats(userID)
+	stats, err := h.service.GetAudioStats(userID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch audio stats"})
 	}

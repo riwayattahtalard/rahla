@@ -1,0 +1,24 @@
+package service
+
+import (
+	"github.com/username/quarn-backend/internal/domain"
+)
+
+type QuranService interface {
+	GetAllSurahs() ([]domain.Surah, error)
+	GetSurahContent(number int, lang string, reciterID int) ([]domain.Ayah, error)
+	GetJuzContent(number int, lang string, reciterID int) ([]domain.Ayah, error)
+	GetJuzList() ([]domain.Juz, error)
+	ToggleBookmark(userID, entityType, entityID string) (bool, error)
+	GetBookmarks(userID string) ([]domain.Bookmark, error)
+	GetProgress(userID string) (*domain.QuranProgress, error)
+	UpdateProgress(p *domain.QuranProgress) error
+
+	// Admin CRUD
+	AddSurah(s *domain.Surah) error
+	UpdateSurah(s *domain.Surah) error
+	DeleteSurah(number int) error
+	AddAyah(a *domain.Ayah) error
+	UpdateAyah(a *domain.Ayah) error
+	DeleteAyah(id int) error
+}

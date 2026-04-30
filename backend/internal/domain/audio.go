@@ -43,13 +43,4 @@ type AudioRepository interface {
 	DeleteReciter(id int) error
 }
 
-type AudioUsecase interface {
-	GetAudioForEntity(entityType string, entityID string, reciterID int) (*AudioMetadata, error)
-	ListAllAudio() ([]AudioMetadata, error)
-	DeleteAudio(id int) error
-	
-	GetReciters() ([]Reciter, error)
-	CreateReciter(r *Reciter) error
-	UpdateReciter(r *Reciter) error
-	DeleteReciter(id int) error
-}
+

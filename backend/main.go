@@ -1,7 +1,6 @@
 package main
 
 import (
-	"log"
 	"os"
 	"os/signal"
 	"syscall"
@@ -10,41 +9,54 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
-	"github.com/gofiber/fiber/v2/middleware/logger"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/fiber/v2/middleware/requestid"
 	"github.com/joho/godotenv"
+	"github.com/username/quarn-backend/internal/common/apperror"
+	"github.com/username/quarn-backend/internal/common/logger"
 	"github.com/username/quarn-backend/internal/database"
-	"github.com/username/quarn-backend/internal/delivery/http"
+	apphttp "github.com/username/quarn-backend/internal/delivery/http"
 	"github.com/username/quarn-backend/internal/pkg/authutil"
 	"github.com/username/quarn-backend/internal/pkg/email"
 	"github.com/username/quarn-backend/internal/repository/postgres"
-	"github.com/username/quarn-backend/internal/usecase"
+	"github.com/username/quarn-backend/internal/service/impl"
 )
 
 func main() {
-	// Load .env if it exists
 	godotenv.Load()
-
-	// Connect to Database
+	logger.InitLogger()
 	database.Connect()
 
 	app := fiber.New(fiber.Config{
 		AppName: "Quarn Backend v1.0",
-		// Global Error Handler
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
+			if ae, ok := apperror.As(err); ok {
+				return c.Status(ae.Status).JSON(ae)
+			}
 			code := fiber.StatusInternalServerError
 			if e, ok := err.(*fiber.Error); ok {
 				code = e.Code
 			}
-			return c.Status(code).JSON(fiber.Map{
-				"error": err.Error(),
-			})
+			logger.Error().Err(err).
+				Str("request_id", c.GetRespHeader("X-Request-ID")).
+				Str("path", c.Path()).
+				Msg("unhandled error")
+			return c.Status(code).JSON(apperror.Internal("an unexpected error occurred"))
 		},
 	})
 
-	// Middleware
-	app.Use(logger.New())
+	// Panic recovery — must be first so it wraps everything.
+	app.Use(recover.New(recover.Config{
+		EnableStackTrace: true,
+	}))
 
-	// CORS — restrict to known origins in production
+	// Attach a unique ID to every request; visible in logs and response header.
+	app.Use(requestid.New())
+
+	// Zerolog-based structured access log.
+	app.Use(apphttp.RequestLogger())
+
+	// CORS
 	allowedOrigins := os.Getenv("ALLOWED_ORIGINS")
 	if allowedOrigins == "" {
 		allowedOrigins = "http://localhost:3000,http://localhost:8081"
@@ -52,7 +64,7 @@ func main() {
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: allowedOrigins,
 		AllowMethods: "GET,POST,PUT,DELETE,OPTIONS",
-		AllowHeaders: "Content-Type,Authorization",
+		AllowHeaders: "Content-Type,Authorization,X-Request-ID",
 		MaxAge:       86400,
 	}))
 
@@ -62,25 +74,18 @@ func main() {
 		Expiration: 1 * time.Minute,
 	}))
 
-	// Serve static files from the uploads and static directory
 	app.Static("/uploads", "./uploads")
 	app.Static("/static", "./static")
 
-	// Health Check
 	app.Get("/health", func(c *fiber.Ctx) error {
-		return c.JSON(fiber.Map{
-			"status": "healthy",
-			"app":    "Quarn API",
-		})
+		return c.JSON(fiber.Map{"status": "healthy", "app": "Quarn API"})
 	})
 
-	// API Routes
 	apiGroup := app.Group("/api")
 
-	// Initialize Auth Components
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
-		log.Fatal("FATAL: JWT_SECRET environment variable is not set. Refusing to start.")
+		logger.Fatal().Msg("JWT_SECRET environment variable is not set — refusing to start")
 	}
 	jwtConfig := authutil.JWTConfig{
 		Secret:        jwtSecret,
@@ -88,106 +93,85 @@ func main() {
 		RefreshExpiry: 7 * 24 * time.Hour,
 	}
 
-	// Initialize Email Service (Mailtrap API)
 	emailSvc := email.NewMailService(
 		os.Getenv("MAILTRAP_TOKEN"),
 		os.Getenv("MAILTRAP_SENDER_EMAIL"),
 		os.Getenv("MAILTRAP_SENDER_NAME"),
 	)
 	if os.Getenv("MAILTRAP_TOKEN") == "" {
-		log.Println("Warning: MAILTRAP_TOKEN not set, emails will not be sent")
+		logger.Warn().Msg("MAILTRAP_TOKEN not set — emails will not be sent")
 	}
 
 	authRepo := postgres.NewAuthRepository(database.DB)
-	authUC := usecase.NewAuthUseCase(authRepo, jwtConfig, emailSvc)
+	authSvc := impl.NewAuthService(authRepo, jwtConfig, emailSvc)
 
-	// Stricter rate limit for auth endpoints: 10 req/min per IP
-	authLimiter := limiter.New(limiter.Config{
-		Max:        10,
-		Expiration: 1 * time.Minute,
-	})
-	http.NewAuthHandler(apiGroup, authUC, jwtConfig.Secret, authLimiter)
+	authLimiter := limiter.New(limiter.Config{Max: 10, Expiration: 1 * time.Minute})
+	apphttp.NewAuthHandler(apiGroup, authSvc, jwtConfig.Secret, authLimiter)
 
-	// Create Protected Group
-	protected := apiGroup.Group("/", http.JWTMiddleware(jwtConfig.Secret))
+	protected := apiGroup.Group("/", apphttp.JWTMiddleware(jwtConfig.Secret))
 
-	// Azkar Features
 	azkarRepo := postgres.NewAzkarRepository(database.DB)
-	azkarUC := usecase.NewAzkarUseCase(azkarRepo)
-	http.NewAzkarHandler(protected, azkarUC)
+	azkarSvc := impl.NewAzkarService(azkarRepo)
+	apphttp.NewAzkarHandler(protected, azkarSvc)
 
-	// Quran Features
 	quranRepo := postgres.NewQuranRepository(database.DB)
-	quranUC := usecase.NewQuranUseCase(quranRepo)
-	http.NewQuranHandler(protected, quranUC)
+	quranSvc := impl.NewQuranService(quranRepo)
+	apphttp.NewQuranHandler(protected, quranSvc)
 
-	// Audio Features
 	audioRepo := postgres.NewAudioRepository(database.DB)
-	audioUC := usecase.NewAudioUsecase(audioRepo)
-	http.NewAudioHandler(protected, audioUC)
+	audioSvc := impl.NewAudioService(audioRepo)
+	apphttp.NewAudioHandler(protected, audioSvc)
 
-	// Analytics, Circle & Goal Features
 	analyticsRepo := postgres.NewAnalyticsRepository(database.DB)
 	circleRepo := postgres.NewCircleRepository(database.DB)
 	goalRepo := postgres.NewGoalRepository(database.DB)
-	
-	circleUC := usecase.NewCircleUsecase(circleRepo, analyticsRepo)
-	goalUC := usecase.NewGoalUsecase(goalRepo, analyticsRepo)
-	analyticsUC := usecase.NewAnalyticsUsecase(analyticsRepo, circleUC, goalUC)
 
-	// Alphabet Learning
+	circleSvc := impl.NewCircleService(circleRepo, analyticsRepo)
+	goalSvc := impl.NewGoalService(goalRepo, analyticsRepo)
+	analyticsSvc := impl.NewAnalyticsService(analyticsRepo, circleSvc, goalSvc)
+
 	alphabetRepo := postgres.NewAlphabetRepository(database.DB)
-	alphabetUC := usecase.NewAlphabetUseCase(alphabetRepo)
-	http.NewAlphabetHandler(protected, alphabetUC)
+	alphabetSvc := impl.NewAlphabetService(alphabetRepo)
+	apphttp.NewAlphabetHandler(protected, alphabetSvc)
 
-	// Admin Features — protected by JWT
-	adminGroup := apiGroup.Group("/admin", http.JWTMiddleware(jwtConfig.Secret))
-	http.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleUC, alphabetUC, audioUC)
+	adminGroup := apiGroup.Group("/admin", apphttp.JWTMiddleware(jwtConfig.Secret))
+	apphttp.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleSvc, alphabetSvc, audioSvc)
 
-	http.NewAnalyticsHandler(protected, analyticsUC)
-	http.NewCircleHandler(protected, circleUC)
-	http.NewGoalHandler(protected, goalUC)
+	apphttp.NewAnalyticsHandler(protected, analyticsSvc)
+	apphttp.NewCircleHandler(protected, circleSvc)
+	apphttp.NewGoalHandler(protected, goalSvc)
 
-	// Global Search Engine
 	searchRepo := postgres.NewSearchRepository(database.DB)
-	searchUC := usecase.NewSearchUseCase(searchRepo)
-	http.NewSearchHandler(protected, searchUC)
+	searchSvc := impl.NewSearchService(searchRepo)
+	apphttp.NewSearchHandler(protected, searchSvc)
 
-	// Innovation Phase 8: Independent Spiritual Intelligence
 	innovationRepo := postgres.NewInnovationRepository(database.DB)
-	innovationUC := usecase.NewInnovationUsecase(innovationRepo)
-	http.NewInnovationHandler(protected, innovationUC)
+	innovationSvc := impl.NewInnovationService(innovationRepo)
+	apphttp.NewInnovationHandler(protected, innovationSvc)
 
-	// Phase 9: Transcendence Features
 	transcendenceRepo := postgres.NewTranscendenceRepository(database.DB)
-	transcendenceUC := usecase.NewTranscendenceUseCase(transcendenceRepo)
-	http.NewTranscendenceHandler(protected, transcendenceUC)
-
-
-
+	transcendenceSvc := impl.NewTranscendenceService(transcendenceRepo)
+	apphttp.NewTranscendenceHandler(protected, transcendenceSvc)
 
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
 
-	log.Printf("Server starting on port %s", port)
-	
-	// Graceful shutdown
+	logger.Info().Msgf("Server starting on port %s", port)
+
 	go func() {
 		if err := app.Listen(":" + port); err != nil {
-			log.Panic(err)
+			logger.Panic().Err(err).Msg("Fiber failed to start")
 		}
 	}()
 
 	c := make(chan os.Signal, 1)
 	signal.Notify(c, os.Interrupt, syscall.SIGTERM)
+	<-c
 
-	<-c // Wait for signal
-	log.Println("Gracefully shutting down...")
+	logger.Info().Msg("Gracefully shutting down...")
 	_ = app.Shutdown()
-
-	log.Println("Running cleanup tasks...")
 	database.DB.Close()
-	log.Println("Fiber was successfuly shutdown.")
+	logger.Info().Msg("Shutdown complete")
 }

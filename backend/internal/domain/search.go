@@ -13,6 +13,4 @@ type SearchRepository interface {
 	GlobalSearch(query string) ([]SearchResult, error)
 }
 
-type SearchUseCase interface {
-	Search(query string) ([]SearchResult, error)
-}
+

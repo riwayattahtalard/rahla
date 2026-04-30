@@ -2,17 +2,17 @@ package postgres
 
 import (
 	"context"
-	"database/sql"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
 type transcendenceRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewTranscendenceRepository(db *sql.DB) domain.TranscendenceRepository {
+func NewTranscendenceRepository(db *sqlx.DB) domain.TranscendenceRepository {
 	return &transcendenceRepository{db: db}
 }
 

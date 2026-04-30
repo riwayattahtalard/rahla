@@ -1,18 +1,18 @@
 package postgres
 
 import (
-	"database/sql"
 	"fmt"
 	"time"
+
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
-
 type analyticsRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewAnalyticsRepository(db *sql.DB) domain.AnalyticsRepository {
+func NewAnalyticsRepository(db *sqlx.DB) domain.AnalyticsRepository {
 	return &analyticsRepository{db: db}
 }
 

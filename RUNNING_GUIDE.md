@@ -11,6 +11,9 @@ The core engine that handles users, audio metadata, and prayer settings.
 2.  Navigate to the backend: `cd backend`
 3.  **Run the service**: `docker-compose up --build`
     *   *Note: This will automatically set up PostgreSQL and start the Fiber API on port 8080.*
+    *   **Logging**: The backend uses structured JSON logging. You can enable pretty-printing or debug mode in the `.env` file:
+        *   `PRETTY_LOG=true` (For readable terminal output)
+        *   `DEBUG=true` (To see low-level trace logs)
 
 ---
 

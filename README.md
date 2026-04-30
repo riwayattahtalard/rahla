@@ -7,10 +7,11 @@ Quarn is a premium spiritual companion app designed with a focus on high-perform
 The project follows **Clean Architecture** principles to ensure the code is testable, decoupled, and horizontally scalable.
 
 ### Backend (Go)
-- **Entities**: Core business models (User, Token, Zikr, Quran).
-- **UseCases**: Business logic (Auth, Password Recovery, Social integration).
-- **Repositories**: Data persistence layer (PostgreSQL with UUIDs).
-- **Delivery**: HTTP layer powered by the **Fiber** framework for maximum speed.
+- **Entities**: Core business models (User, Token, Zikr, Quran) defined in the `domain` package.
+- **Services**: Business logic layer (Auth, Quran, Audio) with interfaces in `service/` and implementations in `service/impl/`.
+- **Repositories**: Data persistence layer using **sqlx** for optimized PostgreSQL queries and connection pooling.
+- **Delivery**: HTTP layer powered by **Fiber**, featuring centralized middleware for structured logging (**zerolog**), request tracing, and panic recovery.
+- **Common**: Shared utilities for input validation (**go-playground/validator**) and typed application errors.
 
 ### Mobile (React Native / Expo)
 - **Navigation**: React Navigation with safe-area support.
@@ -28,6 +29,9 @@ The project follows **Clean Architecture** principles to ensure the code is test
   - Passwords hashed using `bcrypt`.
   - Primary keys use `UUID v4` to prevent ID enumeration.
   - JWT tokens signed with HS256.
+  - **Input Validation**: Strict schema validation using `go-playground/validator/v10`.
+  - **Error Handling**: Centralized, typed `AppError` system for consistent, secure API responses.
+  - **Observability**: Structured JSON logging via **zerolog** with Request ID correlation.
 
 ---
 

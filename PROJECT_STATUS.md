@@ -1,4 +1,34 @@
-# 🕋 Quarn 2 - Project Status & Handoff (April 23, 2026)
+# 🕋 Quarn 2 - Project Status & Handoff (April 30, 2026)
+
+---
+
+## 🏗️ Backend Architectural Modernization (Latest)
+
+### 1. Domain-Driven Design & Service Refactoring
+- **Service Layer Separation**: Transitioned from a monolithic `usecase` structure to a modular `service/impl` pattern.
+    - Interfaces defined in `internal/service` for better decoupling and testing.
+    - Implementations isolated in `internal/service/impl`.
+- **Unified Service Naming**: Standardized all business logic components (e.g., `AlphabetService`, `AuthService`) and updated all 13 handlers to inject these services correctly.
+
+### 2. High-Performance Persistence (sqlx)
+- **sqlx Integration**: Replaced the raw `database/sql` driver with `sqlx` across the repository layer.
+- **Database Connection Pooling**: Optimized PostgreSQL connection management:
+    - `MaxOpenConns`: 25
+    - `MaxIdleConns`: 5
+    - `ConnMaxLifetime`: 5 minutes
+- **Auth Repository Upgrade**: Fully refactored the Auth repository to utilize `sqlx` named queries and safe struct scanning, improving query readability and reliability.
+
+### 3. Enterprise Observability & Reliability
+- **Structured Logging (zerolog)**: Replaced all instances of `fmt.Print` and standard `log` with `zerolog`. 
+    - Logs are now output in structured JSON format.
+    - Support for `DEBUG` level toggling via environment variables.
+- **Request Tracing**: Integrated `X-Request-ID` tracing across the entire request lifecycle. Every log line is now correlated with a specific request ID.
+- **Global Panic Recovery**: Implemented Fiber's recovery middleware as the first line of defense to prevent server crashes and log stack traces securely.
+
+### 4. Robust Error Handling & Validation
+- **Typed Application Errors**: Created a centralized `apperror` package providing sentinel errors (e.g., `NotFound`, `Conflict`, `Unauthorized`).
+- **Unified Error Responder**: Updated the global Fiber error handler in `main.go` to automatically map internal application errors to the correct HTTP status codes and JSON responses.
+- **Schema Validation**: Integrated `go-playground/validator/v10` for strict input validation on all authentication request structs.
 
 ---
 

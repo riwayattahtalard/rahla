@@ -1,16 +1,17 @@
 package postgres
 
 import (
-	"database/sql"
 	"fmt"
+
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
 type searchRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewSearchRepository(db *sql.DB) domain.SearchRepository {
+func NewSearchRepository(db *sqlx.DB) domain.SearchRepository {
 	return &searchRepository{db: db}
 }
 

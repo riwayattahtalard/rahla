@@ -41,12 +41,4 @@ type AuthRepository interface {
 }
 
 // AuthUseCase defines the business logic operations.
-type AuthUseCase interface {
-	Register(ctx context.Context, email, password, fullName string) (*TokenResponse, error)
-	Login(ctx context.Context, email, password string) (*TokenResponse, error)
-	SocialAuth(ctx context.Context, provider, idToken string) (*TokenResponse, error)
-	RequestPasswordReset(ctx context.Context, email string) error
-	ResetPassword(ctx context.Context, token, newPassword string) error
-	GetProfile(ctx context.Context, userID uuid.UUID) (*User, error)
-	UpdateLocation(ctx context.Context, userID uuid.UUID, city, country string) error
-}
+

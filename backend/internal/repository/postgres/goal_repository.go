@@ -1,15 +1,15 @@
 package postgres
 
 import (
-	"database/sql"
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
 type goalRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewGoalRepository(db *sql.DB) domain.GoalRepository {
+func NewGoalRepository(db *sqlx.DB) domain.GoalRepository {
 	return &goalRepository{db: db}
 }
 

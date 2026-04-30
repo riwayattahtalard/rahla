@@ -56,15 +56,4 @@ type AzkarRepository interface {
 	CreateCategory(cat *AzkarCategory) error
 }
 
-type AzkarUseCase interface {
-	GetAzkar(userID string) ([]AzkarCategory, *UserStreak, error)
-	CompleteAzkar(userID string) (*UserStreak, error)
-	ToggleFavorite(userID string, azkarID string) (bool, error)
-	GetFavorites(userID string) ([]AzkarCategory, error)
-	UpdateProgressIndex(userID string, azkarID string, index int) error
-	CreateAzkarItem(item *AzkarItem) error
-	GetAllAzkarItems() ([]AzkarItem, error)
-	UpdateAzkarItem(item *AzkarItem) error
-	DeleteAzkarItem(id int) error
-	CreateAzkarCategory(cat *AzkarCategory) error
-}
+

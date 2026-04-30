@@ -11,7 +11,9 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
+	"github.com/username/quarn-backend/internal/common/logger"
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 // execCommand is a variable to allow test overriding.
@@ -47,12 +49,12 @@ type AdminHandler struct {
 	audioRepo  domain.AudioRepository 
 	quranRepo  domain.QuranRepository
 	azkarRepo  domain.AzkarRepository
-	circleUC   domain.CircleUsecase
-	alphabetUC domain.AlphabetUseCase
-	audioUC    domain.AudioUsecase
+	circleUC   service.CircleService
+	alphabetUC service.AlphabetService
+	audioUC    service.AudioService
 }
 
-func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, quranRepo domain.QuranRepository, azkarRepo domain.AzkarRepository, circleUC domain.CircleUsecase, alphabetUC domain.AlphabetUseCase, audioUC domain.AudioUsecase) {
+func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, quranRepo domain.QuranRepository, azkarRepo domain.AzkarRepository, circleUC service.CircleService, alphabetUC service.AlphabetService, audioUC service.AudioService) {
 	handler := &AdminHandler{
 		audioRepo:  audioRepo,
 		quranRepo:  quranRepo,
@@ -433,7 +435,7 @@ func (h *AdminHandler) SyncTranslations(c *fiber.Ctx) error {
 	go func(lang string) {
 		// Safe: lang is whitelisted, not user-controlled at this point
 		if err := runSyncScript(lang); err != nil {
-			fmt.Printf("[SYNC] Sync failed for %s: %v\n", lang, err)
+			logger.Error().Err(err).Str("lang", lang).Msg("Sync failed")
 		}
 	}(payload.LanguageCode)
 

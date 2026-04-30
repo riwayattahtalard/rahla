@@ -1,20 +1,21 @@
-package usecase
+package impl
 
 import (
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 	"time"
 )
 
-type goalUsecase struct {
+type goalService struct {
 	repo          domain.GoalRepository
 	analyticsRepo domain.AnalyticsRepository
 }
 
-func NewGoalUsecase(repo domain.GoalRepository, analyticsRepo domain.AnalyticsRepository) domain.GoalUsecase {
-	return &goalUsecase{repo: repo, analyticsRepo: analyticsRepo}
+func NewGoalService(repo domain.GoalRepository, analyticsRepo domain.AnalyticsRepository) service.GoalService {
+	return &goalService{repo: repo, analyticsRepo: analyticsRepo}
 }
 
-func (u *goalUsecase) SetGoal(userID, goalType string, target int, frequency string) error {
+func (u *goalService) SetGoal(userID, goalType string, target int, frequency string) error {
 	goal := &domain.Goal{
 		UserID:      userID,
 		GoalType:    goalType,
@@ -24,7 +25,7 @@ func (u *goalUsecase) SetGoal(userID, goalType string, target int, frequency str
 	return u.repo.Upsert(goal)
 }
 
-func (u *goalUsecase) GetUserGoals(userID string) ([]domain.GoalProgress, error) {
+func (u *goalService) GetUserGoals(userID string) ([]domain.GoalProgress, error) {
 	goals, err := u.repo.GetByUserID(userID)
 	if err != nil {
 		return nil, err
@@ -46,7 +47,7 @@ func (u *goalUsecase) GetUserGoals(userID string) ([]domain.GoalProgress, error)
 	return progress, nil
 }
 
-func (u *goalUsecase) calculateCurrentValue(userID, goalType, frequency string) int {
+func (u *goalService) calculateCurrentValue(userID, goalType, frequency string) int {
 	var since time.Time
 	if frequency == "daily" {
 		since = time.Now().Truncate(24 * time.Hour)
@@ -69,7 +70,7 @@ func (u *goalUsecase) calculateCurrentValue(userID, goalType, frequency string) 
 	return count
 }
 
-func (u *goalUsecase) UpdateStreak(userID, goalType string) error {
+func (u *goalService) UpdateStreak(userID, goalType string) error {
 	return u.repo.UpdateStreak(userID, goalType)
 }
 

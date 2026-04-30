@@ -13,7 +13,7 @@
  */
 
 // TODO: Replace with your machine's IP for local dev, or HTTPS URL for production
-const BACKEND_IP = '192.168.100.37';
+const BACKEND_IP = '192.168.100.40';
 const BACKEND_PORT = '8080';
 
 export const BACKEND_BASE = `http://${BACKEND_IP}:${BACKEND_PORT}`;

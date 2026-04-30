@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
 type alphabetRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewAlphabetRepository(db *sql.DB) domain.AlphabetRepository {
+func NewAlphabetRepository(db *sqlx.DB) domain.AlphabetRepository {
 	return &alphabetRepository{db: db}
 }
 
@@ -27,7 +28,7 @@ func (r *alphabetRepository) GetLessons(userID string) ([]domain.AlphabetLesson,
 			s.completed_at
 		FROM alphabet_lessons l
 		LEFT JOIN alphabet_exercises e ON e.lesson_id = l.id
-		LEFT JOIN user_lesson_status s ON s.lesson_id = l.id AND (s.user_id = $1 OR $1 = '')
+		LEFT JOIN user_lesson_status s ON s.lesson_id = l.id AND s.user_id = NULLIF($1, '')::uuid
 		GROUP BY l.id, l.title, l.description, l.order_index, l.difficulty, l.letter_focus,
 		         s.exercises_done, s.best_score, s.completed_at
 		ORDER BY l.order_index

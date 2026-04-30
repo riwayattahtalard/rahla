@@ -28,9 +28,5 @@ type GoalRepository interface {
 }
 
 
-type GoalUsecase interface {
-	SetGoal(userID, goalType string, target int, frequency string) error
-	GetUserGoals(userID string) ([]GoalProgress, error)
-	UpdateStreak(userID, goalType string) error
-}
+
 

@@ -46,10 +46,4 @@ type PulsePoint struct {
 	Timestamp time.Time `json:"timestamp"`
 }
 
-type InnovationUsecase interface {
-	GetGarden(userID string) (*GardenState, error)
-	TendGarden(userID, activityType string) (*GardenState, error)
-	GetCompassGuidance(userID, mood string) ([]GuidanceItem, error)
-	BroadcastPulse(userID string) error
-	GetLivePulses() ([]PulsePoint, error)
-}
+

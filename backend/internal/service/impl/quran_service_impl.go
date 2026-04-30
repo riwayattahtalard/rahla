@@ -1,0 +1,71 @@
+package impl
+
+import (
+	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
+)
+
+type quranService struct {
+	repo domain.QuranRepository
+}
+
+func NewQuranService(repo domain.QuranRepository) service.QuranService {
+	return &quranService{repo: repo}
+}
+
+func (u *quranService) GetAllSurahs() ([]domain.Surah, error) {
+	return u.repo.GetSurahs()
+}
+
+func (u *quranService) GetSurahContent(number int, lang string, reciterID int) ([]domain.Ayah, error) {
+	return u.repo.GetAyahsBySurah(number, lang, reciterID)
+}
+
+func (u *quranService) GetJuzContent(number int, lang string, reciterID int) ([]domain.Ayah, error) {
+	return u.repo.GetAyahsByJuz(number, lang, reciterID)
+}
+
+
+func (u *quranService) GetJuzList() ([]domain.Juz, error) {
+	return u.repo.GetJuzList()
+}
+
+func (u *quranService) ToggleBookmark(userID, entityType, entityID string) (bool, error) {
+	return u.repo.ToggleBookmark(userID, entityType, entityID)
+}
+
+func (u *quranService) GetBookmarks(userID string) ([]domain.Bookmark, error) {
+	return u.repo.GetBookmarks(userID)
+}
+
+func (u *quranService) AddSurah(s *domain.Surah) error {
+	return u.repo.CreateSurah(s)
+}
+
+func (u *quranService) UpdateSurah(s *domain.Surah) error {
+	return u.repo.UpdateSurah(s)
+}
+
+func (u *quranService) DeleteSurah(number int) error {
+	return u.repo.DeleteSurah(number)
+}
+
+func (u *quranService) AddAyah(a *domain.Ayah) error {
+	return u.repo.CreateAyah(a)
+}
+
+func (u *quranService) UpdateAyah(a *domain.Ayah) error {
+	return u.repo.UpdateAyah(a)
+}
+
+func (u *quranService) DeleteAyah(id int) error {
+	return u.repo.DeleteAyah(id)
+}
+
+func (u *quranService) GetProgress(userID string) (*domain.QuranProgress, error) {
+	return u.repo.GetProgress(userID)
+}
+
+func (u *quranService) UpdateProgress(p *domain.QuranProgress) error {
+	return u.repo.UpdateProgress(p)
+}

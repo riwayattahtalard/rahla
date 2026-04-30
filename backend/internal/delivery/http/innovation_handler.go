@@ -2,15 +2,15 @@ package http
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type InnovationHandler struct {
-	useCase domain.InnovationUsecase
+	service service.InnovationService
 }
 
-func NewInnovationHandler(router fiber.Router, useCase domain.InnovationUsecase) {
-	handler := &InnovationHandler{useCase: useCase}
+func NewInnovationHandler(router fiber.Router, service service.InnovationService) {
+	handler := &InnovationHandler{service: service}
 	
 	router.Get("/garden", handler.GetGarden)
 	router.Post("/compass", handler.GetGuidance)
@@ -20,7 +20,7 @@ func NewInnovationHandler(router fiber.Router, useCase domain.InnovationUsecase)
 
 func (h *InnovationHandler) GetGarden(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
-	state, err := h.useCase.GetGarden(userID)
+	state, err := h.service.GetGarden(userID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -36,7 +36,7 @@ func (h *InnovationHandler) GetGuidance(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 	
-	guidance, err := h.useCase.GetCompassGuidance(userID, payload.Mood)
+	guidance, err := h.service.GetCompassGuidance(userID, payload.Mood)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -45,14 +45,14 @@ func (h *InnovationHandler) GetGuidance(c *fiber.Ctx) error {
 
 func (h *InnovationHandler) Pulse(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
-	if err := h.useCase.BroadcastPulse(userID); err != nil {
+	if err := h.service.BroadcastPulse(userID); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 	return c.SendStatus(200)
 }
 
 func (h *InnovationHandler) GetPulses(c *fiber.Ctx) error {
-	pulses, err := h.useCase.GetLivePulses()
+	pulses, err := h.service.GetLivePulses()
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}

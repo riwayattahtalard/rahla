@@ -5,14 +5,15 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
 type azkarRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewAzkarRepository(db *sql.DB) domain.AzkarRepository {
+func NewAzkarRepository(db *sqlx.DB) domain.AzkarRepository {
 	return &azkarRepository{db: db}
 }
 

@@ -1,23 +1,25 @@
-package usecase
+package impl
 
 import (
 	"encoding/json"
+
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
-type analyticsUsecase struct {
-	repo     domain.AnalyticsRepository
-	circleUC domain.CircleUsecase
-	goalUC   domain.GoalUsecase
+type analyticsService struct {
+	repo      domain.AnalyticsRepository
+	circleUC  service.CircleService
+	goalUC    service.GoalService
 }
 
-func NewAnalyticsUsecase(repo domain.AnalyticsRepository, circleUC domain.CircleUsecase, goalUC domain.GoalUsecase) domain.AnalyticsUsecase {
-	return &analyticsUsecase{repo: repo, circleUC: circleUC, goalUC: goalUC}
+func NewAnalyticsService(repo domain.AnalyticsRepository, circleUC service.CircleService, goalUC service.GoalService) service.AnalyticsService {
+	return &analyticsService{repo: repo, circleUC: circleUC, goalUC: goalUC}
 }
 
 
 
-func (u *analyticsUsecase) RecordEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error {
+func (u *analyticsService) RecordEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error {
 	metaJSON, _ := json.Marshal(metadata)
 	
 	activity := &domain.UserActivity{
@@ -59,15 +61,15 @@ func (u *analyticsUsecase) RecordEvent(userID, eventType, entityType, entityID s
 }
 
 
-func (u *analyticsUsecase) GetDashboardData() (*domain.AnalyticsStats, error) {
+func (u *analyticsService) GetDashboardData() (*domain.AnalyticsStats, error) {
 	return u.repo.GetGlobalStats()
 }
 
-func (u *analyticsUsecase) GetUserJourney(userID string) (*domain.SpiritualJourney, error) {
+func (u *analyticsService) GetUserJourney(userID string) (*domain.SpiritualJourney, error) {
 	return u.repo.GetUserJourney(userID)
 }
 
-func (u *analyticsUsecase) GetPublicJourney(userID string) (*domain.SpiritualJourney, error) {
+func (u *analyticsService) GetPublicJourney(userID string) (*domain.SpiritualJourney, error) {
 	public, err := u.repo.IsJourneyPublic(userID)
 	if err != nil || !public {
 		return nil, domain.ErrForbidden // Or a custom error
@@ -75,15 +77,15 @@ func (u *analyticsUsecase) GetPublicJourney(userID string) (*domain.SpiritualJou
 	return u.repo.GetUserJourney(userID)
 }
 
-func (u *analyticsUsecase) UpdatePrivacy(userID string, public bool) error {
+func (u *analyticsService) UpdatePrivacy(userID string, public bool) error {
 	return u.repo.UpdatePrivacy(userID, public)
 }
 
-func (u *analyticsUsecase) GetMonthlyRecap(userID, month string) (*domain.MonthlyRecap, error) {
+func (u *analyticsService) GetMonthlyRecap(userID, month string) (*domain.MonthlyRecap, error) {
 	return u.repo.GetMonthlyRecap(userID, month)
 }
 
-func (u *analyticsUsecase) GetAudioStats(userID string) (*domain.AudioStats, error) {
+func (u *analyticsService) GetAudioStats(userID string) (*domain.AudioStats, error) {
 	return u.repo.GetAudioStats(userID)
 }
 

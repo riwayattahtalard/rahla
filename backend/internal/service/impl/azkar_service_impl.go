@@ -1,20 +1,21 @@
-package usecase
+package impl
 
 import (
 	"time"
 
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
-type azkarUseCase struct {
+type azkarService struct {
 	repo domain.AzkarRepository
 }
 
-func NewAzkarUseCase(repo domain.AzkarRepository) domain.AzkarUseCase {
-	return &azkarUseCase{repo: repo}
+func NewAzkarService(repo domain.AzkarRepository) service.AzkarService {
+	return &azkarService{repo: repo}
 }
 
-func (u *azkarUseCase) GetAzkar(userID string) ([]domain.AzkarCategory, *domain.UserStreak, error) {
+func (u *azkarService) GetAzkar(userID string) ([]domain.AzkarCategory, *domain.UserStreak, error) {
 	categories, err := u.repo.GetCategoriesWithItems()
 	if err != nil {
 		return nil, nil, err
@@ -53,16 +54,16 @@ func (u *azkarUseCase) GetAzkar(userID string) ([]domain.AzkarCategory, *domain.
 	return categories, streak, nil
 }
 
-func (u *azkarUseCase) CompleteAzkar(userID string) (*domain.UserStreak, error) {
+func (u *azkarService) CompleteAzkar(userID string) (*domain.UserStreak, error) {
 	now := time.Now()
 	return u.repo.UpdateProgress(userID, now)
 }
 
-func (u *azkarUseCase) ToggleFavorite(userID string, azkarID string) (bool, error) {
+func (u *azkarService) ToggleFavorite(userID string, azkarID string) (bool, error) {
 	return u.repo.ToggleFavorite(userID, azkarID)
 }
 
-func (u *azkarUseCase) GetFavorites(userID string) ([]domain.AzkarCategory, error) {
+func (u *azkarService) GetFavorites(userID string) ([]domain.AzkarCategory, error) {
 	all, err := u.repo.GetCategoriesWithItems()
 	if err != nil {
 		return nil, err
@@ -91,26 +92,26 @@ func (u *azkarUseCase) GetFavorites(userID string) ([]domain.AzkarCategory, erro
 	return favs, nil
 }
 
-func (u *azkarUseCase) UpdateProgressIndex(userID string, azkarID string, index int) error {
+func (u *azkarService) UpdateProgressIndex(userID string, azkarID string, index int) error {
 	return u.repo.UpdateFavoriteProgress(userID, azkarID, index)
 }
 
-func (u *azkarUseCase) CreateAzkarItem(item *domain.AzkarItem) error {
+func (u *azkarService) CreateAzkarItem(item *domain.AzkarItem) error {
 	return u.repo.CreateItem(item)
 }
 
-func (u *azkarUseCase) GetAllAzkarItems() ([]domain.AzkarItem, error) {
+func (u *azkarService) GetAllAzkarItems() ([]domain.AzkarItem, error) {
 	return u.repo.GetAllItems()
 }
 
-func (u *azkarUseCase) UpdateAzkarItem(item *domain.AzkarItem) error {
+func (u *azkarService) UpdateAzkarItem(item *domain.AzkarItem) error {
 	return u.repo.UpdateItem(item)
 }
 
-func (u *azkarUseCase) DeleteAzkarItem(id int) error {
+func (u *azkarService) DeleteAzkarItem(id int) error {
 	return u.repo.DeleteItem(id)
 }
 
-func (u *azkarUseCase) CreateAzkarCategory(cat *domain.AzkarCategory) error {
+func (u *azkarService) CreateAzkarCategory(cat *domain.AzkarCategory) error {
 	return u.repo.CreateCategory(cat)
 }

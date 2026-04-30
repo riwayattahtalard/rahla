@@ -2,48 +2,65 @@ package http
 
 import (
 	"errors"
-	"log"
 	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/username/quarn-backend/internal/common/logger"
 	"github.com/username/quarn-backend/internal/pkg/authutil"
 )
+
+// RequestLogger is a zerolog-based HTTP access logger that emits one structured
+// log line per request, including method, path, status, latency, and request ID.
+func RequestLogger() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		start := time.Now()
+		err := c.Next()
+		logger.Info().
+			Str("method", c.Method()).
+			Str("path", c.Path()).
+			Int("status", c.Response().StatusCode()).
+			Dur("latency_ms", time.Since(start)).
+			Str("request_id", c.GetRespHeader("X-Request-ID")).
+			Str("ip", c.IP()).
+			Msg("request")
+		return err
+	}
+}
 
 func JWTMiddleware(secret string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		authHeader := c.Get("Authorization")
 		if authHeader == "" {
-			log.Printf("[DEBUG] JWTMiddleware: Missing Authorization header")
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"error": "missing authorization header",
+				"code":    "UNAUTHORIZED",
+				"message": "missing authorization header",
 			})
 		}
 
 		parts := strings.Split(authHeader, " ")
 		if len(parts) != 2 || parts[0] != "Bearer" {
-			log.Printf("[DEBUG] JWTMiddleware: Invalid Authorization format: %s", authHeader)
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"error": "invalid authorization format",
+				"code":    "UNAUTHORIZED",
+				"message": "invalid authorization format",
 			})
 		}
 
 		claims, err := authutil.VerifyToken(parts[1], secret)
 		if err != nil {
-			log.Printf("[ERROR] JWTMiddleware: JWT Verification failed: %v", err)
+			logger.Debug().Err(err).Str("request_id", c.GetRespHeader("X-Request-ID")).Msg("JWT verification failed")
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
-				"error": "invalid or expired token",
+				"code":    "UNAUTHORIZED",
+				"message": "invalid or expired token",
 			})
 		}
 
-		// Store user ID in context for subsequent handlers
 		c.Locals("userID", claims.UserID.String())
-		log.Printf("[DEBUG] JWTMiddleware: Authenticated User: %s", claims.UserID.String())
 		return c.Next()
 	}
 }
 
 // GetUserID safely extracts userID from Fiber context locals.
-// Returns an error instead of panicking if the value is missing or wrong type.
 func GetUserID(c *fiber.Ctx) (string, error) {
 	val := c.Locals("userID")
 	if val == nil {

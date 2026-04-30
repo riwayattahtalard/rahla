@@ -2,15 +2,15 @@ package http
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type CircleHandler struct {
-	useCase domain.CircleUsecase
+	service service.CircleService
 }
 
-func NewCircleHandler(router fiber.Router, useCase domain.CircleUsecase) {
-	handler := &CircleHandler{useCase: useCase}
+func NewCircleHandler(router fiber.Router, service service.CircleService) {
+	handler := &CircleHandler{service: service}
 
 	circles := router.Group("/circles")
 	
@@ -45,7 +45,7 @@ func (h *CircleHandler) CreateCircle(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	circle, err := h.useCase.CreateCircle(userID, payload.Name, payload.Description)
+	circle, err := h.service.CreateCircle(userID, payload.Name, payload.Description)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to create circle"})
 	}
@@ -56,7 +56,7 @@ func (h *CircleHandler) CreateCircle(c *fiber.Ctx) error {
 func (h *CircleHandler) GetMyCircles(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
 
-	circles, err := h.useCase.GetMyCircles(userID)
+	circles, err := h.service.GetMyCircles(userID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch circles"})
 	}
@@ -75,7 +75,7 @@ func (h *CircleHandler) JoinCircle(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	err := h.useCase.JoinCircle(userID, payload.InviteCode)
+	err := h.service.JoinCircle(userID, payload.InviteCode)
 	if err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -86,7 +86,7 @@ func (h *CircleHandler) JoinCircle(c *fiber.Ctx) error {
 func (h *CircleHandler) GetCircleDetails(c *fiber.Ctx) error {
 	id := c.Params("id")
 
-	circle, progress, err := h.useCase.GetCircleDetails(id)
+	circle, progress, err := h.service.GetCircleDetails(id)
 	if err != nil {
 		return c.Status(404).JSON(fiber.Map{"error": "Circle not found"})
 	}
@@ -101,7 +101,7 @@ func (h *CircleHandler) LeaveCircle(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
 	id := c.Params("id")
 
-	err := h.useCase.LeaveCircle(id, userID)
+	err := h.service.LeaveCircle(id, userID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to leave circle"})
 	}
@@ -112,7 +112,7 @@ func (h *CircleHandler) GetCircleAnalytics(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
 	id := c.Params("id")
 
-	analytics, err := h.useCase.GetCircleAnalytics(id, userID)
+	analytics, err := h.service.GetCircleAnalytics(id, userID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch circle analytics"})
 	}
@@ -122,7 +122,7 @@ func (h *CircleHandler) GetCircleAnalytics(c *fiber.Ctx) error {
 
 func (h *CircleHandler) GetActivityFeed(c *fiber.Ctx) error {
 	id := c.Params("id")
-	activities, err := h.useCase.GetCircleActivityFeed(id)
+	activities, err := h.service.GetCircleActivityFeed(id)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Failed to fetch activity feed"})
 	}
@@ -141,7 +141,7 @@ func (h *CircleHandler) SetCircleGoal(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	err := h.useCase.SetCircleGoal(circleID, payload.GoalType, payload.TargetValue, payload.Frequency)
+	err := h.service.SetCircleGoal(circleID, payload.GoalType, payload.TargetValue, payload.Frequency)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to set circle goal"})
 	}
@@ -151,7 +151,7 @@ func (h *CircleHandler) SetCircleGoal(c *fiber.Ctx) error {
 
 func (h *CircleHandler) GetCircleGoals(c *fiber.Ctx) error {
 	circleID := c.Params("id")
-	goals, err := h.useCase.GetCircleGoals(circleID)
+	goals, err := h.service.GetCircleGoals(circleID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch circle goals"})
 	}
@@ -171,7 +171,7 @@ func (h *CircleHandler) AddReflection(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	err := h.useCase.AddReflection(circleID, userID, payload.Content)
+	err := h.service.AddReflection(circleID, userID, payload.Content)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to add reflection"})
 	}
@@ -181,7 +181,7 @@ func (h *CircleHandler) AddReflection(c *fiber.Ctx) error {
 
 func (h *CircleHandler) GetReflections(c *fiber.Ctx) error {
 	circleID := c.Params("id")
-	reflections, err := h.useCase.GetReflections(circleID)
+	reflections, err := h.service.GetReflections(circleID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to fetch reflections"})
 	}
@@ -199,7 +199,7 @@ func (h *CircleHandler) SetTheme(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 
-	err := h.useCase.SetTheme(circleID, payload.Theme)
+	err := h.service.SetTheme(circleID, payload.Theme)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": "Failed to set theme"})
 	}

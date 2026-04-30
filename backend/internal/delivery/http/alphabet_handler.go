@@ -4,15 +4,15 @@ import (
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type AlphabetHandler struct {
-	useCase domain.AlphabetUseCase
+	service service.AlphabetService
 }
 
-func NewAlphabetHandler(router fiber.Router, useCase domain.AlphabetUseCase) {
-	handler := &AlphabetHandler{useCase: useCase}
+func NewAlphabetHandler(router fiber.Router, service service.AlphabetService) {
+	handler := &AlphabetHandler{service: service}
 
 	alphabet := router.Group("/alphabet")
 	alphabet.Get("/lessons", handler.GetLessons)
@@ -26,7 +26,7 @@ func (h *AlphabetHandler) GetLessons(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.ErrUnauthorized
 	}
-	lessons, err := h.useCase.GetLessons(userID)
+	lessons, err := h.service.GetLessons(userID)
 	if err != nil {
 		return err
 	}
@@ -39,7 +39,7 @@ func (h *AlphabetHandler) GetExercises(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid lesson_id")
 	}
-	exercises, err := h.useCase.GetExercises(lessonID)
+	exercises, err := h.service.GetExercises(lessonID)
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func (h *AlphabetHandler) SaveAttempt(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
 	}
 
-	if err := h.useCase.SaveAttempt(userID, exerciseID, payload.IsCorrect, payload.Score, payload.TimeSpentMs); err != nil {
+	if err := h.service.SaveAttempt(userID, exerciseID, payload.IsCorrect, payload.Score, payload.TimeSpentMs); err != nil {
 		return err
 	}
 	return c.SendStatus(fiber.StatusOK)

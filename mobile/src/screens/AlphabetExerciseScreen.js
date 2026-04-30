@@ -117,6 +117,23 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
     );
   }
 
+  if (!exercises || exercises.length === 0) {
+    return (
+      <Page T={T} pad={false}>
+        <View style={styles.header}>
+          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
+            <Ionicons name="close" size={28} color={T.ink} />
+          </TouchableOpacity>
+        </View>
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <Text style={{ fontSize: 16, color: T.muted, textAlign: 'center' }}>
+            No exercises available for this lesson yet.
+          </Text>
+        </View>
+      </Page>
+    );
+  }
+
   if (done) {
     const maxScore = exercises.reduce((sum, ex) => sum + ex.points, 0);
     const pct = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;

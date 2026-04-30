@@ -4,14 +4,15 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
 	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type TranscendenceHandler struct {
-	useCase domain.TranscendenceUseCase
+	service service.TranscendenceService
 }
 
-func NewTranscendenceHandler(router fiber.Router, useCase domain.TranscendenceUseCase) {
-	handler := &TranscendenceHandler{useCase: useCase}
+func NewTranscendenceHandler(router fiber.Router, service service.TranscendenceService) {
+	handler := &TranscendenceHandler{service: service}
 
 	group := router.Group("/transcendence")
 	
@@ -32,7 +33,7 @@ func (h *TranscendenceHandler) GetHabits(c *fiber.Ctx) error {
 	userIDStr, _ := GetUserID(c)
 	userID, _ := uuid.Parse(userIDStr)
 
-	habits, err := h.useCase.GetHabits(c.Context(), userID)
+	habits, err := h.service.GetHabits(c.Context(), userID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -48,7 +49,7 @@ func (h *TranscendenceHandler) AddHabit(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid request body"})
 	}
 
-	if err := h.useCase.AddHabit(c.Context(), userID, habit); err != nil {
+	if err := h.service.AddHabit(c.Context(), userID, habit); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 	return c.Status(201).JSON(habit)
@@ -66,7 +67,7 @@ func (h *TranscendenceHandler) TrackHabit(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid request body"})
 	}
 
-	if err := h.useCase.TrackHabit(c.Context(), userID, req.HabitID, req.Value); err != nil {
+	if err := h.service.TrackHabit(c.Context(), userID, req.HabitID, req.Value); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 	return c.SendStatus(200)
@@ -79,7 +80,7 @@ func (h *TranscendenceHandler) GetTafsir(c *fiber.Ctx) error {
 	surah, _ := c.ParamsInt("surah")
 	ayah, _ := c.ParamsInt("ayah")
 
-	insight, err := h.useCase.GetTafsirInsight(c.Context(), userID, surah, ayah)
+	insight, err := h.service.GetTafsirInsight(c.Context(), userID, surah, ayah)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -87,7 +88,7 @@ func (h *TranscendenceHandler) GetTafsir(c *fiber.Ctx) error {
 }
 
 func (h *TranscendenceHandler) GetPulseStats(c *fiber.Ctx) error {
-	stats, err := h.useCase.GetPulseStats(c.Context())
+	stats, err := h.service.GetPulseStats(c.Context())
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -104,7 +105,7 @@ func (h *TranscendenceHandler) TriggerPulse(c *fiber.Ctx) error {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid request body"})
 	}
 
-	if err := h.useCase.TriggerPulse(c.Context(), req.Type, req.Value, req.Country); err != nil {
+	if err := h.service.TriggerPulse(c.Context(), req.Type, req.Value, req.Country); err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
 	}
 	return c.SendStatus(200)

@@ -5,14 +5,15 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
 type innovationRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewInnovationRepository(db *sql.DB) domain.InnovationRepository {
+func NewInnovationRepository(db *sqlx.DB) domain.InnovationRepository {
 	return &innovationRepository{db: db}
 }
 

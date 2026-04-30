@@ -5,14 +5,15 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jmoiron/sqlx"
 	"github.com/username/quarn-backend/internal/domain"
 )
 
 type audioRepository struct {
-	db *sql.DB
+	db *sqlx.DB
 }
 
-func NewAudioRepository(db *sql.DB) domain.AudioRepository {
+func NewAudioRepository(db *sqlx.DB) domain.AudioRepository {
 	return &audioRepository{db: db}
 }
 

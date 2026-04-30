@@ -2,15 +2,15 @@ package http
 
 import (
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/username/quarn-backend/internal/service"
 )
 
 type AzkarHandler struct {
-	useCase domain.AzkarUseCase
+	service service.AzkarService
 }
 
-func NewAzkarHandler(router fiber.Router, useCase domain.AzkarUseCase) {
-	handler := &AzkarHandler{useCase: useCase}
+func NewAzkarHandler(router fiber.Router, service service.AzkarService) {
+	handler := &AzkarHandler{service: service}
 
 	azkar := router.Group("/azkar")
 	azkar.Get("/", handler.GetAzkar)
@@ -23,7 +23,7 @@ func NewAzkarHandler(router fiber.Router, useCase domain.AzkarUseCase) {
 func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
 	
-	categories, streak, err := h.useCase.GetAzkar(userID)
+	categories, streak, err := h.service.GetAzkar(userID)
 	if err != nil {
 		return err
 	}
@@ -37,7 +37,7 @@ func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
 func (h *AzkarHandler) CompleteAzkar(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
 
-	streak, err := h.useCase.CompleteAzkar(userID)
+	streak, err := h.service.CompleteAzkar(userID)
 	if err != nil {
 		return err
 	}
@@ -55,7 +55,7 @@ func (h *AzkarHandler) ToggleFavorite(c *fiber.Ctx) error {
 		return err
 	}
 
-	isFavorite, err := h.useCase.ToggleFavorite(userID, payload.AzkarID)
+	isFavorite, err := h.service.ToggleFavorite(userID, payload.AzkarID)
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func (h *AzkarHandler) ToggleFavorite(c *fiber.Ctx) error {
 func (h *AzkarHandler) GetFavorites(c *fiber.Ctx) error {
 	userID, _ := GetUserID(c)
 	
-	favorites, err := h.useCase.GetFavorites(userID)
+	favorites, err := h.service.GetFavorites(userID)
 	if err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func (h *AzkarHandler) UpdateProgress(c *fiber.Ctx) error {
 		return err
 	}
 
-	err := h.useCase.UpdateProgressIndex(userID, payload.AzkarID, payload.Index)
+	err := h.service.UpdateProgressIndex(userID, payload.AzkarID, payload.Index)
 	if err != nil {
 		return err
 	}

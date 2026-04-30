@@ -143,27 +143,7 @@ type CircleRepository interface {
 
 
 
-type CircleUsecase interface {
-	CreateCircle(ownerID, name, description string) (*Circle, error)
-	JoinCircle(userID, inviteCode string) error
-	LeaveCircle(circleID, userID string) error
-	GetMyCircles(userID string) ([]Circle, error)
-	GetCircleDetails(circleID string) (*Circle, []CircleProgress, error)
-	GetCircleAnalytics(circleID, userID string) (*CircleAnalytics, error)
-	GetCircleActivityFeed(circleID string) ([]CircleActivity, error)
-	NudgeMilestone(userID, badgeID string) error
-	SetCircleGoal(circleID, goalType string, target int, frequency string) error
-	GetCircleGoals(circleID string) ([]CircleGoalProgress, error)
-	CheckSharedGoalCompletion(userID, eventType string) error
-	AddReflection(circleID, userID, content string) error
-	GetReflections(circleID string) ([]CircleReflection, error)
-	SetTheme(circleID, theme string) error
 
-	// Admin methods
-	GetAllCircles() ([]Circle, error)
-	DeleteCircle(id string) error
-	GetGlobalStats() (map[string]interface{}, error)
-}
 
 
 
