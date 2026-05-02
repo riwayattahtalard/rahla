@@ -4,11 +4,11 @@ import { Platform } from 'react-native';
 const ADHAN_COPY = {
   en: {
     title: (name, ar) => `Time for ${name} (${ar})`,
-    body: (name) => `It is now time for ${name} prayer. Tap to open Quarn.`,
+    body: (name) => `It is now time for ${name} prayer. Tap to open Quran.`,
   },
   fr: {
     title: (name, ar) => `Heure de ${name} (${ar})`,
-    body: (name) => `C'est l'heure de la prière de ${name}. Appuyez pour ouvrir Quarn.`,
+    body: (name) => `C'est l'heure de la prière de ${name}. Appuyez pour ouvrir Quran.`,
   },
   ar: {
     title: (name, ar) => `حان وقت صلاة ${ar}`,

@@ -129,7 +129,7 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
 
         <TouchableOpacity onPress={() => navigation.navigate('Register')} style={styles.signupContainer}>
           <Text style={[styles.signupText, { color: T.muted }]}>
-            New to Quarn? <Text style={{ color: T.accentDeep, fontWeight: '600' }}>Create an account</Text>
+            New to Quran? <Text style={{ color: T.accentDeep, fontWeight: '600' }}>Create an account</Text>
           </Text>
         </TouchableOpacity>
 

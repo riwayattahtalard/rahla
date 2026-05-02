@@ -67,7 +67,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
   const onShare = async () => {
     try {
       await Share.share({
-        message: `Join my Spiritual Circle "${data.circle.name}" on Quarn App! Use code: ${data.circle.invite_code}`,
+        message: `Join my Spiritual Circle "${data.circle.name}" on Quran App! Use code: ${data.circle.invite_code}`,
       });
     } catch (error) {
       Alert.alert(error.message);

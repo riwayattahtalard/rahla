@@ -2,7 +2,10 @@ import * as SecureStore from 'expo-secure-store';
 import { BASE_URL, BACKEND_BASE } from './config';
 
 const getHeaders = async () => {
-  const headers = { 'Content-Type': 'application/json' };
+  const headers = { 
+    'Content-Type': 'application/json',
+    'ngrok-skip-browser-warning': 'true' // Bypasses the Ngrok warning HTML screen
+  };
   const token = await SecureStore.getItemAsync('userToken');
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
@@ -232,7 +235,7 @@ export const api = {
 
   getHealth: async () => {
     try {
-      const response = await fetch(`${BACKEND_BASE}/health`);
+      const response = await fetch(`${BACKEND_BASE}/health`, { headers: { 'ngrok-skip-browser-warning': 'true' } });
       return await response.json();
     } catch (error) {
       return { status: 'unreachable' };
@@ -243,29 +246,29 @@ export const api = {
   login: async (email, password) => {
     const response = await fetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await getHeaders(),
       body: JSON.stringify({ email, password }),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Login failed');
+    if (!response.ok) throw new Error(data.message || data.error || 'Login failed');
     return data;
   },
 
   register: async (email, password, fullName) => {
     const response = await fetch(`${BASE_URL}/auth/register`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await getHeaders(),
       body: JSON.stringify({ email, password, full_name: fullName }),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Registration failed');
+    if (!response.ok) throw new Error(data.message || data.error || 'Registration failed');
     return data;
   },
 
   socialAuth: async (provider, idToken) => {
     const response = await fetch(`${BASE_URL}/auth/social`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await getHeaders(),
       body: JSON.stringify({ provider, id_token: idToken }),
     });
     const data = await response.json();
@@ -276,7 +279,7 @@ export const api = {
   forgotPassword: async (email) => {
     const response = await fetch(`${BASE_URL}/auth/forgot-password`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await getHeaders(),
       body: JSON.stringify({ email }),
     });
     if (!response.ok) {
@@ -289,7 +292,7 @@ export const api = {
   resetPassword: async (token, newPassword) => {
     const response = await fetch(`${BASE_URL}/auth/reset-password`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await getHeaders(),
       body: JSON.stringify({ token, new_password: newPassword }),
     });
     const data = await response.json();

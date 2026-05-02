@@ -309,7 +309,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               { label: 'Prayer Times', icon: 'time-outline', to: 'Prayers' },
               { label: 'Qibla Compass', icon: 'compass-outline', to: 'Qibla' },
               { label: 'Saved Items', icon: 'heart-outline', to: 'Saved' },
-              { label: 'About Quarn', icon: 'information-circle-outline' },
+              { label: 'About Quran', icon: 'information-circle-outline' },
             ].map((it, i) => (
               <TouchableOpacity key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
                 <Ionicons name={it.icon} size={20} color={T.accentDeep} />
@@ -331,7 +331,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
         <View style={styles.footer}>
           <Text style={[styles.footerAr, { color: T.accentDeep }]}>اللّٰهم تقبّل منّا</Text>
-          <Text style={[styles.footerEn, { color: T.muted }]}>Quarn · v1.0</Text>
+          <Text style={[styles.footerEn, { color: T.muted }]}>Quran · v1.0</Text>
         </View>
       </ScrollView>
 

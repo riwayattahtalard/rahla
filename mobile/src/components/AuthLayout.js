@@ -64,7 +64,7 @@ export function Brand({ T }) {
         <Circle cx="36" cy="36" r="2.5" fill={T.accent} />
       </Svg>
       <Text style={[styles.brandArabic, { color: T.accent }]}>قُرآن</Text>
-      <Text style={[styles.brandEnglish, { color: T.ink }]}>Quarn</Text>
+      <Text style={[styles.brandEnglish, { color: T.ink }]}>Quran</Text>
     </View>
   );
 }

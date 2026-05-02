@@ -1,6 +1,6 @@
 # 🚀 Quarn Application | Running Guide
 
-This guide provides the simple steps to launch all three components of the Quarn ecosystem: **Backend**, **Mobile**, and **Admin Dashboard**.
+This guide provides the simple steps to launch all three components of the Quarn ecosystem: **Backend**, **Mobile**, and **Admin Dashboard**. It also includes instructions for deploying the backend to a **Raspberry Pi (Lite OS)**.
 
 ---
 
@@ -17,7 +17,23 @@ The core engine that handles users, audio metadata, and prayer settings.
 
 ---
 
-## 2. 📱 Mobile App (React Native / Expo)
+## 2. 🍓 Raspberry Pi (Lite OS) Deployment
+If you are deploying the backend on a headless Raspberry Pi (OS Lite / Terminal Only) with SSH enabled:
+
+1.  **Connect via SSH**:
+    Connect to your Raspberry Pi from your main computer:
+    `ssh pi_username@your_pi_ip`
+2.  **Find the Correct IP Address**:
+    If you see `127.0.1.1` or `::ffff:127.0.1.1`, this is your **local loopback address** (internal to the Pi). To find your actual network IP (e.g., `192.168.1.XX`) to connect your mobile app, run:
+    `hostname -I`
+    *(Use the first IP address returned)*
+3.  **Run the Optimized Pi Backend**:
+    Navigate to the backend folder on your Pi and use the optimized Pi Docker configuration (which has lower memory limits suitable for a 1GB RAM Pi 3):
+    `docker-compose -f docker-compose.pi.yml up --build -d`
+
+---
+
+## 3. 📱 Mobile App (React Native / Expo)
 The premium user application for Quran, Azkar, and Prayer Times.
 
 1.  Open a **new** terminal.
@@ -25,13 +41,13 @@ The premium user application for Quran, Azkar, and Prayer Times.
 3.  **Install dependencies**: `npm install` (Only needed once)
 4.  **Check IP Connectivity**: 
     *   Open `src/api.js`.
-    *   Ensure `BACKEND_IP` matches your computer's current local IP (e.g., `192.168.1.XX`).
+    *   Ensure `BACKEND_IP` matches your backend's current local network IP (e.g., `192.168.1.XX` or the Raspberry Pi IP found using `hostname -I`). **Do not use `127.0.1.1`.**
 5.  **Launch Expo**: `npx expo start`
 6.  Scan the QR code with your phone (using the **Expo Go** app).
 
 ---
 
-## 3. 🎨 Admin Dashboard (React / Vite)
+## 4. 🎨 Admin Dashboard (React / Vite)
 The studio management portal for uploading professional recordings.
 
 1.  Open a **third** terminal.
@@ -43,7 +59,7 @@ The studio management portal for uploading professional recordings.
 ---
 
 ## 💡 Troubleshooting Tips
-*   **Mobile can't connect to Backend**: Ensure your phone and computer are on the **same Wi-Fi network** and that `api.js` has the correct `BACKEND_IP`.
+*   **Mobile can't connect to Backend**: Ensure your phone and backend host (Computer or Raspberry Pi) are on the **same Wi-Fi network** and that `api.js` has the correct `BACKEND_IP` (not `127.0.1.1`).
 *   **Vite not found**: If `npm run dev` fails in the admin folder, try running `npx vite` directly.
 *   **Database Reset**: If you need to restart from scratch, run `docker-compose down -v` to clear volumes, then `docker-compose up`.
 

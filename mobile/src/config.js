@@ -12,9 +12,6 @@
  *   export const BACKEND_URL = Constants.expoConfig?.extra?.backendUrl ?? 'http://localhost:8080/api';
  */
 
-// TODO: Replace with your machine's IP for local dev, or HTTPS URL for production
-const BACKEND_IP = '192.168.100.40';
-const BACKEND_PORT = '8080';
-
-export const BACKEND_BASE = `http://${BACKEND_IP}:${BACKEND_PORT}`;
+// Using Ngrok Public URL for the Raspberry Pi Backend
+export const BACKEND_BASE = 'https://unlivable-nearest-moisture.ngrok-free.dev';
 export const BASE_URL = `${BACKEND_BASE}/api`;

@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "Quran",
+    "slug": "quran",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#113123"
     },
     "ios": {
       "supportsTablet": true,
@@ -20,7 +20,7 @@
       "package": "com.safraououssema.quarn2",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#113123"
       },
       "edgeToEdgeEnabled": true
     },
@@ -30,8 +30,8 @@
     "plugins": [
       "expo-secure-store",
       ["expo-speech-recognition", {
-        "microphonePermission": "Allow Quarn to use the microphone for Arabic pronunciation exercises.",
-        "speechRecognitionPermission": "Allow Quarn to recognize your speech for Arabic letter learning."
+        "microphonePermission": "Allow Quran to use the microphone for Arabic pronunciation exercises.",
+        "speechRecognitionPermission": "Allow Quran to recognize your speech for Arabic letter learning."
       }]
     ]
   }

@@ -139,7 +139,7 @@ export default function SplashScreen({ T, onDone }) {
         }
       ]}>
         <Text style={[styles.arabicTitle, { color: T.accent }]}>قُرآن</Text>
-        <Text style={[styles.englishTitle, { color: T.ink }]}>Quarn</Text>
+        <Text style={[styles.englishTitle, { color: T.ink }]}>Quran</Text>
         <Ornament color={T.accent} width={90} style={{ marginVertical: 14 }} />
         <Text style={[styles.subtitle, { color: T.muted }]}>AN ISLAMIC COMPANION</Text>
       </Animated.View>

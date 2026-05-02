@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS users (
     avatar_url TEXT,
     provider VARCHAR(20) DEFAULT 'local',
     provider_id TEXT,
+    city VARCHAR(255),
+    country VARCHAR(255),
     reset_token TEXT,
     reset_expiry TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
