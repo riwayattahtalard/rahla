@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, 
-  Dimensions, Image, Animated, TextInput, ActivityIndicator, Platform 
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, Image, Animated, TextInput, ActivityIndicator, Platform } from 'react-native';
+import { Touchable } from '../components/motion';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { Page, Typography } from '../theme';
@@ -132,7 +130,7 @@ export const CompassScreen = ({ T }) => {
             
             <View style={styles.moodRow}>
                 {['stressed', 'sad', 'anxious', 'grateful', 'lost', 'joy'].map(m => (
-                    <TouchableOpacity 
+                    <Touchable 
                       key={m} 
                       onPress={() => getGuidance(m)}
                       style={[
@@ -145,7 +143,7 @@ export const CompassScreen = ({ T }) => {
                       ]}
                     >
                         <Text style={[styles.moodLabel, { color: mood === m ? '#fff' : T.ink }]}>{m.toUpperCase()}</Text>
-                    </TouchableOpacity>
+                    </Touchable>
                 ))}
             </View>
 

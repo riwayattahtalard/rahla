@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, TouchableOpacity, ScrollView, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, Platform, ScrollView, RefreshControl } from 'react-native';
+import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -58,8 +59,8 @@ export default function FavoritesScreen({ T, navigation }) {
         )}
 
         {items.map((it, i) => (
-          <TouchableOpacity 
-            key={it.id || i} 
+          <Reveal key={it.id || i} index={i} delay={60}>
+          <Touchable 
             onPress={() => navigation.navigate('Azkar', { screen: 'DhikrReader', params: { id: it.id, title: it.name_en, items: it.items, lastIndex: it.last_index || 0 }})}
             style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline }]}
           >
@@ -72,7 +73,8 @@ export default function FavoritesScreen({ T, navigation }) {
               <Text style={[styles.detail, { color: T.muted }]}>{it.name_ar}</Text>
             </View>
             <Ionicons name="heart" size={18} color={T.accent} />
-          </TouchableOpacity>
+          </Touchable>
+          </Reveal>
         ))}
       </ScrollView>
     </Page>

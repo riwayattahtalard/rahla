@@ -1,6 +1,9 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, Dimensions, Animated, ActivityIndicator } from 'react-native';
-import { Page, Typography } from '../theme';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import { View, Text, StyleSheet, ScrollView, Platform, Dimensions } from 'react-native';
+import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Page } from '../theme';
+import { Reveal, PressableScale, Pulse, ProgressBar, CountUp, Skeleton, Drift } from '../components/motion';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -20,29 +23,67 @@ const PRAYER_NAMES = {
   Isha: { en: 'Isha', ar: 'العشاء' },
 };
 
+const STRIP_ITEM_WIDTH = 78; // minWidth 70 + gap 8
+
+const toMins = (t) => {
+  const [h, m] = t.split(':').map(Number);
+  return h * 60 + m;
+};
+
+// Next prayer, countdown and how far we are between the previous and next prayer (0..1).
+// After Isha (and before Fajr) the span wraps around midnight.
+function prayerStatus(list, now) {
+  if (!list.length) return null;
+  const cur = now.getHours() * 60 + now.getMinutes();
+  const idx = list.findIndex(p => toMins(p.time) > cur);
+  const wraps = idx <= 0;
+  const next = wraps ? list[0] : list[idx];
+  const prev = wraps ? list[list.length - 1] : list[idx - 1];
+  const span = toMins(next.time) - toMins(prev.time) + (wraps ? 1440 : 0);
+  let elapsed = cur - toMins(prev.time);
+  if (elapsed < 0) elapsed += 1440;
+  const remaining = Math.max(0, span - elapsed);
+  return {
+    ...next,
+    in: `${Math.floor(remaining / 60)}h ${remaining % 60}m`,
+    progress: span > 0 ? elapsed / span : 0,
+  };
+}
+
 export default function HomeScreen({ T, navigation }) {
   const { lang, t } = useLanguage();
   const [user, setUser] = useState(null);
   const [prayers, setPrayers] = useState([]);
-  const [nextPrayer, setNextPrayer] = useState(null);
   const [journey, setJourney] = useState(null);
   const [loading, setLoading] = useState(true);
 
 
-  // Entrance Animations
-  const fade1 = useRef(new Animated.Value(0)).current;
-  const fade2 = useRef(new Animated.Value(0)).current;
-  const fade3 = useRef(new Animated.Value(0)).current;
-  const fade4 = useRef(new Animated.Value(0)).current;
-
+  // Live clock so the countdown and progress bar stay current.
+  const [now, setNow] = useState(new Date());
   useEffect(() => {
-    Animated.stagger(150, [
-      Animated.timing(fade1, { toValue: 1, duration: 600, useNativeDriver: true }),
-      Animated.timing(fade2, { toValue: 1, duration: 600, useNativeDriver: true }),
-      Animated.timing(fade3, { toValue: 1, duration: 600, useNativeDriver: true }),
-      Animated.timing(fade4, { toValue: 1, duration: 600, useNativeDriver: true }),
-    ]).start();
+    const id = setInterval(() => setNow(new Date()), 30000);
+    return () => clearInterval(id);
   }, []);
+  const nextPrayer = useMemo(() => prayerStatus(prayers, now), [prayers, now]);
+
+  // Header parallax: drifts up and fades as the page scrolls.
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => { scrollY.value = e.contentOffset.y; });
+  const headerStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(scrollY.value, [0, 110], [1, 0], Extrapolation.CLAMP),
+    transform: [{ translateY: interpolate(scrollY.value, [0, 110], [0, -24], Extrapolation.CLAMP) }],
+  }));
+
+  // Bring the current prayer into view in the horizontal strip.
+  const stripRef = useRef(null);
+  const nextIdx = prayers.findIndex(p => p.name === nextPrayer?.name);
+  useEffect(() => {
+    if (nextIdx < 0) return;
+    const id = setTimeout(() => {
+      stripRef.current?.scrollTo({ x: Math.max(0, nextIdx * STRIP_ITEM_WIDTH - 22), animated: true });
+    }, 500);
+    return () => clearTimeout(id);
+  }, [nextIdx]);
 
   const fetchData = async () => {
     try {
@@ -71,30 +112,8 @@ export default function HomeScreen({ T, navigation }) {
           NotificationService.schedulePrayerNotifications(list, lang);
         }
 
-        // Calculate next prayer
-        const now = new Date();
-        const currentMins = now.getHours() * 60 + now.getMinutes();
-        
-        let next = null;
-        for (let p of list) {
-          const [h, m] = p.time.split(':').map(Number);
-          const pMins = h * 60 + m;
-          if (pMins > currentMins) {
-            const diff = pMins - currentMins;
-            const dh = Math.floor(diff / 60);
-            const dm = diff % 60;
-            next = { ...p, in: `${dh}h ${dm}m` };
-            break;
-          }
-        }
-        
-        // If all prayers passed, next is Fajr tomorrow
-        if (!next) {
-          next = { ...list[0], in: 'tomorrow' };
-        }
-
         setPrayers(list);
-        setNextPrayer(next);
+        setNow(new Date());
       }
     } catch (e) {
       console.log('Error fetching prayer times:', e);
@@ -133,39 +152,64 @@ export default function HomeScreen({ T, navigation }) {
   ];
 
   if (loading) {
-    return (
-      <Page T={T}>
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          <ActivityIndicator color={T.accent} />
-        </View>
-      </Page>
-    );
+    return <HomeSkeleton T={T} />;
   }
+
+  const quickActions = [
+    { id: 'Tasbih', icon: 'disc', go: () => navigation.navigate('Tasbih') },
+    { id: 'Circles', icon: 'people', go: () => navigation.navigate('Circles') },
+    { id: 'Qibla', icon: 'compass', go: () => navigation.navigate('Qibla') },
+    { id: 'Saved', icon: 'heart', go: () => navigation.navigate('More', { screen: 'Saved' }) },
+  ];
+
+  const innovations = [
+    { label: 'Alphabet', icon: 'book', color: '#E91E63', route: 'Alphabet' },
+    { label: 'Garden', icon: 'leaf', color: '#4CAF50', route: 'Garden' },
+    { label: 'Compass', icon: 'compass', color: '#2196F3', route: 'Compass' },
+    { label: 'AR Qibla', icon: 'camera', color: '#FF9800', route: 'ARQibla' },
+    { label: 'Planner', icon: 'calendar', color: '#9C27B0', route: 'Planner' },
+  ];
+
+  const curMins = now.getHours() * 60 + now.getMinutes();
 
   return (
     <Page T={T} pad={false} scroll={false}>
-      <ScrollView showsVerticalScrollIndicator={false}>
+      <Animated.ScrollView showsVerticalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={16}>
         {/* Header */}
-        <Animated.View style={[styles.header, { opacity: fade1, transform: [{ translateY: fade1.interpolate({ inputRange:[0,1], outputRange:[10,0] }) }] }]}>
-          <View style={styles.headerTop}>
-            <Text style={[styles.dateText, { color: T.muted }]}>
-              {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
-            </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Search')}>
-               <Ionicons name="search" size={20} color={T.ink} />
-            </TouchableOpacity>
-          </View>
-          <Text style={[styles.greeting, { color: T.ink }]}>{greeting}</Text>
-          <Text style={[styles.subtitle, { color: T.muted }]}>{subtitle}</Text>
-        </Animated.View>
+        <Reveal index={0}>
+          <Animated.View style={[styles.header, headerStyle]}>
+            <View style={styles.headerTop}>
+              <Text style={[styles.dateText, { color: T.muted }]}>
+                {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+              </Text>
+              <PressableScale onPress={() => navigation.navigate('Search')} scaleTo={0.85} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]}>
+                <Ionicons name="search" size={18} color={T.ink} />
+              </PressableScale>
+            </View>
+            <Text style={[styles.greeting, { color: T.ink }]}>{greeting}</Text>
+            <Text style={[styles.subtitle, { color: T.muted }]}>{subtitle}</Text>
+          </Animated.View>
+        </Reveal>
 
-        {/* Hero Card */}
-        <Animated.View style={[styles.heroWrapper, { opacity: fade2, transform: [{ translateY: fade2.interpolate({ inputRange:[0,1], outputRange:[15,0] }) }] }]}>
-          <View style={[styles.heroCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-            <IslamicPattern color={T.accent} opacity={0.12} size={48} />
+        {/* Hero Card — next prayer with live countdown */}
+        <Reveal index={1} style={styles.heroWrapper}>
+          <LinearGradient
+            colors={[T.surface, T.surfaceDeep]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.heroCard, { borderColor: T.hairline }]}
+          >
+            <Drift distance={48} style={styles.patternDrift}>
+              <IslamicPattern color={T.accent} opacity={0.12} size={48} />
+            </Drift>
             <View style={styles.heroContent}>
               <View style={styles.heroTopRow}>
-                <Text style={[styles.label, { color: T.muted }]}>{t('next_prayer')}</Text>
+                <View style={styles.liveRow}>
+                  <Pulse to={1.6} duration={1100}>
+                    <View style={[styles.liveDot, { backgroundColor: T.accent }]} />
+                  </Pulse>
+                  <Text style={[styles.label, { color: T.muted }]}>{t('next_prayer')}</Text>
+                </View>
                 <Text style={[styles.inTime, { color: T.accentDeep }]}>{nextPrayer?.in ? `${t('in')} ${nextPrayer.in}` : 'Upcoming'}</Text>
               </View>
               <View style={styles.heroNameRow}>
@@ -175,163 +219,135 @@ export default function HomeScreen({ T, navigation }) {
               <Text style={[styles.heroSub, { color: T.muted }]}>
                 {nextPrayer?.time || '--:--'} · {user?.city || 'Tunis'}, {user?.country || 'Tunisia'}
               </Text>
+              <ProgressBar progress={nextPrayer?.progress} color={T.accent} track={T.hairlineStrong} style={{ marginTop: 16 }} />
               <Ornament color={T.accent} width={80} style={{ marginTop: 14, opacity: 0.7 }} />
             </View>
-          </View>
-        </Animated.View>
+          </LinearGradient>
+        </Reveal>
 
         {/* Journey Streak Card */}
-
-        <Animated.View style={[styles.heroWrapper, { opacity: fade2, marginTop: 12 }]}>
-          <TouchableOpacity 
-            onPress={() => navigation.navigate('Journey')}
-            style={[styles.journeyCard, { backgroundColor: T.accent }]}
-          >
-             <View style={styles.journeyInfo}>
+        <Reveal index={2} style={[styles.heroWrapper, { marginTop: 12 }]}>
+          <PressableScale onPress={() => navigation.navigate('Journey')} haptic="light">
+            <LinearGradient
+              colors={[T.accent, T.accentDeep]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.journeyCard}
+            >
+              <View style={styles.journeyInfo}>
                 <Text style={styles.journeyLabel}>SPIRITUAL JOURNEY</Text>
-                <Text style={styles.journeyStreak}>{journey?.current_streak || 0} DAY STREAK</Text>
-             </View>
-             <Ionicons name="flame" size={32} color="#fff" />
-             <Ionicons name="chevron-forward" size={18} color="#fff" opacity={0.6} />
-          </TouchableOpacity>
-        </Animated.View>
-
+                <View style={styles.streakRow}>
+                  <CountUp value={journey?.current_streak || 0} style={styles.journeyStreak} />
+                  <Text style={styles.journeyStreak}> DAY STREAK</Text>
+                </View>
+              </View>
+              <Pulse to={1.15} duration={900}>
+                <Ionicons name="flame" size={32} color="#fff" />
+              </Pulse>
+              <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.6)" />
+            </LinearGradient>
+          </PressableScale>
+        </Reveal>
 
         {/* Prayer Strip */}
-        <Animated.View style={[styles.stripWrapper, { opacity: fade2 }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripContent}>
+        <Reveal index={3} style={styles.stripWrapper}>
+          <ScrollView ref={stripRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripContent}>
             {prayers.map((p, i) => {
-              const now = new Date();
-              const [h, m] = p.time.split(':').map(Number);
               const isNow = p.name === nextPrayer?.name;
-              const isPast = (now.getHours() * 60 + now.getMinutes()) > (h * 60 + m);
-              
+              const isPast = !isNow && curMins > toMins(p.time);
               return (
-                <View key={i} style={[styles.stripItem, { 
-                  backgroundColor: isNow ? T.accent : (T.dark ? 'rgba(255,255,255,0.04)' : '#FFF7F1'), 
-                  borderColor: isNow ? 'transparent' : T.hairline 
+                <View key={p.name} style={[styles.stripItem, {
+                  backgroundColor: isNow ? T.accent : (T.dark ? 'rgba(255,255,255,0.04)' : T.surface),
+                  borderColor: isNow ? 'transparent' : T.hairline,
+                  opacity: isPast ? 0.6 : 1,
                 }]}>
                   <Text style={[styles.stripName, { color: isNow ? '#fff' : T.muted }]}>{p.name.toUpperCase()}</Text>
                   <Text style={[styles.stripTime, { color: isNow ? '#fff' : T.ink }]}>{p.time}</Text>
-                  {isPast && !isNow && <Ionicons name="checkmark" size={10} color={T.muted} style={styles.checkIcon} />}
+                  {isPast && <Ionicons name="checkmark" size={10} color={T.muted} style={styles.checkIcon} />}
+                  {isNow && (
+                    <Pulse to={1.5} duration={1000} style={styles.checkIcon}>
+                      <View style={styles.nowDot} />
+                    </Pulse>
+                  )}
                 </View>
               );
             })}
           </ScrollView>
-        </Animated.View>
+        </Reveal>
 
         {/* Ummah Pulse */}
-        <Animated.View style={{ opacity: fade2 }}>
-           <UmmahPulse T={T} t={t} lang={lang} />
-        </Animated.View>
+        <Reveal index={4}>
+          <UmmahPulse T={T} t={t} lang={lang} />
+        </Reveal>
 
         {/* Category Grid */}
-        <Animated.View style={[styles.gridSection, { opacity: fade3, transform: [{ translateY: fade3.interpolate({ inputRange:[0,1], outputRange:[20,0] }) }] }]}>
-          <View style={styles.gridHeader}>
-             <Text style={[styles.gridTitle, { color: T.ink }]}>{t('remembrance')}</Text>
-             <Text style={[styles.gridTitleAr, { color: T.muted }]}>الأذكار</Text>
-          </View>
+        <View style={styles.gridSection}>
+          <Reveal index={5} style={styles.gridHeader}>
+            <Text style={[styles.gridTitle, { color: T.ink }]}>{t('remembrance')}</Text>
+            <Text style={[styles.gridTitleAr, { color: T.muted }]}>الأذكار</Text>
+          </Reveal>
           <View style={styles.grid}>
-            {cats.map(c => (
-              <TouchableOpacity 
-                key={c.id} 
-                onPress={() => navigation.navigate('Azkar', { screen: 'DhikrReader', params: { id: c.id, title: c.en }})} 
-                style={[styles.gridCard, { backgroundColor: T.surface, borderColor: T.hairline }]}
-              >
-                <View style={[styles.gridIconBox, { backgroundColor: T.accent + '20' }]}>
-                   <Ionicons name={c.icon} size={18} color={T.accentDeep} />
-                </View>
-                <Text style={[styles.gridName, { color: T.ink }]}>{c.en}</Text>
-                <Text style={[styles.gridAr, { color: T.muted }]}>{c.ar}</Text>
-                <Text style={[styles.gridCount, { color: T.muted }]}>{c.count}</Text>
-              </TouchableOpacity>
+            {cats.map((c, i) => (
+              <Reveal key={c.id} index={6 + i} delay={50}>
+                <PressableScale
+                  onPress={() => navigation.navigate('Azkar', { screen: 'DhikrReader', params: { id: c.id, title: c.en } })}
+                  style={[styles.gridCard, { backgroundColor: T.surface, borderColor: T.hairline }]}
+                >
+                  <View style={[styles.gridIconBox, { backgroundColor: T.accent + '20' }]}>
+                    <Ionicons name={c.icon} size={18} color={T.accentDeep} />
+                  </View>
+                  <Text style={[styles.gridName, { color: T.ink }]}>{c.en}</Text>
+                  <Text style={[styles.gridAr, { color: T.muted }]}>{c.ar}</Text>
+                  <Text style={[styles.gridCount, { color: T.muted }]}>{c.count}</Text>
+                </PressableScale>
+              </Reveal>
             ))}
           </View>
-        </Animated.View>
+        </View>
 
         {/* Verse of the Day */}
-        <Animated.View style={[styles.verseWrapper, { opacity: fade4, transform: [{ translateY: fade4.interpolate({ inputRange:[0,1], outputRange:[25,0] }) }] }]}>
+        <Reveal index={8} style={styles.verseWrapper}>
           <View style={[styles.verseCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             <Text style={[styles.label, { color: T.muted }]}>{t('verse_of_day')} · 2:286</Text>
             <Text style={[styles.verseAr, { color: T.ink }]}>لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا</Text>
             <Text style={[styles.verseEn, { color: T.muted }]}>"Allah does not burden a soul beyond that it can bear."</Text>
             <Ornament color={T.accent} width={60} style={{ alignSelf: 'center', marginTop: 14, opacity: 0.6 }} />
           </View>
-        </Animated.View>
+        </Reveal>
 
         {/* Innovation Hub */}
-        <Animated.View style={[styles.gridSection, { opacity: fade4, marginTop: 26 }]}>
-           <View style={styles.gridHeader}>
-              <Text style={[styles.gridTitle, { color: T.ink }]}>Innovation Hub</Text>
-              <Ionicons name="flash" size={18} color={T.accent} />
-           </View>
-           <View style={styles.innovationGrid}>
-              <InnovationCard 
-                label="Alphabet" 
-                icon="book" 
-                color="#E91E63" 
-                T={T} 
-                onPress={() => navigation.navigate('Alphabet')} 
-              />
-              <InnovationCard 
-                label="Garden" 
-                icon="leaf" 
-                color="#4CAF50" 
-                T={T} 
-                onPress={() => navigation.navigate('Garden')} 
-              />
-              <InnovationCard 
-                label="Compass" 
-                icon="compass" 
-                color="#2196F3" 
-                T={T} 
-                onPress={() => navigation.navigate('Compass')} 
-              />
-              <InnovationCard 
-                label="AR Qibla" 
-                icon="camera" 
-                color="#FF9800" 
-                T={T} 
-                onPress={() => navigation.navigate('ARQibla')} 
-              />
-              <InnovationCard 
-                label="Planner" 
-                icon="calendar" 
-                color="#9C27B0" 
-                T={T} 
-                onPress={() => navigation.navigate('Planner')} 
-              />
-           </View>
-        </Animated.View>
+        <View style={[styles.gridSection, { marginTop: 26 }]}>
+          <Reveal index={9} style={styles.gridHeader}>
+            <Text style={[styles.gridTitle, { color: T.ink }]}>Innovation Hub</Text>
+            <Ionicons name="flash" size={18} color={T.accent} />
+          </Reveal>
+          <View style={styles.innovationGrid}>
+            {innovations.map((item, i) => (
+              <Reveal key={item.route} index={10 + i} delay={50}>
+                <InnovationCard {...item} T={T} onPress={() => navigation.navigate(item.route)} />
+              </Reveal>
+            ))}
+          </View>
+        </View>
 
         {/* Quick Actions */}
-        <Animated.View style={[styles.actionsRow, { opacity: fade4 }]}>
-          {['Tasbih', 'Circles', 'Qibla', 'Saved'].map((act, i) => (
-            <TouchableOpacity 
-              key={act}
-              onPress={() => {
-                if (act === 'Tasbih') navigation.navigate('Tasbih');
-                else if (act === 'Qibla') navigation.navigate('Qibla');
-                else if (act === 'Circles') navigation.navigate('Circles');
-                else navigation.navigate('More', { screen: 'Saved' });
-              }} 
-              style={[styles.actionBtn, { borderColor: T.hairlineStrong }]}
-            >
-               <Ionicons name={act === 'Tasbih' ? 'disc' : act === 'Qibla' ? 'compass' : act === 'Circles' ? 'people' : 'heart'} size={18} color={T.ink} />
-               <Text style={[styles.actionText, { color: T.ink }]}>{act}</Text>
-            </TouchableOpacity>
+        <Reveal index={12} style={styles.actionsRow}>
+          {quickActions.map(act => (
+            <PressableScale key={act.id} onPress={act.go} style={[styles.actionBtn, { borderColor: T.hairlineStrong }]} containerStyle={{ flex: 1 }}>
+              <Ionicons name={act.icon} size={18} color={T.ink} />
+              <Text style={[styles.actionText, { color: T.ink }]}>{act.id}</Text>
+            </PressableScale>
           ))}
-
-        </Animated.View>
+        </Reveal>
         <View style={{ height: 40 }} />
-      </ScrollView>
+      </Animated.ScrollView>
     </Page>
   );
 }
 
 function InnovationCard({ label, icon, color, T, onPress }) {
   return (
-    <TouchableOpacity 
+    <PressableScale
       onPress={onPress}
       style={[styles.innovCard, { backgroundColor: T.surface, borderColor: T.hairline }]}
     >
@@ -339,12 +355,42 @@ function InnovationCard({ label, icon, color, T, onPress }) {
         <Ionicons name={icon} size={20} color={color} />
       </View>
       <Text style={[styles.innovLabel, { color: T.ink }]}>{label}</Text>
-    </TouchableOpacity>
+    </PressableScale>
+  );
+}
+
+// Shape of the real screen, shown while data loads instead of a bare spinner.
+function HomeSkeleton({ T }) {
+  const c = T.dark ? 'rgba(255,255,255,0.07)' : T.surfaceDeep;
+  return (
+    <Page T={T} pad={false} scroll={false}>
+      <View style={styles.header}>
+        <Skeleton width={140} height={12} color={c} />
+        <Skeleton width={220} height={30} color={c} style={{ marginTop: 12 }} />
+        <Skeleton width={160} height={14} color={c} style={{ marginTop: 8 }} />
+      </View>
+      <View style={styles.heroWrapper}>
+        <Skeleton height={170} radius={22} color={c} />
+        <Skeleton height={76} radius={22} color={c} style={{ marginTop: 12 }} />
+      </View>
+      <View style={[styles.stripContent, { flexDirection: 'row', marginTop: 18 }]}>
+        {[0, 1, 2, 3, 4].map(i => <Skeleton key={i} width={70} height={52} radius={14} color={c} />)}
+      </View>
+      <View style={[styles.gridSection, styles.grid]}>
+        {[0, 1, 2, 3].map(i => <Skeleton key={i} width={(width - 54) / 2} height={112} radius={18} color={c} />)}
+      </View>
+    </Page>
   );
 }
 
 const styles = StyleSheet.create({
   header: { paddingHorizontal: 22, marginTop: 20 },
+  iconBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  patternDrift: { position: 'absolute', top: -48, left: -48, right: 0, bottom: 0 },
+  liveRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  liveDot: { width: 6, height: 6, borderRadius: 3 },
+  streakRow: { flexDirection: 'row', alignItems: 'baseline' },
+  nowDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' },
   headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dateText: { fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', fontWeight: '600' },
   greeting: { fontSize: 32, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif', marginTop: 4 },
@@ -361,6 +407,7 @@ const styles = StyleSheet.create({
   heroSub: { fontSize: 13, letterSpacing: 0.4, marginTop: 6 },
   journeyCard: {
     borderRadius: 22,
+    overflow: 'hidden',
     padding: 22,
     flexDirection: 'row',
     alignItems: 'center',

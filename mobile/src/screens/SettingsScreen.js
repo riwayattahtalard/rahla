@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Platform, TouchableOpacity, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList } from 'react-native';
+import { View, Text, StyleSheet, Platform, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -114,14 +116,14 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
   };
 
   const renderSelector = (title, data, onSelect, visible, setVisible) => (
-    <Modal visible={visible} animationType="slide" transparent={true}>
+    <Modal visible={visible} animationType="fade" transparent={true}>
       <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-        <View style={[styles.modalContent, { backgroundColor: T.page }]}>
+        <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
           <View style={styles.modalHeader}>
             <Text style={[styles.modalTitle, { color: T.ink }]}>Select {title}</Text>
-            <TouchableOpacity onPress={() => { setVisible(false); setSearch(''); }}>
+            <Touchable onPress={() => { setVisible(false); setSearch(''); }}>
               <Ionicons name="close" size={24} color={T.ink} />
-            </TouchableOpacity>
+            </Touchable>
           </View>
           <View style={[styles.searchBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             <Ionicons name="search" size={16} color={T.muted} />
@@ -137,7 +139,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             data={data.filter(item => item.toLowerCase().includes(search.toLowerCase()))}
             keyExtractor={(it) => it}
             renderItem={({ item }) => (
-              <TouchableOpacity 
+              <Touchable 
                 onPress={() => onSelect(item)}
                 style={[styles.listItem, { borderBottomColor: T.hairline }]}
               >
@@ -145,10 +147,10 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 {(country === item || city === item) && (
                   <Ionicons name="checkmark" size={20} color={T.accent} />
                 )}
-              </TouchableOpacity>
+              </Touchable>
             )}
           />
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -174,8 +176,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Profile Section */}
-        <View style={styles.section}>
-          <TouchableOpacity 
+        <Reveal index={0} delay={70} style={styles.section}>
+          <Touchable 
             onPress={() => navigation.navigate('Profile')}
             style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, flexDirection: 'row', alignItems: 'center', gap: 16 }]}
           >
@@ -187,18 +189,18 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 <Text style={[styles.profileSub, { color: T.muted }]}>View your journey, badges & stats</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={T.muted} />
-          </TouchableOpacity>
-        </View>
+          </Touchable>
+        </Reveal>
 
         {/* App Configuration Block */}
-        <View style={styles.section}>
+        <Reveal index={1} delay={70} style={styles.section}>
           <Text style={[styles.label, { color: T.muted }]}>APP CONFIGURATION</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             
             {/* Location */}
             <View style={{ marginBottom: 20 }}>
                 <Text style={[styles.innerLabel, { color: T.muted }]}>PRAYER LOCATION</Text>
-                <TouchableOpacity 
+                <Touchable 
                 onPress={() => setShowCountryModal(true)} 
                 style={[styles.selectorBtn, { borderColor: T.hairlineStrong, marginBottom: 8 }]}
                 >
@@ -209,9 +211,9 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                     </Text>
                 </View>
                 <Ionicons name="chevron-down" size={16} color={T.muted} />
-                </TouchableOpacity>
+                </Touchable>
 
-                <TouchableOpacity 
+                <Touchable 
                 onPress={() => country ? setShowCityModal(true) : Alert.alert('Selection Required', 'Please select a country first.')} 
                 style={[styles.selectorBtn, { borderColor: T.hairlineStrong, opacity: country ? 1 : 0.5, marginBottom: 12 }]}
                 >
@@ -222,15 +224,15 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                     </Text>
                 </View>
                 <Ionicons name="chevron-down" size={16} color={T.muted} />
-                </TouchableOpacity>
+                </Touchable>
 
-                <TouchableOpacity 
+                <Touchable 
                 onPress={handleSave} 
                 disabled={saving}
                 style={[styles.saveBtn, { backgroundColor: T.accent }]}
                 >
                 {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Update Location</Text>}
-                </TouchableOpacity>
+                </Touchable>
             </View>
 
             {/* Language */}
@@ -242,7 +244,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                     { k: 'fr', label: 'Français' },
                     { k: 'ar', label: 'العربية' },
                 ].map(l => (
-                    <TouchableOpacity 
+                    <Touchable 
                     key={l.k} 
                     onPress={() => changeLanguage(l.k)} 
                     style={[
@@ -256,7 +258,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                     ]}>
                         {l.label}
                     </Text>
-                    </TouchableOpacity>
+                    </Touchable>
                 ))}
                 </View>
             </View>
@@ -266,7 +268,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 <Text style={[styles.innerLabel, { color: T.muted }]}>VISUAL THEME</Text>
                 <View style={styles.themeRow}>
                 {themes.map(t => (
-                    <TouchableOpacity key={t.k} onPress={() => setThemeKey(t.k)} style={styles.themeItem}>
+                    <Touchable key={t.k} onPress={() => setThemeKey(t.k)} style={styles.themeItem}>
                     <View style={[
                         styles.colorCircle, 
                         { backgroundColor: t.color, borderColor: themeKey === t.k ? T.accent : 'transparent' }
@@ -274,15 +276,15 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                     <Text style={[styles.themeName, { color: themeKey === t.k ? T.ink : T.muted, fontWeight: themeKey === t.k ? '600' : '500' }]}>
                         {t.k.charAt(0).toUpperCase() + t.k.slice(1)}
                     </Text>
-                    </TouchableOpacity>
+                    </Touchable>
                 ))}
                 </View>
             </View>
           </View>
-        </View>
+        </Reveal>
 
         {/* Spiritual Ecosystem */}
-        <View style={styles.section}>
+        <Reveal index={2} delay={70} style={styles.section}>
           <Text style={[styles.label, { color: T.muted }]}>SPIRITUAL ECOSYSTEM</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
             {[
@@ -292,17 +294,17 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               { label: 'Monthly Recap', icon: 'calendar-outline', to: 'MonthlyRecap' },
               { label: 'Audio Insights', icon: 'stats-chart-outline', to: 'AudioStats' },
             ].map((it, i) => (
-              <TouchableOpacity key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
+              <Touchable key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
                 <Ionicons name={it.icon} size={20} color={T.accentDeep} />
                 <Text style={[styles.rowLabel, { color: T.ink }]}>{it.label}</Text>
                 <Ionicons name="chevron-forward" size={16} color={T.muted} />
-              </TouchableOpacity>
+              </Touchable>
             ))}
           </View>
-        </View>
+        </Reveal>
 
         {/* Utilities */}
-        <View style={styles.section}>
+        <Reveal index={3} delay={70} style={styles.section}>
           <Text style={[styles.label, { color: T.muted }]}>UTILITIES</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
             {[
@@ -311,23 +313,23 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               { label: 'Saved Items', icon: 'heart-outline', to: 'Saved' },
               { label: 'About Quran', icon: 'information-circle-outline' },
             ].map((it, i) => (
-              <TouchableOpacity key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
+              <Touchable key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
                 <Ionicons name={it.icon} size={20} color={T.accentDeep} />
                 <Text style={[styles.rowLabel, { color: T.ink }]}>{it.label}</Text>
                 <Ionicons name="chevron-forward" size={16} color={T.muted} />
-              </TouchableOpacity>
+              </Touchable>
             ))}
           </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.section}>
-          <TouchableOpacity 
+        <Reveal index={4} delay={70} style={styles.section}>
+          <Touchable 
             onPress={handleLogout}
             style={[styles.box, { backgroundColor: T.surface, borderColor: '#ff4d4d', alignItems: 'center', marginTop: 10 }]}
           >
             <Text style={{ color: '#ff4d4d', fontWeight: '700', letterSpacing: 1 }}>SIGN OUT</Text>
-          </TouchableOpacity>
-        </View>
+          </Touchable>
+        </Reveal>
 
         <View style={styles.footer}>
           <Text style={[styles.footerAr, { color: T.accentDeep }]}>اللّٰهم تقبّل منّا</Text>

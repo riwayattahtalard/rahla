@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, FlatList, Modal, TextInput, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, FlatList, Modal, TextInput, ActivityIndicator } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { Touchable, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -61,8 +63,8 @@ export default function PlannerScreen({ T, navigation }) {
     }
   };
 
-  const renderHabit = ({ item }) => (
-    <View style={[styles.habitCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+  const renderHabit = ({ item, index }) => (
+    <Reveal index={index} delay={60} style={[styles.habitCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
       <View style={[styles.habitIcon, { backgroundColor: item.color + '15' }]}>
         <Ionicons name={item.icon || 'star'} size={20} color={item.color} />
       </View>
@@ -70,25 +72,27 @@ export default function PlannerScreen({ T, navigation }) {
         <Text style={[styles.habitTitle, { color: T.ink }]}>{item.title}</Text>
         <Text style={[styles.habitSub, { color: T.muted }]}>{item.goal_value} {item.unit} / {item.frequency}</Text>
       </View>
-      <TouchableOpacity 
+      <Touchable 
         onPress={() => handleLogProgress(item.id)}
+        haptic
+        scaleTo={0.85}
         style={[styles.logBtn, { backgroundColor: T.accent }]}
       >
         <Ionicons name="add" size={20} color="#fff" />
-      </TouchableOpacity>
-    </View>
+      </Touchable>
+    </Reveal>
   );
 
   return (
     <Page T={T} scroll={false}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
+        <Touchable onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={T.ink} />
-        </TouchableOpacity>
+        </Touchable>
         <Text style={[styles.title, { color: T.ink }]}>Spiritual Planner</Text>
-        <TouchableOpacity onPress={() => setModalVisible(true)}>
+        <Touchable onPress={() => setModalVisible(true)}>
           <Ionicons name="add-circle" size={28} color={T.accent} />
-        </TouchableOpacity>
+        </Touchable>
       </View>
 
       {loading ? (
@@ -103,17 +107,17 @@ export default function PlannerScreen({ T, navigation }) {
             <View style={styles.empty}>
               <Ionicons name="calendar-outline" size={64} color={T.muted} />
               <Text style={[styles.emptyText, { color: T.muted }]}>No habits set yet.</Text>
-              <TouchableOpacity onPress={() => setModalVisible(true)} style={[styles.createBtn, { backgroundColor: T.accent }]}>
+              <Touchable onPress={() => setModalVisible(true)} style={[styles.createBtn, { backgroundColor: T.accent }]}>
                 <Text style={styles.createBtnText}>Create First Habit</Text>
-              </TouchableOpacity>
+              </Touchable>
             </View>
           }
         />
       )}
 
-      <Modal visible={modalVisible} animationType="slide" transparent>
+      <Modal visible={modalVisible} animationType="fade" transparent>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: T.surface }]}>
+          <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.surface }]}>
             <Text style={[styles.modalTitle, { color: T.ink }]}>New Habit</Text>
             
             <TextInput
@@ -141,14 +145,14 @@ export default function PlannerScreen({ T, navigation }) {
             </View>
 
             <View style={styles.modalActions}>
-              <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.cancelBtn}>
+              <Touchable onPress={() => setModalVisible(false)} style={styles.cancelBtn}>
                 <Text style={{ color: T.muted }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={handleAddHabit} style={[styles.saveBtn, { backgroundColor: T.accent }]}>
+              </Touchable>
+              <Touchable onPress={handleAddHabit} style={[styles.saveBtn, { backgroundColor: T.accent }]}>
                 <Text style={{ color: '#fff', fontWeight: '700' }}>Save Habit</Text>
-              </TouchableOpacity>
+              </Touchable>
             </View>
-          </View>
+          </Animated.View>
         </View>
       </Modal>
     </Page>

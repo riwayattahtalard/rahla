@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, Animated, Alert } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, Platform, Alert } from 'react-native';
+import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
+import { Pulse } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line, Text as SvgText, G, Path } from 'react-native-svg';
@@ -12,7 +14,13 @@ export default function QiblaScreen({ T }) {
   const [heading, setHeading] = useState(0); // Qibla Bearing (Degrees from North)
   const [current, setCurrent] = useState(0); // Device Orientation (Degrees from North)
   const [location, setLocation] = useState(null);
-  const [subscription, setSubscription] = useState(null);
+  const subscription = useRef(null);
+
+  // Continuous (unwrapped) dial angle so crossing 359°→0° doesn't spin the
+  // dial all the way round; the spring smooths the 10 Hz sensor steps.
+  const dial = useSharedValue(0);
+  const unwrapped = useRef(null);
+  const dialStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${dial.value}deg` }] }));
 
   useEffect(() => {
     (async () => {
@@ -33,20 +41,24 @@ export default function QiblaScreen({ T }) {
   }, []);
 
   const _subscribe = () => {
-    setSubscription(
-      Magnetometer.addListener(data => {
-        let angle = Math.atan2(data.y, data.x) * (180 / Math.PI);
-        // Correcting for magnetometer orientation
-        angle = (angle + 360) % 360;
-        setCurrent(angle);
-      })
-    );
+    subscription.current = Magnetometer.addListener(data => {
+      let angle = Math.atan2(data.y, data.x) * (180 / Math.PI);
+      // Correcting for magnetometer orientation
+      angle = (angle + 360) % 360;
+      setCurrent(angle);
+
+      if (unwrapped.current === null) unwrapped.current = angle;
+      else unwrapped.current += ((angle - (unwrapped.current % 360) + 540) % 360) - 180;
+      dial.value = withSpring(-unwrapped.current, { damping: 20, stiffness: 90, mass: 0.6 });
+    });
     Magnetometer.setUpdateInterval(100);
   };
 
+  // Uses a ref: the old version read `subscription` state captured at mount
+  // (always null), so the magnetometer listener was never removed.
   const _unsubscribe = () => {
-    subscription && subscription.remove();
-    setSubscription(null);
+    subscription.current?.remove();
+    subscription.current = null;
   };
 
   const calculateQibla = (lat, lon) => {
@@ -66,11 +78,17 @@ export default function QiblaScreen({ T }) {
   const diff = ((heading - current + 360) % 360);
   const aligned = diff < 5 || diff > 355;
 
+  const alignP = useSharedValue(0);
   useEffect(() => {
+    alignP.value = withTiming(aligned ? 1 : 0, { duration: 300 });
     if (aligned) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
   }, [aligned]);
+  const kaabaStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(alignP.value, [0, 1], [T.surface, T.accent]),
+    transform: [{ scale: 1 + alignP.value * 0.08 }],
+  }), [T.surface, T.accent]);
 
 
   return (
@@ -89,7 +107,7 @@ export default function QiblaScreen({ T }) {
       {/* Compass */}
       <View style={styles.compassWrapper}>
         <View style={styles.compassContainer}>
-          <Animated.View style={{ transform: [{ rotate: `${-current}deg` }] }}>
+          <Animated.View style={dialStyle}>
             <Svg width="300" height="300" viewBox="0 0 300 300">
               <Circle cx="150" cy="150" r="140" fill="none" stroke={T.hairlineStrong} strokeWidth="1" />
               <Circle cx="150" cy="150" r="118" fill="none" stroke={T.hairline} strokeWidth="1" />
@@ -120,14 +138,20 @@ export default function QiblaScreen({ T }) {
             </Svg>
           </Animated.View>
 
+          {/* Glow while aligned */}
+          {aligned && (
+            <Pulse to={1.25} duration={900} style={[styles.kaabaHalo, { backgroundColor: T.accent }]} />
+          )}
+
           {/* Center Kaaba */}
-          <View style={[
-            styles.kaabaBox, 
-            { backgroundColor: aligned ? T.accent : T.surface, borderColor: T.hairlineStrong, shadowColor: T.accent }
+          <Animated.View style={[
+            styles.kaabaBox,
+            { borderColor: T.hairlineStrong, shadowColor: T.accent },
+            kaabaStyle,
           ]}>
             <Text style={[styles.kaabaAr, { color: aligned ? '#fff' : T.ink }]}>الكعبة</Text>
             <Text style={[styles.kaabaEn, { color: aligned ? 'rgba(255,255,255,0.7)' : T.muted }]}>MECCA</Text>
-          </View>
+          </Animated.View>
 
           {/* Top Needle */}
           <View style={[styles.needle, { borderTopColor: T.ink }]} />
@@ -192,6 +216,13 @@ const styles = StyleSheet.create({
     height: 300,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  kaabaHalo: {
+    position: 'absolute',
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    opacity: 0.25,
   },
   kaabaBox: {
     position: 'absolute',

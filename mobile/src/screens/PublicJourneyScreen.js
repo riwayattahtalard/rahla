@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, ActivityIndicator, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform, ActivityIndicator, Dimensions } from 'react-native';
+import { Touchable, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -49,9 +50,9 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
         <View style={styles.errorContainer}>
            <Ionicons name="lock-closed" size={64} color={T.muted} />
            <Text style={[styles.errorText, { color: T.ink }]}>{error}</Text>
-           <TouchableOpacity onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: T.accent }]}>
+           <Touchable onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: T.accent }]}>
               <Text style={{ color: '#fff', fontWeight: '700' }}>GO BACK</Text>
-           </TouchableOpacity>
+           </Touchable>
         </View>
       </Page>
     );
@@ -62,9 +63,9 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerBack}>
+          <Touchable onPress={() => navigation.goBack()} style={styles.headerBack}>
             <Ionicons name="arrow-back" size={24} color={T.ink} />
-          </TouchableOpacity>
+          </Touchable>
           <Text style={[styles.title, { color: T.ink }]}>Spiritual Journey</Text>
           <Text style={[styles.subtitle, { color: T.muted }]}>Viewing community member's progress</Text>
         </View>
@@ -79,26 +80,26 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
         </View>
 
         {/* Progress Grid */}
-        <View style={styles.statsRow}>
+        <Reveal index={0} delay={70} style={styles.statsRow}>
           <View style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             <Ionicons name="book" size={20} color={T.accent} />
             <Text style={[styles.statBoxVal, { color: T.ink }]}>{Math.round(journey?.completion_pct || 0)}%</Text>
             <Text style={[styles.statBoxLabel, { color: T.muted }]}>Quran Completion</Text>
           </View>
-        </View>
+        </Reveal>
 
         {/* Heatmap */}
-        <View style={styles.section}>
+        <Reveal index={1} delay={70} style={styles.section}>
           <SpiritualHeatmap data={journey?.activity_heatmap || []} T={T} />
-        </View>
+        </Reveal>
 
         {/* Advanced Analytics */}
-        <View style={styles.section}>
+        <Reveal index={2} delay={70} style={styles.section}>
           <SpiritualAnalytics journey={journey} T={T} />
-        </View>
+        </Reveal>
 
         {/* Badges */}
-        <View style={styles.section}>
+        <Reveal index={3} delay={70} style={styles.section}>
           <Text style={[styles.sectionTitle, { color: T.ink }]}>EARNED MILESTONES</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.badgesRow}>
             {journey?.badges?.map((badge, i) => (
@@ -110,7 +111,7 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
               </View>
             ))}
           </ScrollView>
-        </View>
+        </Reveal>
 
         <View style={{ height: 100 }} />
       </ScrollView>

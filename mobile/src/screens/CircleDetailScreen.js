@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Share, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Share, Alert } from 'react-native';
+import { Touchable, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -18,11 +19,11 @@ export default function CircleDetailScreen({ T, route, navigation }) {
       case 'gold': return { accent: '#FFD700', bg: '#1A1A1A', card: '#2A2A2A' };
       case 'emerald': return { accent: '#50C878', bg: '#0A1A0A', card: '#1A2A1A' };
       case 'rose': return { accent: '#FF007F', bg: '#1A0A10', card: '#2A1A20' };
-      default: return { accent: T.accent, bg: T.background, card: T.surface };
+      default: return { accent: T.accent, bg: T.page, card: T.surface };
     }
   };
 
-  const theme = data?.circle?.theme ? getThemeColors(data.circle.theme) : { accent: T.accent, bg: T.background, card: T.surface };
+  const theme = data?.circle?.theme ? getThemeColors(data.circle.theme) : { accent: T.accent, bg: T.page, card: T.surface };
 
   const [analytics, setAnalytics] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -103,16 +104,16 @@ export default function CircleDetailScreen({ T, route, navigation }) {
   return (
     <Page T={T} pad={false}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
+        <Touchable onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={T.ink} />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={handleLeave}>
+        </Touchable>
+        <Touchable onPress={handleLeave}>
           <Text style={{ color: '#FF4444', fontWeight: '600' }}>Leave</Text>
-        </TouchableOpacity>
+        </Touchable>
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
+        <Reveal index={0} delay={70} style={styles.hero}>
           <View style={[styles.avatar, { backgroundColor: T.accent + '20' }]}>
             <Text style={[styles.avatarText, { color: T.accent }]}>{data.circle.name[0].toUpperCase()}</Text>
           </View>
@@ -132,19 +133,19 @@ export default function CircleDetailScreen({ T, route, navigation }) {
           )}
 
           
-          <TouchableOpacity onPress={onShare} style={[styles.inviteCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+          <Touchable onPress={onShare} style={[styles.inviteCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             <View>
               <Text style={[styles.inviteLabel, { color: T.muted }]}>INVITE CODE</Text>
               <Text style={[styles.inviteCode, { color: T.accentDeep }]}>{data.circle.invite_code}</Text>
             </View>
             <Ionicons name="share-outline" size={24} color={T.accent} />
-          </TouchableOpacity>
-        </View>
+          </Touchable>
+        </Reveal>
 
         {/* Shared Circle Goals */}
         {(goals && goals.length > 0) && (
 
-          <View style={styles.section}>
+          <Reveal index={1} delay={70} style={styles.section}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>COMMUNAL GOALS</Text>
             {goals.map((g, i) => (
               <View key={i} style={[styles.sharedGoalCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
@@ -186,7 +187,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                  )}
               </View>
             ))}
-          </View>
+          </Reveal>
         )}
 
 
@@ -194,7 +195,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
 
         {/* You vs Group Chart */}
         {analytics && (
-          <View style={styles.section}>
+          <Reveal index={2} delay={70} style={styles.section}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>YOU VS GROUP AVERAGE</Text>
             <LineChart
               data={{
@@ -229,11 +230,11 @@ export default function CircleDetailScreen({ T, route, navigation }) {
               bezier
               style={{ marginVertical: 8, borderRadius: 16 }}
             />
-          </View>
+          </Reveal>
         )}
 
         {/* Social Activity Feed */}
-        <View style={styles.section}>
+        <Reveal index={3} delay={70} style={styles.section}>
           <Text style={[styles.sectionTitle, { color: T.ink }]}>CIRCLE ACTIVITY</Text>
           <View style={styles.activityFeed}>
              {(!activities || activities.length === 0) ? (
@@ -263,11 +264,11 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                ))
              )}
           </View>
-        </View>
+        </Reveal>
 
         {/* Goal Achievers Leaderboard */}
         {analytics?.goal_leaderboard?.length > 0 && (
-          <View style={styles.section}>
+          <Reveal index={4} delay={70} style={styles.section}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>GOAL ACHIEVERS</Text>
             {analytics.goal_leaderboard.map((entry, idx) => (
                <View key={idx} style={[styles.memberItem, { borderBottomColor: T.hairline }]}>
@@ -283,16 +284,16 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                   </View>
                </View>
             ))}
-          </View>
+          </Reveal>
         )}
 
         {/* Shared Reflection Space */}
-        <View style={styles.section}>
+        <Reveal index={5} delay={70} style={styles.section}>
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>REFLECTIONS</Text>
-            <TouchableOpacity onPress={() => {/* Show Reflection Modal */}}>
+            <Touchable onPress={() => {/* Show Reflection Modal */}}>
               <Ionicons name="add-circle" size={24} color={T.accent} />
-            </TouchableOpacity>
+            </Touchable>
           </View>
           
           {(!reflections || reflections.length === 0) ? (
@@ -311,17 +312,17 @@ export default function CircleDetailScreen({ T, route, navigation }) {
               ))}
             </View>
           )}
-        </View>
+        </Reveal>
 
 
-        <View style={styles.section}>
+        <Reveal index={6} delay={70} style={styles.section}>
 
           <Text style={[styles.sectionTitle, { color: T.ink }]}>LEADERBOARD</Text>
           {data.leaderboard?.length === 0 ? (
             <Text style={[styles.emptyText, { color: T.muted }]}>No activity yet.</Text>
           ) : (
             data.leaderboard.map((member, idx) => (
-                <TouchableOpacity 
+                <Touchable 
                   key={member.user_id} 
                   style={[styles.memberItem, { borderBottomColor: T.hairline }]}
                   onPress={() => navigation.navigate('PublicJourney', { userID: member.user_id })}
@@ -336,11 +337,11 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                   <View style={styles.memberProgress}>
                      <Text style={[styles.progressVal, { color: T.accentDeep }]}>{Math.round(member.completion_pct)}%</Text>
                   </View>
-                </TouchableOpacity>
+                </Touchable>
 
             ))
           )}
-        </View>
+        </Reveal>
 
         <View style={{ height: 100 }} />
       </ScrollView>

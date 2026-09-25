@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Platform, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TextInput, Platform, Alert, ActivityIndicator } from 'react-native';
+import { Touchable } from '../components/motion';
 import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
@@ -63,9 +64,9 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
     <AuthShell T={T}>
       {/* Header code ... */}
       <View style={styles.stepHeader}>
-        <TouchableOpacity onPress={navigateBack} style={styles.backBtn}>
+        <Touchable onPress={navigateBack} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={20} color={T.ink} />
-        </TouchableOpacity>
+        </Touchable>
         <View style={styles.progressContainer}>
           {Array.from({ length: stepTotal }).map((_, i) => (
             <View key={i} style={[
@@ -89,13 +90,13 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
 
           <Field T={T} label="Email" type="email" placeholder="you@example.com" value={email} onChangeText={setEmail} />
 
-          <TouchableOpacity 
+          <Touchable 
             onPress={handleRequestToken} 
             disabled={loading}
             style={[styles.mainBtn, { backgroundColor: T.ink, opacity: loading ? 0.7 : 1 }]}
           >
             {loading ? <ActivityIndicator color={T.page} /> : <Text style={[styles.mainBtnText, { color: T.page }]}>SEND RESET TOKEN</Text>}
-          </TouchableOpacity>
+          </Touchable>
         </View>
       )}
 
@@ -109,9 +110,9 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
 
           <Field T={T} label="Reset Token" placeholder="Enter token" value={token} onChangeText={setToken} />
 
-          <TouchableOpacity onPress={() => setStep(3)} style={[styles.mainBtn, { backgroundColor: T.ink }]}>
+          <Touchable onPress={() => setStep(3)} style={[styles.mainBtn, { backgroundColor: T.ink }]}>
             <Text style={[styles.mainBtnText, { color: T.page }]}>CONTINUE</Text>
-          </TouchableOpacity>
+          </Touchable>
         </View>
       )}
 
@@ -131,11 +132,11 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
               onChangeText={setNewPassword}
               secureTextEntry={!showPassword}
               trailing={
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                <Touchable onPress={() => setShowPassword(!showPassword)}>
                   <Text style={{ fontSize: 11, color: T.accent, fontWeight: '600' }}>
                     {showPassword ? 'Hide' : 'Show'}
                   </Text>
-                </TouchableOpacity>
+                </Touchable>
               }
             />
             <Field 
@@ -149,13 +150,13 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
             />
           </View>
 
-          <TouchableOpacity 
+          <Touchable 
             onPress={handleResetPassword}
             disabled={loading}
             style={[styles.mainBtn, { backgroundColor: T.ink, opacity: loading ? 0.7 : 1 }]}
           >
             {loading ? <ActivityIndicator color={T.page} /> : <Text style={[styles.mainBtnText, { color: T.page }]}>RESET PASSWORD</Text>}
-          </TouchableOpacity>
+          </Touchable>
         </View>
       )}
 
@@ -171,18 +172,18 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
           </Text>
           <Text style={[styles.arabicText, { color: T.accentDeep }]}>الحَمْدُ لِلَّه</Text>
 
-          <TouchableOpacity onPress={() => navigation.navigate('Login')} style={[styles.mainBtn, { backgroundColor: T.ink, marginTop: 32 }]}>
+          <Touchable onPress={() => navigation.navigate('Login')} style={[styles.mainBtn, { backgroundColor: T.ink, marginTop: 32 }]}>
             <Text style={[styles.mainBtnText, { color: T.page }]}>CONTINUE TO SIGN IN</Text>
-          </TouchableOpacity>
+          </Touchable>
         </View>
       )}
 
       {step < 4 && (
-        <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.backToLogin}>
+        <Touchable onPress={() => navigation.navigate('Login')} style={styles.backToLogin}>
            <Text style={[styles.backText, { color: T.muted }]}>
              Remembered it? <Text style={{ color: T.accentDeep, fontWeight: '600' }}>Back to sign in</Text>
            </Text>
-        </TouchableOpacity>
+        </Touchable>
       )}
     </AuthShell>
   );

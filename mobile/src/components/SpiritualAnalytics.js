@@ -123,7 +123,7 @@ export default function SpiritualAnalytics({ journey, T }) {
             absolute
           />
         ) : (
-          <View style={[styles.emptyChart, { backgroundColor: T.background + '40' }]}>
+          <View style={[styles.emptyChart, { backgroundColor: T.page + '40' }]}>
             <Text style={{ color: T.muted, fontSize: 12 }}>Explore more Surahs to see your themes</Text>
           </View>
         )}

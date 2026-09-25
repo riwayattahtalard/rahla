@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, Platform, TouchableOpacity, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, Platform, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { Touchable, Reveal } from '../components/motion';
 import * as Haptics from 'expo-haptics';
 import { Page } from '../theme';
 
@@ -129,9 +130,9 @@ export default function PrayerTimesScreen({ T }) {
           </Text>
           <Text style={[styles.hijriText, { color: T.muted }]}>{hijri}</Text>
         </View>
-        <TouchableOpacity onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); fetchData(); }} style={[styles.todayBtn, { borderColor: T.hairlineStrong }]}>
+        <Touchable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); fetchData(); }} style={[styles.todayBtn, { borderColor: T.hairlineStrong }]}>
           <Text style={[styles.todayText, { color: T.ink }]}>Refresh</Text>
-        </TouchableOpacity>
+        </Touchable>
       </View>
 
 
@@ -144,7 +145,7 @@ export default function PrayerTimesScreen({ T }) {
           const isPast = (now.getHours() * 60 + now.getMinutes()) > (h * 60 + m);
           
           return (
-            <View key={p.en} style={[styles.item, i < prayers.length - 1 && { borderBottomColor: T.hairline }, p.nonFard && { opacity: 0.6 }]}>
+            <Reveal key={p.en} index={i} delay={60} style={[styles.item, i < prayers.length - 1 && { borderBottomColor: T.hairline }, p.nonFard && { opacity: 0.6 }]}>
               <View style={[styles.iconBox, { backgroundColor: (T.dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)') }]}>
                 <Ionicons name={p.icon} size={20} color={T.accentDeep} />
               </View>
@@ -158,7 +159,7 @@ export default function PrayerTimesScreen({ T }) {
               {isPast && (
                 <Ionicons name="checkmark" size={14} color={T.muted} style={{ marginLeft: 8 }} />
               )}
-            </View>
+            </Reveal>
           );
         })}
         <View style={{ height: 40 }} />
@@ -166,7 +167,7 @@ export default function PrayerTimesScreen({ T }) {
 
       {/* Reminder Bar */}
       <View style={styles.reminderWrapper}>
-        <TouchableOpacity 
+        <Touchable 
           onPress={toggleReminders}
           activeOpacity={0.8}
           style={[styles.reminderBox, { backgroundColor: T.surface, borderColor: T.hairline }]}
@@ -178,7 +179,7 @@ export default function PrayerTimesScreen({ T }) {
           <Text style={[styles.onLabel, { color: remindersEnabled ? T.accent : T.muted }]}>
             {remindersEnabled ? 'ON' : 'OFF'}
           </Text>
-        </TouchableOpacity>
+        </Touchable>
       </View>
     </Page>
   );

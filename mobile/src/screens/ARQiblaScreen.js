@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions, Animated, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Animated } from 'react-native';
+import { Touchable } from '../components/motion';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Magnetometer } from 'expo-sensors';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,9 +39,9 @@ export default function ARQiblaScreen({ navigation, T }) {
         <View style={styles.overlay}>
           {/* Header */}
           <View style={styles.header}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
                 <Ionicons name="arrow-back" size={24} color="#fff" />
-            </TouchableOpacity>
+            </Touchable>
             <Text style={styles.headerTitle}>AR Kaaba Vision</Text>
           </View>
 

@@ -1,5 +1,7 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native';
+import React, { useEffect } from 'react';
+import { View, Text, StyleSheet, ActivityIndicator, Platform } from 'react-native';
+import Animated, { Easing, SlideInDown, SlideOutDown, cancelAnimation, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudio } from '../context/AudioContext';
 
@@ -14,9 +16,9 @@ export default function AudioPlayerBar({ T }) {
   if (!currentTrack && !isLoading) return null;
 
   return (
-    <View style={styles.audioBarWrapper}>
+    <Animated.View entering={SlideInDown.springify().damping(18)} exiting={SlideOutDown.duration(220)} style={styles.audioBarWrapper}>
       <View style={[styles.audioBar, { backgroundColor: T.ink }]}>
-        <TouchableOpacity 
+        <Touchable 
           onPress={togglePlayback} 
           disabled={isLoading}
           style={[styles.playBtn, { backgroundColor: T.accent }]}
@@ -26,8 +28,10 @@ export default function AudioPlayerBar({ T }) {
            ) : (
              <Ionicons name={isPlaying ? "pause" : "play"} size={16} color="#fff" />
            )}
-        </TouchableOpacity>
+        </Touchable>
         
+        <Equalizer playing={isPlaying && !isLoading} color={T.accent} />
+
         <View style={{ flex: 1 }}>
            <Text style={[styles.reciter, { color: T.page, opacity: 0.6 }]} numberOfLines={1}>
              {currentTrack?.subtitle || 'Mishary Alafasy'}
@@ -37,25 +41,54 @@ export default function AudioPlayerBar({ T }) {
            </Text>
         </View>
 
-        <TouchableOpacity onPress={toggleMute} style={styles.muteBtn}>
+        <Touchable onPress={toggleMute} style={styles.muteBtn}>
           <Ionicons 
             name={isMuted ? "volume-mute" : "volume-medium"} 
             size={18} 
             color={T.page} 
           />
-        </TouchableOpacity>
+        </Touchable>
 
         <View style={[styles.divider, { backgroundColor: T.page, opacity: 0.2 }]} />
 
-        <TouchableOpacity onPress={stopPlayback} style={styles.closeBtn}>
+        <Touchable onPress={stopPlayback} style={styles.closeBtn}>
           <Ionicons name="close" size={20} color={T.page} />
-        </TouchableOpacity>
+        </Touchable>
       </View>
+    </Animated.View>
+  );
+}
+
+// Three bars that bounce while audio plays and settle when paused.
+function Equalizer({ playing, color }) {
+  return (
+    <View style={styles.eq}>
+      {[0, 1, 2].map(i => <EqBar key={i} i={i} playing={playing} color={color} />)}
     </View>
   );
 }
 
+function EqBar({ i, playing, color }) {
+  const h = useSharedValue(0.3);
+  useEffect(() => {
+    if (playing) {
+      const d = 260 + i * 90;
+      h.value = withDelay(i * 80, withRepeat(withSequence(
+        withTiming(1, { duration: d, easing: Easing.inOut(Easing.quad) }),
+        withTiming(0.25, { duration: d, easing: Easing.inOut(Easing.quad) }),
+      ), -1, true));
+    } else {
+      cancelAnimation(h);
+      h.value = withTiming(0.3, { duration: 200 });
+    }
+  }, [playing]);
+  const style = useAnimatedStyle(() => ({ height: 4 + h.value * 12 }));
+  return <Animated.View style={[styles.eqBar, { backgroundColor: color }, style]} />;
+}
+
 const styles = StyleSheet.create({
+  eq: { flexDirection: 'row', alignItems: 'flex-end', gap: 2, height: 16, width: 14 },
+  eqBar: { width: 3, borderRadius: 2 },
   audioBarWrapper: {
     position: 'absolute',
     bottom: Platform.OS === 'ios' ? 105 : 95, // Above TabBar

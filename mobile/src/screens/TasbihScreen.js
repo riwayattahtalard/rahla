@@ -1,10 +1,19 @@
-import React, { useState, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform, Animated, ScrollView } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, Platform, ScrollView } from 'react-native';
+import Animated, {
+  Easing, ZoomIn, FadeIn, useAnimatedProps, useAnimatedStyle, useSharedValue,
+  withSequence, withSpring, withTiming, interpolate,
+} from 'react-native-reanimated';
+import { Touchable, Burst } from '../components/motion';
 import * as Haptics from 'expo-haptics';
 import { Page } from '../theme';
 import { IslamicPattern } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line } from 'react-native-svg';
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const R = 112;
+const CIRCUM = 2 * Math.PI * R;
 
 export default function TasbihScreen({ T, navigation }) {
   const presets = [
@@ -17,22 +26,32 @@ export default function TasbihScreen({ T, navigation }) {
   const [presetIdx, setPresetIdx] = useState(0);
   const [count, setCount] = useState(0);
   const [rounds, setRounds] = useState(0);
-  const scaleAnim = useRef(new Animated.Value(1)).current;
-  const pulseAnim = useRef(new Animated.Value(0)).current;
 
   const p = presets[presetIdx];
-  const pct = Math.min(count / p.target, 1);
+
+  // UI-thread animation state
+  const progress = useSharedValue(0);   // ring fill 0..1
+  const press = useSharedValue(1);      // center disc scale
+  const ripple = useSharedValue(0);     // expanding ring on each tap
+  const glow = useSharedValue(0);       // halo when a round completes
+
+  useEffect(() => {
+    progress.value = withTiming(Math.min(count / p.target, 1), { duration: 260, easing: Easing.out(Easing.cubic) });
+  }, [count, p.target]);
 
   const tap = () => {
-    // Animation
-    scaleAnim.setValue(0.95);
-    Animated.spring(scaleAnim, { toValue: 1, useNativeDriver: true }).start();
-    
-    pulseAnim.setValue(1);
-    Animated.timing(pulseAnim, { toValue: 0, duration: 400, useNativeDriver: true }).start();
+    press.value = withSequence(withTiming(0.93, { duration: 70 }), withSpring(1, { damping: 9, stiffness: 260 }));
+    ripple.value = 0;
+    ripple.value = withTiming(1, { duration: 520, easing: Easing.out(Easing.quad) });
 
     const next = count + 1;
     if (next >= p.target) {
+      // Fill the ring completely, celebrate, then start the next round.
+      progress.value = withSequence(
+        withTiming(1, { duration: 200 }),
+        withTiming(0, { duration: 500, easing: Easing.inOut(Easing.cubic) }),
+      );
+      glow.value = withSequence(withTiming(1, { duration: 220 }), withTiming(0, { duration: 900 }));
       setCount(0);
       setRounds(r => r + 1);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -44,103 +63,107 @@ export default function TasbihScreen({ T, navigation }) {
 
   const reset = () => { setCount(0); setRounds(0); };
 
-  const r = 112;
-  const circum = 2 * Math.PI * r;
-  const strokeDashoffset = circum * (1 - pct);
+  const ringProps = useAnimatedProps(() => ({ strokeDashoffset: CIRCUM * (1 - progress.value) }));
+  const discStyle = useAnimatedStyle(() => ({ transform: [{ scale: press.value }] }));
+  const rippleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(ripple.value, [0, 1], [0.55, 0]),
+    transform: [{ scale: interpolate(ripple.value, [0, 1], [0.75, 1.25]) }],
+  }));
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: glow.value * 0.5,
+    transform: [{ scale: 1 + glow.value * 0.12 }],
+  }));
 
   return (
     <Page T={T} pad={false}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.iconBtn}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
-        </TouchableOpacity>
+        </Touchable>
         <View style={styles.titleArea}>
           <Text style={[styles.title, { color: T.ink }]}>Tasbih</Text>
           <Text style={[styles.subtitle, { color: T.muted }]}>السبحة</Text>
         </View>
-        <TouchableOpacity onPress={reset} style={styles.iconBtn}>
+        <Touchable onPress={reset} style={styles.iconBtn} haptic>
           <Ionicons name="refresh" size={20} color={T.muted} />
-        </TouchableOpacity>
+        </Touchable>
       </View>
 
       {/* Preset strip */}
       <View style={styles.presetWrapper}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.presetContent}>
           {presets.map((pr, i) => (
-            <TouchableOpacity 
-              key={i} 
+            <Touchable
+              key={i}
+              haptic
               onPress={() => { setPresetIdx(i); setCount(0); setRounds(0); }}
               style={[
-                styles.presetBtn, 
+                styles.presetBtn,
                 { backgroundColor: i === presetIdx ? T.ink : 'transparent', borderColor: T.hairlineStrong }
               ]}
             >
               <Text style={[styles.presetText, { color: i === presetIdx ? T.page : T.ink }]}>{pr.tr}</Text>
-            </TouchableOpacity>
+            </Touchable>
           ))}
         </ScrollView>
       </View>
 
-      {/* Current Dhikr */}
-      <View style={styles.dhikrArea}>
+      {/* Current Dhikr — cross-fades when the preset changes */}
+      <Animated.View key={presetIdx} entering={FadeIn.duration(350)} style={styles.dhikrArea}>
         <Text style={[styles.arabicText, { color: T.ink }]}>{p.ar}</Text>
         <Text style={[styles.translitText, { color: T.muted }]}>{p.tr}</Text>
-      </View>
+      </Animated.View>
 
       {/* Counter Ring */}
       <View style={styles.ringArea}>
-        <TouchableOpacity activeOpacity={1} onPress={tap} style={styles.ringContainer}>
-          {/* Pulse Effect */}
-          <Animated.View style={[
-            styles.pulseRing, 
-            { 
-              borderColor: T.accent, 
-              opacity: pulseAnim,
-              transform: [{ scale: pulseAnim.interpolate({ inputRange: [0, 1], outputRange: [1.2, 1] }) }]
-            }
-          ]} />
+        <Touchable activeOpacity={1} onPress={tap} style={styles.ringContainer}>
+          <Animated.View pointerEvents="none" style={[styles.glowRing, { backgroundColor: T.accent }, glowStyle]} />
+          <Animated.View pointerEvents="none" style={[styles.pulseRing, { borderColor: T.accent }, rippleStyle]} />
 
           <Svg width="260" height="260" viewBox="0 0 260 260">
-            <Circle cx="130" cy="130" r={r} fill="none" stroke={T.hairlineStrong} strokeWidth="2" />
-            <Circle 
-              cx="130" cy="130" r={r} 
+            <Circle cx="130" cy="130" r={R} fill="none" stroke={T.hairlineStrong} strokeWidth="2" />
+            <AnimatedCircle
+              cx="130" cy="130" r={R}
               fill="none" stroke={T.accent} strokeWidth="3"
               strokeLinecap="round"
-              strokeDasharray={circum}
-              strokeDashoffset={strokeDashoffset}
+              strokeDasharray={CIRCUM}
+              animatedProps={ringProps}
               transform="rotate(-90 130 130)"
             />
             {/* Ticks (simplified for performance) */}
             {Array.from({ length: 33 }).map((_, i) => {
               const a = (i / 33) * Math.PI * 2 - Math.PI / 2;
-              const x1 = 130 + Math.cos(a) * (r + 10);
-              const y1 = 130 + Math.sin(a) * (r + 10);
-              const x2 = 130 + Math.cos(a) * (r + 14);
-              const y2 = 130 + Math.sin(a) * (r + 14);
+              const x1 = 130 + Math.cos(a) * (R + 10);
+              const y1 = 130 + Math.sin(a) * (R + 10);
+              const x2 = 130 + Math.cos(a) * (R + 14);
+              const y2 = 130 + Math.sin(a) * (R + 14);
               return <Line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={T.hairlineStrong} strokeWidth="1" />;
             })}
           </Svg>
 
+          <Burst trigger={rounds} color={T.accent} radius={150} />
+
           <Animated.View style={[
-            styles.centerBox, 
-            { backgroundColor: T.surface, borderColor: T.hairline, transform: [{ scale: scaleAnim }] }
+            styles.centerBox,
+            { backgroundColor: T.surface, borderColor: T.hairline },
+            discStyle,
           ]}>
             <IslamicPattern color={T.accent} opacity={0.05} size={32} />
             <View style={styles.centerText}>
-               <Text style={[styles.label, { color: T.muted }]}>COUNT</Text>
-               <Text style={[styles.countNum, { color: T.ink }]}>{count}</Text>
-               <Text style={[styles.targetText, { color: T.muted }]}>OF {p.target}</Text>
+              <Text style={[styles.label, { color: T.muted }]}>COUNT</Text>
+              <Animated.Text key={count} entering={ZoomIn.duration(160)} style={[styles.countNum, { color: T.ink }]}>{count}</Animated.Text>
+              <Text style={[styles.targetText, { color: T.muted }]}>OF {p.target}</Text>
             </View>
           </Animated.View>
-        </TouchableOpacity>
+        </Touchable>
       </View>
 
       {/* Stats */}
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
           <Text style={[styles.statLabel, { color: T.muted }]}>ROUNDS</Text>
-          <Text style={[styles.statVal, { color: T.ink }]}>{rounds}</Text>
+          <Animated.Text key={rounds} entering={ZoomIn.springify().damping(10)} style={[styles.statVal, { color: T.ink }]}>{rounds}</Animated.Text>
         </View>
         <View style={[styles.statDivider, { backgroundColor: T.hairlineStrong }]} />
         <View style={styles.statBox}>
@@ -220,6 +243,12 @@ const styles = StyleSheet.create({
     height: 260,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  glowRing: {
+    position: 'absolute',
+    width: 240,
+    height: 240,
+    borderRadius: 120,
   },
   pulseRing: {
     position: 'absolute',

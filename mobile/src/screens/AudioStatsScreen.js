@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, Platform } from 'react-native';
+import { Touchable, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -48,9 +49,9 @@ export default function AudioStatsScreen({ T, navigation }) {
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <Ionicons name="alert-circle-outline" size={48} color={T.muted} />
           <Text style={{ color: T.muted, marginTop: 16, fontSize: 16 }}>{error || "No data available."}</Text>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={{ marginTop: 20, padding: 12, backgroundColor: T.surface, borderRadius: 10, borderWidth: 1, borderColor: T.hairline }}>
+          <Touchable onPress={() => navigation.goBack()} style={{ marginTop: 20, padding: 12, backgroundColor: T.surface, borderRadius: 10, borderWidth: 1, borderColor: T.hairline }}>
             <Text style={{ color: T.ink, fontWeight: '600' }}>Go Back</Text>
-          </TouchableOpacity>
+          </Touchable>
         </View>
       </Page>
     );
@@ -69,25 +70,25 @@ export default function AudioStatsScreen({ T, navigation }) {
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+           <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
              <Ionicons name="arrow-back" size={24} color={T.ink} />
-           </TouchableOpacity>
+           </Touchable>
            <Text style={[styles.headerTitle, { color: T.ink }]}>Auditory Journey</Text>
            <Text style={[styles.headerSub, { color: T.muted }]}>Your listening legacy and favorite voices</Text>
         </View>
 
         {/* Hero Card */}
-        <View style={styles.hero}>
+        <Reveal index={0} delay={70} style={styles.hero}>
            <View style={[styles.heroCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <Ionicons name="time" size={32} color={T.accent} />
               <Text style={[styles.heroVal, { color: T.ink }]}>{stats.total_listening_time || 0}m</Text>
               <Text style={[styles.heroLabel, { color: T.muted }]}>TOTAL LISTENING TIME</Text>
            </View>
-        </View>
+        </Reveal>
 
         {/* Reciters Chart */}
         {stats.top_reciters?.length > 0 && (
-          <View style={styles.section}>
+          <Reveal index={1} delay={70} style={styles.section}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>FAVORITE RECITERS</Text>
             <PieChart
               data={chartData}
@@ -99,11 +100,11 @@ export default function AudioStatsScreen({ T, navigation }) {
               paddingLeft={"15"}
               absolute
             />
-          </View>
+          </Reveal>
         )}
 
         {/* Top Surahs */}
-        <View style={styles.section}>
+        <Reveal index={2} delay={70} style={styles.section}>
           <Text style={[styles.sectionTitle, { color: T.ink }]}>MOST LISTENED SURAHS</Text>
           <View style={styles.list}>
              {(stats.top_surahs || []).map((s, i) => (
@@ -116,7 +117,7 @@ export default function AudioStatsScreen({ T, navigation }) {
                </View>
              ))}
           </View>
-        </View>
+        </Reveal>
 
         <View style={styles.footer}>
            <Ionicons name="musical-notes" size={40} color={T.accent} style={{ opacity: 0.2 }} />

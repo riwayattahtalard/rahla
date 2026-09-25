@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, TouchableOpacity, ActivityIndicator, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, Platform, Alert } from 'react-native';
+import { Touchable, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -38,19 +39,19 @@ export default function ProfileScreen({ T, navigation }) {
     <Page T={T} pad={false}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
                 <Ionicons name="chevron-back" size={24} color={T.ink} />
-            </TouchableOpacity>
+            </Touchable>
             <Text style={[styles.headerTitle, { color: T.ink }]}>Spiritual Profile</Text>
-            <TouchableOpacity 
+            <Touchable 
               onPress={() => navigation.navigate('Tabs', { screen: 'Settings' })}
               style={styles.backBtn}
             >
                 <Ionicons name="settings-outline" size={22} color={T.ink} />
-            </TouchableOpacity>
+            </Touchable>
         </View>
 
-        <View style={styles.hero}>
+        <Reveal index={0} delay={70} style={styles.hero}>
             <View style={[styles.avatarWrapper, { borderColor: T.accent, backgroundColor: T.surface }]}>
                 <Text style={[styles.avatarText, { color: T.accent }]}>
                     {profile?.full_name?.charAt(0).toUpperCase() || 'U'}
@@ -62,13 +63,13 @@ export default function ProfileScreen({ T, navigation }) {
                 <Ionicons name="location-outline" size={12} color={T.accent} />
                 <Text style={[styles.locationText, { color: T.accent }]}>{profile?.city}, {profile?.country}</Text>
             </View>
-        </View>
+        </Reveal>
 
-        <View style={styles.statsRow}>
+        <Reveal index={1} delay={70} style={styles.statsRow}>
             <StatItem label="STREAK" value={`${journey?.streak?.current_streak || 0}d`} icon="flame-outline" color="#FF9800" T={T} />
             <StatItem label="TOTAL AYAH" value={journey?.total_ayahs || 0} icon="book-outline" color="#4CAF50" T={T} />
             <StatItem label="OASIS" value={journey?.oasis_score || 0} icon="leaf-outline" color="#2196F3" T={T} />
-        </View>
+        </Reveal>
 
         <View style={styles.content}>
             <Text style={[styles.sectionTitle, { color: T.muted }]}>SPIRITUAL BADGES</Text>
@@ -85,12 +86,12 @@ export default function ProfileScreen({ T, navigation }) {
                 <DetailRow label="Preferred Lang" value={profile?.language?.toUpperCase() || 'EN'} T={T} last />
             </View>
             
-            <TouchableOpacity 
+            <Touchable 
                 style={[styles.editBtn, { backgroundColor: T.accent }]}
                 onPress={() => navigation.navigate('Tabs', { screen: 'More' })}
             >
                 <Text style={styles.editBtnText}>Edit Preferences</Text>
-            </TouchableOpacity>
+            </Touchable>
         </View>
         <View style={{ height: 40 }} />
       </ScrollView>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, TouchableOpacity, Text, Platform, Easing } from 'react-native';
+import { View, StyleSheet, Animated, Text, Platform, Easing } from 'react-native';
+import { Touchable } from '../components/motion';
 import Svg, { G, Path, Circle } from 'react-native-svg';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 
@@ -152,9 +153,9 @@ export default function SplashScreen({ T, onDone }) {
           transform: [{ translateY: ctaTranslateY }] 
         }
       ]}>
-        <TouchableOpacity onPress={onDone} style={[styles.button, { backgroundColor: T.ink }]}>
+        <Touchable onPress={onDone} style={[styles.button, { backgroundColor: T.ink }]}>
           <Text style={[styles.buttonText, { color: T.page }]}>BISMILLAH · BEGIN</Text>
-        </TouchableOpacity>
+        </Touchable>
         <Text style={[styles.bismillah, { color: T.muted }]}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
       </Animated.View>
     </View>

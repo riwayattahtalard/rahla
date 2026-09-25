@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, Dimensions, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, Platform, Alert } from 'react-native';
+import { Touchable, Reveal, CountUp } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -53,9 +54,9 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={48} color={T.muted} />
           <Text style={{ color: T.ink, marginTop: 16, textAlign: 'center', fontWeight: '600' }}>Failed to load your recap.</Text>
-          <TouchableOpacity onPress={fetchRecap} style={{ marginTop: 20, padding: 12, backgroundColor: T.accent, borderRadius: 12 }}>
+          <Touchable onPress={fetchRecap} style={{ marginTop: 20, padding: 12, backgroundColor: T.accent, borderRadius: 12 }}>
             <Text style={{ color: '#fff', fontWeight: '700' }}>Try Again</Text>
-          </TouchableOpacity>
+          </Touchable>
         </View>
       </Page>
     );
@@ -66,42 +67,42 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-           <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+           <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
              <Ionicons name="arrow-back" size={24} color={T.ink} />
-           </TouchableOpacity>
+           </Touchable>
            <Text style={[styles.headerTitle, { color: T.ink }]}>{monthName}</Text>
            <Text style={[styles.headerSub, { color: T.muted }]}>Your Spiritual Highlight Reel</Text>
         </View>
 
         {/* Hero Stats */}
         <View style={styles.heroRow}>
-           <View style={[styles.heroCard, { backgroundColor: T.accent }]}>
-              <Text style={styles.heroVal}>{data.total_days || 0}</Text>
+           <Reveal index={0} style={[styles.heroCard, { backgroundColor: T.accent }]}>
+              <CountUp value={data.total_days || 0} style={styles.heroVal} />
               <Text style={styles.heroLabel}>DAYS ACTIVE</Text>
-           </View>
-           <View style={[styles.heroCard, { backgroundColor: T.accentDeep }]}>
-              <Text style={styles.heroVal}>{data.total_ayahs || 0}</Text>
+           </Reveal>
+           <Reveal index={1} style={[styles.heroCard, { backgroundColor: T.accentDeep }]}>
+              <CountUp value={data.total_ayahs || 0} duration={1300} style={styles.heroVal} />
               <Text style={styles.heroLabel}>AYAHS READ</Text>
-           </View>
+           </Reveal>
         </View>
 
         {/* Secondary Stats */}
         <View style={styles.statsGrid}>
-           <View style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+           <Reveal index={2} style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <Ionicons name="heart" size={20} color={T.accent} />
-              <Text style={[styles.statVal, { color: T.ink }]}>{data.total_azkar || 0}</Text>
+              <CountUp value={data.total_azkar || 0} style={[styles.statVal, { color: T.ink }]} />
               <Text style={[styles.statLabel, { color: T.muted }]}>Azkar Done</Text>
-           </View>
-           <View style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+           </Reveal>
+           <Reveal index={3} style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <Ionicons name="headset" size={20} color={T.accent} />
-              <Text style={[styles.statVal, { color: T.ink }]}>{data.total_audio || 0}</Text>
+              <CountUp value={data.total_audio || 0} style={[styles.statVal, { color: T.ink }]} />
               <Text style={[styles.statLabel, { color: T.muted }]}>Full Audios</Text>
-           </View>
+           </Reveal>
         </View>
 
         {/* Activity Trend */}
         {data.activity_trends && data.activity_trends.length > 0 && (
-          <View style={styles.section}>
+          <Reveal index={4} style={styles.section}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>MONTHLY CONSISTENCY</Text>
             <LineChart
               data={{
@@ -123,7 +124,7 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
               bezier
               style={{ marginVertical: 8, borderRadius: 16 }}
             />
-          </View>
+          </Reveal>
         )}
 
         {/* Badges Earned */}

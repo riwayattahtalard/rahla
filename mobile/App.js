@@ -5,6 +5,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
+import * as Haptics from 'expo-haptics';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 // Theme & Screens
 import { THEMES } from './src/theme';
@@ -49,9 +51,36 @@ import AudioPlayerBar from './src/components/AudioPlayerBar';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+// Shared native-stack options: themed background (no white flash between screens)
+// and a consistent slide + swipe-back on both platforms.
+const stackOptions = (T, extra = {}) => ({
+  headerShown: false,
+  animation: 'slide_from_right',
+  gestureEnabled: true,
+  fullScreenGestureEnabled: true,
+  contentStyle: { backgroundColor: T.page },
+  ...extra,
+});
+
+// Tab icon that springs up when its tab becomes active.
+function TabIcon({ name, focused, color, size }) {
+  const scale = useSharedValue(focused ? 1.12 : 1);
+  useEffect(() => {
+    scale.value = withSpring(focused ? 1.12 : 1, { damping: 12, stiffness: 220 });
+  }, [focused]);
+  const style = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }, { translateY: (scale.value - 1) * -12 }],
+  }));
+  return (
+    <Animated.View style={style}>
+      <Ionicons name={name} size={size} color={color} />
+    </Animated.View>
+  );
+}
+
 function QuranStack({ T }) {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={stackOptions(T)}>
       <Stack.Screen name="QuranList">
         {(props) => <QuranScreen {...props} T={T} />}
       </Stack.Screen>
@@ -64,7 +93,7 @@ function QuranStack({ T }) {
 
 function AzkarStack({ T }) {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={stackOptions(T)}>
       <Stack.Screen name="AzkarList">
         {(props) => <AzkarScreen {...props} T={T} />}
       </Stack.Screen>
@@ -77,7 +106,7 @@ function AzkarStack({ T }) {
 
 function MoreStack({ T, themeKey, setThemeKey, setIsAuthed }) {
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={stackOptions(T)}>
       <Stack.Screen name="SettingsMain">
         {(props) => <SettingsScreen {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={setIsAuthed} />}
       </Stack.Screen>
@@ -91,11 +120,6 @@ function MoreStack({ T, themeKey, setThemeKey, setIsAuthed }) {
         {(props) => <FavoritesScreen {...props} T={T} />}
       </Stack.Screen>
     </Stack.Navigator>
-
-
-
-
-
   );
 }
 
@@ -105,6 +129,7 @@ function MainTabs({ T, themeKey, setThemeKey }) {
 
   return (
     <Tab.Navigator
+      screenListeners={{ tabPress: () => { Haptics.selectionAsync().catch(() => {}); } }}
       screenOptions={({ route }) => ({
         tabBarIcon: ({ focused, color, size }) => {
           let iconName;
@@ -115,8 +140,10 @@ function MainTabs({ T, themeKey, setThemeKey }) {
           else if (route.name === 'Qibla') iconName = focused ? 'compass' : 'compass-outline';
           else if (route.name === 'Planner') iconName = focused ? 'calendar' : 'calendar-outline';
           else if (route.name === 'Settings') iconName = focused ? 'settings' : 'settings-outline';
-          return <Ionicons name={iconName} size={size} color={color} />;
+          return <TabIcon name={iconName} focused={focused} color={color} size={size} />;
         },
+        animation: 'fade',
+        sceneStyle: { backgroundColor: T.page },
         tabBarActiveTintColor: T.accent,
         tabBarInactiveTintColor: T.muted,
         tabBarStyle: {
@@ -163,7 +190,7 @@ function NavigationRoot() {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Navigator screenOptions={stackOptions(T, { animation: 'fade' })}>
         {!isAuthed ? (
           <>
             <Stack.Screen name="Login">
@@ -180,11 +207,11 @@ function NavigationRoot() {
           <Stack.Screen name="MainApp">
             {() => (
               <View style={{ flex: 1 }}>
-                <Stack.Navigator screenOptions={{ headerShown: false }}>
+                <Stack.Navigator screenOptions={stackOptions(T)}>
                   <Stack.Screen name="Tabs">
                     {(props) => <MainTabs {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} />}
                   </Stack.Screen>
-                  <Stack.Screen name="Search">
+                  <Stack.Screen name="Search" options={{ animation: 'fade_from_bottom' }}>
                     {(props) => <SearchScreen {...props} T={T} />}
                   </Stack.Screen>
                   <Stack.Screen name="Garden">
@@ -211,7 +238,7 @@ function NavigationRoot() {
                   <Stack.Screen name="PublicJourney">
                     {(props) => <PublicJourneyScreen {...props} T={T} />}
                   </Stack.Screen>
-                  <Stack.Screen name="MonthlyRecap">
+                  <Stack.Screen name="MonthlyRecap" options={{ animation: 'fade_from_bottom' }}>
                     {(props) => <MonthlyRecapScreen {...props} T={T} />}
                   </Stack.Screen>
                   <Stack.Screen name="AudioStats">
@@ -223,7 +250,7 @@ function NavigationRoot() {
                   <Stack.Screen name="Alphabet">
                     {(props) => <AlphabetScreen {...props} T={T} />}
                   </Stack.Screen>
-                  <Stack.Screen name="AlphabetExercise">
+                  <Stack.Screen name="AlphabetExercise" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}>
                     {(props) => <AlphabetExerciseScreen {...props} T={T} />}
                   </Stack.Screen>
                 </Stack.Navigator>

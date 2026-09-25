@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View, Text, StyleSheet, FlatList, TouchableOpacity,
-  Dimensions, ActivityIndicator, ScrollView,
-} from 'react-native';
+import { View, Text, StyleSheet, FlatList, Dimensions, ActivityIndicator, ScrollView } from 'react-native';
+import { Touchable, Reveal, ProgressBar, Pulse, Skeleton } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { Audio } from 'expo-av';
@@ -69,10 +67,12 @@ export default function AlphabetScreen({ T, navigation }) {
   const completedCount = lessons.filter(l => l.completed_at).length;
   const totalLessons = lessons.length;
 
-  const renderLetter = ({ item }) => {
+  const renderLetter = ({ item, index }) => {
     const isPlaying = playingId === item.id;
     return (
-      <TouchableOpacity
+      <Reveal index={index} delay={25} cap={28}>
+      <Touchable
+        haptic
         onPress={() => playLetterSound(item)}
         style={[
           styles.letterItem,
@@ -85,8 +85,13 @@ export default function AlphabetScreen({ T, navigation }) {
       >
         <Text style={[styles.letterChar, { color: T.ink }]}>{item.char}</Text>
         <Text style={[styles.letterTrans, { color: T.muted }]}>{item.trans}</Text>
-        {isPlaying && <View style={[styles.playingDot, { backgroundColor: T.accent }]} />}
-      </TouchableOpacity>
+        {isPlaying && (
+          <Pulse to={1.6} duration={500} style={styles.playingDot}>
+            <View style={[styles.playingDotInner, { backgroundColor: T.accent }]} />
+          </Pulse>
+        )}
+      </Touchable>
+      </Reveal>
     );
   };
 
@@ -95,9 +100,9 @@ export default function AlphabetScreen({ T, navigation }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {/* Header */}
         <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
             <Ionicons name="close" size={24} color={T.ink} />
-          </TouchableOpacity>
+          </Touchable>
           <Text style={[styles.screenTitle, { color: T.ink }]}>Arabic Alphabet</Text>
           <View style={{ width: 34 }} />
         </View>
@@ -128,19 +133,24 @@ export default function AlphabetScreen({ T, navigation }) {
         {/* Lessons */}
         <Text style={[styles.sectionTitle, { color: T.ink }]}>Structured Lessons</Text>
         {loading ? (
-          <ActivityIndicator color={T.accent} style={{ marginVertical: 24 }} />
+          <View style={{ gap: 12, marginVertical: 12 }}>
+            {[0, 1, 2].map(i => (
+              <Skeleton key={i} height={92} radius={18} color={T.dark ? 'rgba(255,255,255,0.07)' : T.surfaceDeep} />
+            ))}
+          </View>
         ) : lessons.length === 0 ? (
           <Text style={[styles.emptyText, { color: T.muted }]}>
             No lessons available yet. Check back soon!
           </Text>
         ) : (
-          lessons.map((lesson) => (
-            <LessonCard
-              key={lesson.id}
-              lesson={lesson}
-              T={T}
-              onPress={() => navigation.navigate('AlphabetExercise', { lesson })}
-            />
+          lessons.map((lesson, i) => (
+            <Reveal key={lesson.id} index={i} delay={60}>
+              <LessonCard
+                lesson={lesson}
+                T={T}
+                onPress={() => navigation.navigate('AlphabetExercise', { lesson })}
+              />
+            </Reveal>
           ))
         )}
 
@@ -184,7 +194,7 @@ function LessonCard({ lesson, T, onPress }) {
   }[lesson.difficulty] || T.accent;
 
   return (
-    <TouchableOpacity
+    <Touchable
       onPress={onPress}
       style={[styles.lessonCard, { backgroundColor: T.surface, borderColor: T.hairline }]}
       activeOpacity={0.75}
@@ -216,12 +226,10 @@ function LessonCard({ lesson, T, onPress }) {
             </Text>
           )}
         </View>
-        <View style={[styles.lessonProgress, { backgroundColor: T.hairline, marginTop: 8 }]}>
-          <View style={[styles.lessonProgressFill, { backgroundColor: diffColor, width: `${progress * 100}%` }]} />
-        </View>
+        <ProgressBar progress={progress} color={diffColor} track={T.hairline} style={[styles.lessonProgress, { marginTop: 8 }]} />
       </View>
       <Ionicons name="chevron-forward" size={20} color={T.muted} />
-    </TouchableOpacity>
+    </Touchable>
   );
 }
 
@@ -302,5 +310,6 @@ const styles = StyleSheet.create({
   },
   letterChar: { fontSize: 30, fontWeight: '700' },
   letterTrans: { fontSize: 13, fontWeight: '600', marginTop: 4 },
-  playingDot: { position: 'absolute', bottom: 8, width: 20, height: 3, borderRadius: 2 },
+  playingDot: { position: 'absolute', bottom: 8 },
+  playingDotInner: { width: 20, height: 3, borderRadius: 2 },
 });

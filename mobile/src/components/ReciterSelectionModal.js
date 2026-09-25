@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Modal, FlatList, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Modal, FlatList, Image, ActivityIndicator } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAudio } from '../context/AudioContext';
@@ -36,16 +38,16 @@ export default function ReciterSelectionModal({ visible, onClose, T }) {
     <Modal
       visible={visible}
       transparent={true}
-      animationType="slide"
+      animationType="fade"
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.container, { backgroundColor: T.surface }]}>
+        <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.container, { backgroundColor: T.surface }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: T.ink }]}>Choose Reciter</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <Touchable onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={T.muted} />
-            </TouchableOpacity>
+            </Touchable>
           </View>
 
           {loading ? (
@@ -58,7 +60,7 @@ export default function ReciterSelectionModal({ visible, onClose, T }) {
               renderItem={({ item }) => {
                 const isSelected = selectedReciter?.id === item.id;
                 return (
-                  <TouchableOpacity
+                  <Touchable
                     style={[
                       styles.reciterItem,
                       isSelected && { backgroundColor: T.accent + '12', borderColor: T.accent }
@@ -75,12 +77,12 @@ export default function ReciterSelectionModal({ visible, onClose, T }) {
                     {isSelected && (
                       <Ionicons name="checkmark-circle" size={24} color={T.accent} />
                     )}
-                  </TouchableOpacity>
+                  </Touchable>
                 );
               }}
             />
           )}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

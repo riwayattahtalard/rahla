@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Platform, Alert, ActivityIndicator } from 'react-native';
+import { Touchable } from '../components/motion';
 import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
@@ -93,9 +94,9 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
     <AuthShell T={T}>
       {/* ... header ... */}
       <View style={styles.stepHeader}>
-        <TouchableOpacity onPress={navigateBack} style={styles.backBtn}>
+        <Touchable onPress={navigateBack} style={styles.backBtn}>
            <Ionicons name="arrow-back" size={20} color={T.ink} />
-        </TouchableOpacity>
+        </Touchable>
         <View style={styles.progressContainer}>
           {Array.from({ length: totalSteps }).map((_, i) => (
             <View key={i} style={[
@@ -122,11 +123,11 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
               value={password} onChangeText={setPassword}
               secureTextEntry={!showPassword}
               trailing={
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                <Touchable onPress={() => setShowPassword(!showPassword)}>
                   <Text style={{ fontSize: 11, color: T.accent, fontWeight: '600' }}>
                     {showPassword ? 'Hide' : 'Show'}
                   </Text>
-                </TouchableOpacity>
+                </Touchable>
               } />
 
             <View style={styles.passStrength}>
@@ -154,13 +155,13 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
             <Text style={[styles.subtitle, { color: T.muted }]}>We use this for prayer times and Qibla direction.</Text>
             <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
-            <TouchableOpacity 
+            <Touchable 
               onPress={handleLocationPress}
               style={[styles.locationBtn, { backgroundColor: T.accent }]}
             >
               <Ionicons name="compass" size={16} color="#fff" />
               <Text style={styles.locationBtnText}>Use my current location</Text>
-            </TouchableOpacity>
+            </Touchable>
 
             <View style={styles.orRow}>
               <View style={[styles.divider, { backgroundColor: T.hairlineStrong }]} />
@@ -184,7 +185,7 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
                 { id: 'evening', l: 'Evening azkar', s: 'Before Maghrib', on: habits.evening, i: 'moon' },
                 { id: 'adhan', l: 'Adhan reminders', s: 'All 5 prayers', on: habits.adhan, i: 'notifications' },
               ].map((o, i) => (
-                <TouchableOpacity 
+                <Touchable 
                   key={i} 
                   onPress={() => toggleHabit(o.id)}
                   activeOpacity={0.8}
@@ -200,13 +201,13 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
                   <View style={[styles.switch, { backgroundColor: o.on ? T.accent : T.hairlineStrong }]}>
                     <View style={[styles.switchKnob, { left: o.on ? 18 : 2 }]} />
                   </View>
-                </TouchableOpacity>
+                </Touchable>
               ))}
             </View>
           </View>
         )}
 
-        <TouchableOpacity 
+        <Touchable 
           onPress={handleNext} 
           disabled={loading}
           style={[styles.mainBtn, { backgroundColor: T.ink, opacity: loading ? 0.7 : 1 }]}
@@ -218,13 +219,13 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
               {step < totalSteps ? 'CONTINUE' : 'BEGIN · BISMILLAH'}
             </Text>
           )}
-        </TouchableOpacity>
+        </Touchable>
 
-        <TouchableOpacity onPress={() => navigation.navigate('Login')} style={styles.signinLink}>
+        <Touchable onPress={() => navigation.navigate('Login')} style={styles.signinLink}>
           <Text style={[styles.signinText, { color: T.muted }]}>
             Already have an account? <Text style={{ color: T.accentDeep, fontWeight: '600' }}>Sign in</Text>
           </Text>
-        </TouchableOpacity>
+        </Touchable>
       </View>
     </AuthShell>
   );

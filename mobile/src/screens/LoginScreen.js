@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Platform, Alert, ActivityIndicator } from 'react-native';
+import { Touchable } from '../components/motion';
 import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
@@ -70,16 +71,16 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
           onChangeText={setPassword}
           secureTextEntry={!showPassword}
           trailing={
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+            <Touchable onPress={() => setShowPassword(!showPassword)}>
               <Text style={{ fontSize: 11, color: T.accent, fontWeight: '600' }}>
                 {showPassword ? 'Hide' : 'Show'}
               </Text>
-            </TouchableOpacity>
+            </Touchable>
           } 
         />
 
         <View style={styles.row}>
-          <TouchableOpacity 
+          <Touchable 
             onPress={() => setRememberMe(!rememberMe)}
             style={styles.checkboxContainer}
           >
@@ -90,13 +91,13 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
                 {rememberMe && <Ionicons name="checkmark" size={12} color="#fff" />}
              </View>
              <Text style={[styles.rememberMe, { color: T.muted }]}>Remember me</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword')}>
+          </Touchable>
+          <Touchable onPress={() => navigation.navigate('ForgotPassword')}>
             <Text style={[styles.forgotBtn, { color: T.accentDeep }]}>Forgot password?</Text>
-          </TouchableOpacity>
+          </Touchable>
         </View>
 
-        <TouchableOpacity 
+        <Touchable 
           onPress={handleLogin} 
           disabled={loading}
           style={[styles.mainBtn, { backgroundColor: T.ink, opacity: loading ? 0.7 : 1 }]}
@@ -106,7 +107,7 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
           ) : (
             <Text style={[styles.mainBtnText, { color: T.page }]}>SIGN IN</Text>
           )}
-        </TouchableOpacity>
+        </Touchable>
 
         <View style={styles.dividerRow}>
           <View style={[styles.divider, { backgroundColor: T.hairlineStrong }]} />
@@ -116,22 +117,22 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
 
         <View style={styles.socialRow}>
           {['logo-apple', 'logo-google'].map((p, i) => (
-            <TouchableOpacity 
+            <Touchable 
               key={p} 
               onPress={() => handleSocialLogin(p.includes('apple') ? 'Apple' : 'Google')}
               style={[styles.socialBtn, { backgroundColor: T.surface, borderColor: T.hairline }]}
             >
               <Ionicons name={p} size={18} color={T.ink} />
               <Text style={[styles.socialBtnText, { color: T.ink }]}>{p.includes('apple') ? 'Apple' : 'Google'}</Text>
-            </TouchableOpacity>
+            </Touchable>
           ))}
         </View>
 
-        <TouchableOpacity onPress={() => navigation.navigate('Register')} style={styles.signupContainer}>
+        <Touchable onPress={() => navigation.navigate('Register')} style={styles.signupContainer}>
           <Text style={[styles.signupText, { color: T.muted }]}>
             New to Quran? <Text style={{ color: T.accentDeep, fontWeight: '600' }}>Create an account</Text>
           </Text>
-        </TouchableOpacity>
+        </Touchable>
 
         <Text style={[styles.bismillah, { color: T.muted }]}>بِسْمِ اللَّهِ نَبْدَأ</Text>
       </View>

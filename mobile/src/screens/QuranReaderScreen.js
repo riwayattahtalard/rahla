@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Platform, Dimensions, Alert, ActivityIndicator, FlatList } from 'react-native';
+import { View, Text, StyleSheet, Platform, Dimensions, Alert, ActivityIndicator, FlatList } from 'react-native';
+import Animated, { FadeInDown, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Touchable, Skeleton, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
@@ -225,32 +227,32 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     <Page T={T} pad={false} scroll={false}>
       {/* Reader Top Bar */}
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.iconBtn}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.iconBtn} onPress={handleDownload} disabled={isDownloading}>
+        </Touchable>
+        <Touchable style={styles.iconBtn} onPress={handleDownload} disabled={isDownloading}>
           {isDownloading ? (
             <Text style={{ fontSize: 10, color: T.accent, fontWeight: '700' }}>{Math.round(downloadProgress * 100)}%</Text>
           ) : (
             <Ionicons name={isOfflineReady ? "cloud-done" : "cloud-download-outline"} size={22} color={isOfflineReady ? T.accentDeep : T.muted} />
           )}
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.iconBtn} onPress={() => setShowLanguages(true)}>
+        </Touchable>
+        <Touchable style={styles.iconBtn} onPress={() => setShowLanguages(true)}>
           <Ionicons name="language" size={22} color={T.accent} />
-        </TouchableOpacity>
+        </Touchable>
         <View style={styles.titleArea}>
 
 
           <Text style={[styles.title, { color: T.ink }]}>{title || 'Quran'}</Text>
-          <TouchableOpacity onPress={() => setShowReciters(true)}>
+          <Touchable onPress={() => setShowReciters(true)}>
             <Text style={[styles.subtitle, { color: T.accent, fontWeight: '600' }]}>
               {selectedReciter?.name || (juz ? `Juz ${juz}` : `Surah ${n}`)}
             </Text>
-          </TouchableOpacity>
+          </Touchable>
         </View>
-        <TouchableOpacity style={styles.iconBtn} onPress={startRecitation}>
+        <Touchable style={styles.iconBtn} onPress={startRecitation}>
           <Ionicons name={isPlaying && currentTrack ? "pause-circle" : "play-circle-outline"} size={22} color={T.accent} />
-        </TouchableOpacity>
+        </Touchable>
 
       </View>
 
@@ -345,24 +347,9 @@ export default function QuranReaderScreen({ T, navigation, route }) {
             : -1;
 
           return (
-            <View style={[
-              styles.verseItem, 
-              i < verses.length - 1 && { borderBottomColor: T.hairline },
-              isActive && { 
-                backgroundColor: T.accent + '12', 
-                borderRadius: 16, 
-                borderBottomWidth: 0,
-                shadowColor: T.accent,
-                shadowOffset: { width: 0, height: 4 },
-                shadowOpacity: 0.1,
-                shadowRadius: 10,
-                marginHorizontal: 12,
-                paddingHorizontal: 10,
-                elevation: 2
-              }
-            ]}>
+            <VerseCard active={isActive} T={T} index={i}>
               <View style={styles.verseRow}>
-                <View style={[styles.verseNumBox, isActive && { scale: 1.1 }]}>
+                <View style={[styles.verseNumBox, isActive && { transform: [{ scale: 1.1 }] }]}>
                   <Svg width="24" height="24" viewBox="0 0 24 24" style={styles.svgAbs}>
                     <Path 
                       d="M12 2 L17 5 L22 12 L17 19 L12 22 L7 19 L2 12 L7 5 Z" 
@@ -378,20 +365,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                      // word_timings use 1-based indexing for words
                      const isWordActive = activeWordKey === (wIdx + 1);
                      return (
-                        <Text 
-                        key={wIdx} 
-                        style={[
-                          styles.arabicVerse, 
-                          { 
-                            color: isWordActive ? T.accent : (isActive ? T.accentDeep : T.ink),
-                            fontWeight: isWordActive ? '700' : (isActive ? '600' : '400'),
-                            fontSize: isWordActive ? 28 : 26,
-                            textAlign: 'right'
-                          }
-                        ]}
-                       >
-                         {word}{' '}
-                       </Text>
+                       <KaraokeWord key={wIdx} word={word} active={isWordActive} verseActive={isActive} T={T} />
                      );
                    })}
                 </View>
@@ -415,37 +389,33 @@ export default function QuranReaderScreen({ T, navigation, route }) {
               </Text>
 
               {isActive && (
-                <View style={styles.verseActions}>
-                  <TouchableOpacity 
+                <Animated.View entering={FadeInDown.duration(260)} style={styles.verseActions}>
+                  <Touchable 
                     onPress={() => handleShowTafsir(v)}
                     style={[styles.actionChip, { backgroundColor: T.accent + '20' }]}
                   >
                     <Ionicons name="sparkles" size={14} color={T.accentDeep} />
                     <Text style={[styles.actionChipText, { color: T.accentDeep }]}>REFLECT</Text>
-                  </TouchableOpacity>
+                  </Touchable>
 
-                  <TouchableOpacity 
+                  <Touchable 
                     onPress={() => Alert.alert("Tajweed Analysis", "Recite this Ayah now to analyze your Tajweed. (Recording Interface initializing...)")}
                     style={[styles.actionChip, { backgroundColor: T.accent + '20' }]}
                   >
                     <Ionicons name="mic" size={14} color={T.accentDeep} />
                     <Text style={[styles.actionChipText, { color: T.accentDeep }]}>ANALYZE</Text>
-                  </TouchableOpacity>
+                  </Touchable>
                   
-                  <TouchableOpacity style={[styles.actionChip, { backgroundColor: 'rgba(0,0,0,0.05)' }]}>
+                  <Touchable style={[styles.actionChip, { backgroundColor: 'rgba(0,0,0,0.05)' }]}>
                     <Ionicons name="share-outline" size={14} color={T.muted} />
                     <Text style={[styles.actionChipText, { color: T.muted }]}>SHARE</Text>
-                  </TouchableOpacity>
-                </View>
+                  </Touchable>
+                </Animated.View>
               )}
-
-
-            </View>
+            </VerseCard>
           );
         }}
-        ListEmptyComponent={() => loading ? (
-          <ActivityIndicator color={T.accent} style={{ marginTop: 40 }} />
-        ) : null}
+        ListEmptyComponent={() => loading ? <VerseSkeleton T={T} /> : null}
         ListFooterComponent={() => <View style={{ height: 120 }} />}
         contentContainerStyle={styles.verseList}
       />
@@ -538,8 +508,14 @@ const styles = StyleSheet.create({
   verseItem: {
     paddingVertical: 22,
     paddingHorizontal: 10,
-    borderBottomWidth: 1,
+    marginHorizontal: 12,
     marginVertical: 2,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  wordPill: {
+    borderRadius: 8,
+    paddingHorizontal: 2,
   },
   verseRow: {
     flexDirection: 'row-reverse',
@@ -625,3 +601,52 @@ const styles = StyleSheet.create({
     lineHeight: 38,
   }
 });
+
+// Verse container: layout is identical active or not, only colors fade, so the
+// list never jumps while recitation advances. First verses slide in on open.
+function VerseCard({ active, T, index, children }) {
+  const p = useSharedValue(active ? 1 : 0);
+  React.useEffect(() => {
+    p.value = withTiming(active ? 1 : 0, { duration: 350 });
+  }, [active]);
+  const style = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(p.value, [0, 1], [T.accent + '00', T.accent + '14']),
+    borderColor: interpolateColor(p.value, [0, 1], [T.accent + '00', T.accent + '30']),
+  }));
+  const card = <Animated.View style={[styles.verseItem, style]}>{children}</Animated.View>;
+  return index < 8 ? <Reveal index={index} delay={60}>{card}</Reveal> : card;
+}
+
+// One recited word: color + soft highlight pill cross-fade instead of resizing,
+// so lines don't reflow on every word.
+function KaraokeWord({ word, active, verseActive, T }) {
+  const p = useSharedValue(active ? 1 : 0);
+  React.useEffect(() => {
+    p.value = withTiming(active ? 1 : 0, { duration: active ? 120 : 260 });
+  }, [active]);
+  const base = verseActive ? T.accentDeep : T.ink;
+  const style = useAnimatedStyle(() => ({
+    color: interpolateColor(p.value, [0, 1], [base, T.accent]),
+    backgroundColor: interpolateColor(p.value, [0, 1], [T.accent + '00', T.accent + '26']),
+  }), [base]);
+  return (
+    <Animated.Text style={[styles.arabicVerse, styles.wordPill, { fontWeight: verseActive ? '600' : '400' }, style]}>
+      {word}{' '}
+    </Animated.Text>
+  );
+}
+
+function VerseSkeleton({ T }) {
+  const c = T.dark ? 'rgba(255,255,255,0.07)' : T.surfaceDeep;
+  return (
+    <View style={{ paddingHorizontal: 22, gap: 26, marginTop: 20 }}>
+      {[0, 1, 2, 3].map(i => (
+        <View key={i} style={{ alignItems: 'flex-end', gap: 10 }}>
+          <Skeleton width="92%" height={22} color={c} />
+          <Skeleton width="70%" height={22} color={c} />
+          <Skeleton width="80%" height={12} color={c} style={{ alignSelf: 'flex-start', marginTop: 6 }} />
+        </View>
+      ))}
+    </View>
+  );
+}

@@ -1,5 +1,7 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, Animated, Alert } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, Platform, Alert } from 'react-native';
+import Animated, { FadeInLeft, FadeInRight, ZoomIn, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Touchable, ProgressBar, Burst } from '../components/motion';
 import * as Haptics from 'expo-haptics';
 import { Page, Typography } from '../theme';
 import { BismillahArch, IslamicPattern, Ornament } from '../components/IslamicDesign';
@@ -126,6 +128,21 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
 
   const progress = ((idx + (remaining === 0 ? 1 : 0)) / list.length) * 100;
 
+  // Slide the card in from the side we're moving towards.
+  const prevIdx = useRef(idx);
+  const forward = idx >= prevIdx.current;
+  useEffect(() => { prevIdx.current = idx; }, [idx]);
+  const cardEntering = (forward ? FadeInRight : FadeInLeft).springify().damping(18);
+
+  // Counter fills with the accent color when this dhikr is complete.
+  const done = useSharedValue(remaining === 0 ? 1 : 0);
+  useEffect(() => { done.value = withTiming(remaining === 0 ? 1 : 0, { duration: 320 }); }, [remaining]);
+  const counterStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(done.value, [0, 1], [T.surface, T.accent]),
+    borderColor: interpolateColor(done.value, [0, 1], [T.hairlineStrong, T.accent]),
+  }));
+  const [completions, setCompletions] = useState(0);
+
   // Advanced Weighted Word Highlighting logic
   const words = (d.ar || '').split(/\s+/).filter(w => w.trim().length > 0);
   
@@ -154,6 +171,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
     }
     else if (remaining === 1) {
       setRemaining(0);
+      setCompletions(c => c + 1);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       api.logEvent('complete_adhkar', 'item', id, { database_id: d.id });
       
@@ -190,32 +208,30 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
     <Page T={T} pad={false}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.iconBtn}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
-        </TouchableOpacity>
+        </Touchable>
         <View style={styles.headerTitleArea}>
           <Text style={[styles.headerAr, { color: T.ink }]}>{title}</Text>
           <Text style={[styles.headerEn, { color: T.muted }]}>REMEMBERING ALLAH</Text>
         </View>
         <View style={styles.headerActions}>
-           <TouchableOpacity onPress={startAudio} style={styles.iconBtn}>
+           <Touchable onPress={startAudio} style={styles.iconBtn}>
              <Ionicons name={isPlaying && currentTrack ? "pause-circle" : "play-circle-outline"} size={22} color={T.accent} />
-           </TouchableOpacity>
-           <TouchableOpacity onPress={toggleFav} style={styles.iconBtn}>
+           </Touchable>
+           <Touchable onPress={toggleFav} style={styles.iconBtn}>
              <Ionicons 
                name={isFavorite ? "bookmark" : "bookmark-outline"} 
                size={20} 
                color={isFavorite ? T.accentDeep : T.muted} 
              />
-           </TouchableOpacity>
+           </Touchable>
         </View>
       </View>
 
       {/* Progress */}
       <View style={styles.progressArea}>
-        <View style={[styles.progressTrack, { backgroundColor: T.hairline }]}>
-          <View style={[styles.progressFill, { width: `${progress}%`, backgroundColor: T.accent }]} />
-        </View>
+        <ProgressBar progress={progress / 100} color={T.accent} track={T.hairline} height={3} />
         <View style={styles.progressLabels}>
           <Text style={[styles.progressCount, { color: T.muted }]}>{idx + 1} OF {list.length}</Text>
           <Text style={[styles.ref, { color: T.muted }]}>{d.ref}</Text>
@@ -224,73 +240,52 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
 
       {/* Content */}
       <View style={styles.cardWrapper}>
-        <View style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+        <Animated.View key={idx} entering={cardEntering} style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline }]}>
           <IslamicPattern color={T.accent} opacity={0.05} size={40} />
           <View style={styles.cardContent}>
             <BismillahArch color={T.accent} width={120} />
             
             <View style={styles.arabicContainer}>
                {words.map((word, wIdx) => {
-                 const isActive = wIdx === activeWordIdx;
-                 return (
-                   <Text 
-                    key={wIdx} 
-                    style={[
-                      styles.arabicText, 
-                      { 
-                        color: isActive ? T.accent : T.ink,
-                        fontWeight: isActive ? '700' : '400',
-                        textShadowColor: isActive ? T.accent + '40' : 'transparent',
-                        textShadowOffset: { width: 0, height: 0 },
-                        textShadowRadius: isActive ? 10 : 0
-                      }
-                    ]}
-                   >
-                     {word}{' '}
-                   </Text>
-                 );
+                 return <DhikrWord key={wIdx} word={word} active={wIdx === activeWordIdx} T={T} />;
                })}
             </View>
 
             <Text style={[styles.englishText, { color: T.ink, opacity: 0.8 }]}>{d.en}</Text>
             <Ornament color={T.accent} width={60} style={{ marginTop: 18, opacity: 0.5 }} />
           </View>
-        </View>
+        </Animated.View>
       </View>
 
       {/* Counter */}
       <View style={styles.counterWrapper}>
-        <TouchableOpacity 
+        <Touchable 
           onPress={tap}
           activeOpacity={0.8}
-          style={[
-            styles.counterBtn, 
-            { 
-              backgroundColor: remaining === 0 ? T.accent : T.surface,
-              borderColor: remaining === 0 ? 'transparent' : T.hairlineStrong 
-            }
-          ]}
+          scaleTo={0.95}
+          style={[styles.counterBtn, counterStyle]}
         >
           <Text style={[styles.counterLabel, { color: remaining === 0 ? '#fff' : T.muted }]}>
             {remaining === 0 ? 'COMPLETED' : 'TAP TO COUNT'}
           </Text>
-          <Text style={[styles.counterDisplay, { color: remaining === 0 ? '#fff' : T.ink }]}>
-            {remaining} / {d.count}
-          </Text>
-        </TouchableOpacity>
+          <Animated.Text key={remaining} entering={ZoomIn.duration(170)} style={[styles.counterDisplay, { color: remaining === 0 ? '#fff' : T.ink }]}>
+            {remaining === 0 ? '✓' : remaining} / {d.count}
+          </Animated.Text>
+        </Touchable>
+        <Burst trigger={completions} color={T.accent} radius={120} />
       </View>
 
       {/* Navigation */}
       <View style={styles.navIcons}>
-        <TouchableOpacity 
+        <Touchable 
           disabled={idx === 0}
           onPress={() => setIdx(idx - 1)}
           style={[styles.navBtn, { borderColor: T.hairlineStrong, opacity: idx === 0 ? 0.3 : 1 }]}
         >
           <Ionicons name="arrow-back" size={14} color={T.ink} />
           <Text style={[styles.navBtnText, { color: T.ink }]}>Previous</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
+        </Touchable>
+        <Touchable 
           disabled={remaining > 0}
           onPress={() => {
             if (idx < list.length - 1) setIdx(idx + 1);
@@ -311,7 +306,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
             size={14} 
             color={T.page} 
           />
-        </TouchableOpacity>
+        </Touchable>
       </View>
     </Page>
   );
@@ -446,3 +441,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   }
 });
+
+// Word follow-along: color cross-fade instead of bold/shadow jumps.
+function DhikrWord({ word, active, T }) {
+  const p = useSharedValue(active ? 1 : 0);
+  useEffect(() => { p.value = withTiming(active ? 1 : 0, { duration: active ? 140 : 300 }); }, [active]);
+  const style = useAnimatedStyle(() => ({
+    color: interpolateColor(p.value, [0, 1], [T.ink, T.accent]),
+  }), [T.ink, T.accent]);
+  return <Animated.Text style={[styles.arabicText, style]}>{word}{' '}</Animated.Text>;
+}

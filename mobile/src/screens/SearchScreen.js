@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, FlatList, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TextInput, FlatList, Platform, ActivityIndicator } from 'react-native';
+import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -25,8 +26,9 @@ export default function SearchScreen({ T, navigation }) {
     return () => clearTimeout(delayDebounce);
   }, [query]);
 
-  const renderItem = ({ item }) => (
-    <TouchableOpacity 
+  const renderItem = ({ item, index }) => (
+    <Reveal index={index} delay={40}>
+    <Touchable 
       style={[styles.item, { borderBottomColor: T.hairline }]}
       onPress={() => {
         if (item.type === 'surah') {
@@ -51,16 +53,17 @@ export default function SearchScreen({ T, navigation }) {
         <Text style={[styles.snippet, { color: T.muted }]} numberOfLines={2}>{item.snippet}</Text>
       </View>
       <Ionicons name="chevron-forward" size={14} color={T.muted} />
-    </TouchableOpacity>
+    </Touchable>
+    </Reveal>
   );
 
   return (
     <Page T={T} pad={false}>
       {/* Search Bar */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
-        </TouchableOpacity>
+        </Touchable>
         <View style={[styles.searchBox, { backgroundColor: T.surface, borderColor: T.hairlineStrong }]}>
           <Ionicons name="search" size={18} color={T.muted} style={{ marginLeft: 12 }} />
           <TextInput 

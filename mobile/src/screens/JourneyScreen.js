@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, ActivityIndicator, Dimensions, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform, ActivityIndicator, Dimensions, Modal, TextInput, Alert } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Touchable, Reveal, ProgressBar, CountUp, Pulse } from '../components/motion';
 
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -107,15 +110,15 @@ export default function JourneyScreen({ T, navigation }) {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
-            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
               <Ionicons name="arrow-back" size={24} color={T.ink} />
-            </TouchableOpacity>
-            <TouchableOpacity onPress={togglePrivacy} style={[styles.privacyBtn, { backgroundColor: isPublic ? T.accent + '20' : T.hairline }]}>
+            </Touchable>
+            <Touchable onPress={togglePrivacy} style={[styles.privacyBtn, { backgroundColor: isPublic ? T.accent + '20' : T.hairline }]}>
               <Ionicons name={isPublic ? "eye" : "eye-off"} size={16} color={isPublic ? T.accent : T.muted} />
               <Text style={[styles.privacyText, { color: isPublic ? T.accentDeep : T.muted }]}>
                 {isPublic ? "PUBLIC" : "PRIVATE"}
               </Text>
-            </TouchableOpacity>
+            </Touchable>
           </View>
           <Text style={[styles.title, { color: T.ink }]}>My Spiritual Journey</Text>
           <Text style={[styles.subtitle, { color: T.muted }]}>Track your progress & consistency</Text>
@@ -123,19 +126,26 @@ export default function JourneyScreen({ T, navigation }) {
 
 
         {/* Streak Hero */}
-        <View style={styles.streakHero}>
-          <View style={[styles.streakCard, { backgroundColor: T.accent, shadowColor: T.accent }]}>
-             <Ionicons name="flame" size={48} color="#fff" />
-             <Text style={styles.streakVal}>{journey?.current_streak || 0}</Text>
+        <Reveal index={0} style={styles.streakHero}>
+          <LinearGradient
+            colors={[T.accent, T.accentDeep]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={[styles.streakCard, { shadowColor: T.accent, overflow: 'hidden' }]}
+          >
+             <Pulse to={1.12} duration={900}>
+               <Ionicons name="flame" size={48} color="#fff" />
+             </Pulse>
+             <CountUp value={journey?.current_streak || 0} duration={1100} style={styles.streakVal} />
              <Text style={styles.streakLabel}>DAY STREAK</Text>
              <View style={styles.streakMeta}>
                 <Text style={styles.streakMetaText}>Best: {journey?.longest_streak || 0} days</Text>
              </View>
-          </View>
-        </View>
+          </LinearGradient>
+        </Reveal>
 
         {/* Recap Entry */}
-        <TouchableOpacity 
+        <Touchable 
           onPress={() => navigation.navigate('MonthlyRecap', { month: new Date().toISOString().slice(0, 7) })}
           style={[styles.recapBtn, { backgroundColor: T.accent + '15', borderColor: T.accent + '30' }]}
         >
@@ -147,10 +157,10 @@ export default function JourneyScreen({ T, navigation }) {
             <Text style={[styles.recapSub, { color: T.muted }]}>See your spiritual progress for {new Date().toLocaleString('default', { month: 'long' })}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={T.accent} />
-        </TouchableOpacity>
+        </Touchable>
 
         {/* Audio Stats Entry */}
-        <TouchableOpacity 
+        <Touchable 
           onPress={() => navigation.navigate('AudioStats')}
           style={[styles.recapBtn, { backgroundColor: T.accentDeep + '10', borderColor: T.accentDeep + '20', marginTop: 12 }]}
         >
@@ -162,7 +172,7 @@ export default function JourneyScreen({ T, navigation }) {
             <Text style={[styles.recapSub, { color: T.muted }]}>Favorite reciters & listening habits</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={T.accentDeep} />
-        </TouchableOpacity>
+        </Touchable>
 
 
 
@@ -197,7 +207,7 @@ export default function JourneyScreen({ T, navigation }) {
               </View>
             ) : (
               journey.badges.map((badge, i) => (
-                <View key={i} style={[styles.badgeCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+                <Reveal key={i} index={i} delay={80} style={[styles.badgeCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                   <View style={[styles.badgeIconBox, { backgroundColor: T.accent + '15' }]}>
                     <Ionicons name={badge.icon} size={28} color={T.accent} />
                   </View>
@@ -205,7 +215,7 @@ export default function JourneyScreen({ T, navigation }) {
                   <Text style={[styles.badgeDate, { color: T.muted }]}>
                     {new Date(badge.awarded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                   </Text>
-                </View>
+                </Reveal>
               ))
             )}
           </ScrollView>
@@ -216,7 +226,7 @@ export default function JourneyScreen({ T, navigation }) {
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>UPCOMING MILESTONES</Text>
             {journey.predictions.map((pred, i) => (
-              <View key={i} style={[styles.predictionCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+              <Reveal key={i} index={i} delay={80} style={[styles.predictionCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                 <View style={styles.predHeader}>
                   <View style={[styles.predIconBox, { backgroundColor: T.accent + '15' }]}>
                     <Ionicons name={pred.icon} size={20} color={T.accent} />
@@ -226,10 +236,8 @@ export default function JourneyScreen({ T, navigation }) {
                     <Text style={[styles.predRemaining, { color: T.muted }]}>{pred.remaining}</Text>
                   </View>
                 </View>
-                <View style={[styles.predProgressBg, { backgroundColor: T.hairline }]}>
-                  <View style={[styles.predProgressFill, { backgroundColor: T.accent, width: `${pred.progress_pct}%` }]} />
-                </View>
-              </View>
+                <ProgressBar progress={(pred.progress_pct || 0) / 100} color={T.accent} track={T.hairline} style={styles.predProgressBg} />
+              </Reveal>
             ))}
           </View>
         )}
@@ -257,27 +265,25 @@ export default function JourneyScreen({ T, navigation }) {
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>MY SPIRITUAL GOALS</Text>
-            <TouchableOpacity onPress={() => setShowGoalModal(true)}>
+            <Touchable onPress={() => setShowGoalModal(true)}>
                <Text style={{ color: T.accent, fontSize: 11, fontWeight: '700' }}>EDIT GOALS</Text>
-            </TouchableOpacity>
+            </Touchable>
           </View>
           
           {(!Array.isArray(goals) || goals.length === 0) ? (
-            <TouchableOpacity onPress={() => setShowGoalModal(true)} style={[styles.emptyGoals, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+            <Touchable onPress={() => setShowGoalModal(true)} style={[styles.emptyGoals, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                <Ionicons name="add-circle-outline" size={32} color={T.muted} />
                <Text style={[styles.emptyGoalsText, { color: T.muted }]}>Set your first spiritual goal</Text>
-            </TouchableOpacity>
+            </Touchable>
           ) : (
             goals.map((g, i) => (
-              <View key={i} style={[styles.goalCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+              <Reveal key={i} index={i} delay={80} style={[styles.goalCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                  <View style={styles.goalInfo}>
                     <Text style={[styles.goalType, { color: T.ink }]}>{g.goal_type.replace('_', ' ').toUpperCase()}</Text>
                     <Text style={[styles.goalTarget, { color: T.muted }]}>{g.current_value} / {g.target_value} {g.frequency}</Text>
                  </View>
-                 <View style={[styles.goalProgressBg, { backgroundColor: T.hairline }]}>
-                    <View style={[styles.goalProgressFill, { backgroundColor: T.accent, width: `${g.progress_pct}%` }]} />
-                 </View>
-              </View>
+                 <ProgressBar progress={(g.progress_pct || 0) / 100} color={T.accent} track={T.hairline} style={styles.goalProgressBg} />
+              </Reveal>
             ))
           )}
         </View>
@@ -287,14 +293,14 @@ export default function JourneyScreen({ T, navigation }) {
       </ScrollView>
 
       {/* Goal Setting Modal */}
-      <Modal visible={showGoalModal} transparent animationType="slide">
+      <Modal visible={showGoalModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-           <View style={[styles.modalContent, { backgroundColor: T.background }]}>
+           <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
               <View style={styles.modalHeader}>
                  <Text style={[styles.modalTitle, { color: T.ink }]}>Set Spiritual Goal</Text>
-                 <TouchableOpacity onPress={() => setShowGoalModal(false)}>
+                 <Touchable onPress={() => setShowGoalModal(false)}>
                     <Ionicons name="close" size={24} color={T.ink} />
-                 </TouchableOpacity>
+                 </Touchable>
               </View>
 
               <GoalSetter 
@@ -328,13 +334,13 @@ export default function JourneyScreen({ T, navigation }) {
                 }} 
               />
               
-              <TouchableOpacity 
+              <Touchable 
                 onPress={() => setShowGoalModal(false)}
                 style={[styles.doneBtn, { backgroundColor: T.accent }]}
               >
                  <Text style={styles.doneBtnText}>All Done</Text>
-              </TouchableOpacity>
-           </View>
+              </Touchable>
+           </Animated.View>
         </View>
       </Modal>
     </Page>
@@ -365,9 +371,9 @@ function GoalSetter({ T, label, onSave }) {
             value={val}
             onChangeText={setVal}
           />
-          <TouchableOpacity onPress={() => onSave(parseInt(val))} style={[styles.setterBtn, { backgroundColor: T.accent + '20' }]}>
+          <Touchable onPress={() => onSave(parseInt(val))} style={[styles.setterBtn, { backgroundColor: T.accent + '20' }]}>
              <Text style={{ color: T.accent, fontWeight: '700' }}>SET</Text>
-          </TouchableOpacity>
+          </Touchable>
        </View>
     </View>
   );

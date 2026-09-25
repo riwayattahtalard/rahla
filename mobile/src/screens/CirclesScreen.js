@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, TextInput, ActivityIndicator, Alert, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Modal, TextInput, ActivityIndicator, Alert, Platform } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { Touchable, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -69,9 +71,9 @@ export default function CirclesScreen({ T, navigation }) {
             <Text style={[styles.emptyText, { color: T.muted }]}>You haven't joined any circles yet.</Text>
           </View>
         ) : (
-          circles.map((c) => (
-            <TouchableOpacity 
-              key={c.id} 
+          circles.map((c, i) => (
+            <Reveal key={c.id} index={i} delay={60}>
+            <Touchable 
               onPress={() => navigation.navigate('CircleDetail', { id: c.id, name: c.name })}
               style={[styles.circleCard, { backgroundColor: T.surface, borderColor: T.hairline }]}
             >
@@ -83,35 +85,36 @@ export default function CirclesScreen({ T, navigation }) {
                 <Text style={[styles.circleMeta, { color: T.muted }]}>{c.member_count} members</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={T.muted} />
-            </TouchableOpacity>
+            </Touchable>
+            </Reveal>
           ))
         )}
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity 
+        <Touchable 
           onPress={() => { setModalType('join'); setModalVisible(true); }}
           style={[styles.secondaryBtn, { borderColor: T.accent }]}
         >
           <Text style={[styles.secondaryBtnText, { color: T.accent }]}>Join Circle</Text>
-        </TouchableOpacity>
-        <TouchableOpacity 
+        </Touchable>
+        <Touchable 
           onPress={() => { setModalType('create'); setModalVisible(true); }}
           style={[styles.primaryBtn, { backgroundColor: T.accent }]}
         >
           <Text style={styles.primaryBtnText}>Create New</Text>
-        </TouchableOpacity>
+        </Touchable>
       </View>
 
       {/* Action Modal */}
-      <Modal visible={modalVisible} transparent animationType="slide">
+      <Modal visible={modalVisible} transparent animationType="fade">
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: T.page }]}>
+          <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: T.ink }]}>{modalType === 'create' ? 'Create Circle' : 'Join Circle'}</Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
+              <Touchable onPress={() => setModalVisible(false)}>
                 <Ionicons name="close" size={24} color={T.ink} />
-              </TouchableOpacity>
+              </Touchable>
             </View>
 
             {modalType === 'create' ? (
@@ -145,14 +148,14 @@ export default function CirclesScreen({ T, navigation }) {
               </View>
             )}
 
-            <TouchableOpacity 
+            <Touchable 
               onPress={handleAction}
               disabled={submitting}
               style={[styles.submitBtn, { backgroundColor: T.accent }]}
             >
               {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{modalType === 'create' ? 'Create' : 'Join'}</Text>}
-            </TouchableOpacity>
-          </View>
+            </Touchable>
+          </Animated.View>
         </View>
       </Modal>
     </Page>

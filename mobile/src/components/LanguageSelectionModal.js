@@ -1,5 +1,7 @@
 import React from 'react';
-import { Modal, View, Text, TouchableOpacity, StyleSheet, FlatList, Dimensions } from 'react-native';
+import { Modal, View, Text, StyleSheet, FlatList, Dimensions } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -16,16 +18,16 @@ export default function LanguageSelectionModal({ visible, onClose, selectedId, o
     <Modal
       visible={visible}
       transparent
-      animationType="slide"
+      animationType="fade"
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <View style={[styles.content, { backgroundColor: T.card }]}>
+        <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.content, { backgroundColor: T.surface }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: T.ink }]}>Select Translation</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <Touchable onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={T.muted} />
-            </TouchableOpacity>
+            </Touchable>
           </View>
 
           <FlatList
@@ -33,7 +35,7 @@ export default function LanguageSelectionModal({ visible, onClose, selectedId, o
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
             renderItem={({ item }) => (
-              <TouchableOpacity
+              <Touchable
                 style={[
                   styles.item,
                   { borderColor: T.border },
@@ -54,10 +56,10 @@ export default function LanguageSelectionModal({ visible, onClose, selectedId, o
                 {selectedId === item.id && (
                   <Ionicons name="checkmark-circle" size={24} color={T.accent} />
                 )}
-              </TouchableOpacity>
+              </Touchable>
             )}
           />
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

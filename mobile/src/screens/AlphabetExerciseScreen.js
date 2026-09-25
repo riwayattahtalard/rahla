@@ -1,14 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ScrollView,
-  Dimensions,
-  Animated,
-  ActivityIndicator,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator } from 'react-native';
+import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
+import { Touchable, ProgressBar, Feedback, Burst, Pulse, CountUp } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -51,7 +44,6 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
   const [hasPermission, setHasPermission] = useState(null);
 
   const startTime = useRef(Date.now());
-  const fadeAnim = useRef(new Animated.Value(1)).current;
 
   // ── Load exercises ────────────────────────────────────────────
   useEffect(() => {
@@ -70,12 +62,8 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
   const exercise = exercises[currentIdx];
   const progress = exercises.length > 0 ? (currentIdx + 1) / exercises.length : 0;
 
-  function fadeTransition(cb) {
-    Animated.timing(fadeAnim, { toValue: 0, duration: 180, useNativeDriver: true }).start(() => {
-      cb();
-      Animated.timing(fadeAnim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
-    });
-  }
+  // Each exercise slides in via its `key`; state changes apply immediately.
+  const fadeTransition = (cb) => cb();
 
   function advanceOrFinish(earnedPoints) {
     const newScore = totalScore + (earnedPoints || 0);
@@ -198,9 +186,9 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
     return (
       <Page T={T} pad={false}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
+          <Touchable onPress={() => navigation.goBack()} style={styles.closeBtn}>
             <Ionicons name="close" size={28} color={T.ink} />
-          </TouchableOpacity>
+          </Touchable>
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <Text style={{ fontSize: 16, color: T.muted, textAlign: 'center' }}>
@@ -217,12 +205,21 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
     return (
       <Page T={T} pad={false} scroll={false}>
         <View style={styles.doneContainer}>
-          <Text style={{ fontSize: 64 }}>{pct >= 70 ? '🎉' : '💪'}</Text>
-          <Text style={[styles.doneTitle, { color: T.ink }]}>Lesson Complete!</Text>
-          <Text style={[styles.donePoints, { color: T.muted }]}>You earned {totalScore} points</Text>
-          <TouchableOpacity style={[styles.doneBtn, { backgroundColor: T.accent }]} onPress={() => navigation.goBack()}>
-            <Text style={styles.doneBtnText}>BACK TO LESSONS</Text>
-          </TouchableOpacity>
+          <View>
+            <Animated.Text entering={ZoomIn.springify().damping(8).delay(100)} style={{ fontSize: 64 }}>{pct >= 70 ? '🎉' : '💪'}</Animated.Text>
+            <Celebrate color={T.accent} />
+          </View>
+          <Animated.Text entering={FadeInDown.delay(250).springify()} style={[styles.doneTitle, { color: T.ink }]}>Lesson Complete!</Animated.Text>
+          <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.donePointsRow}>
+            <Text style={[styles.donePoints, { color: T.muted }]}>You earned </Text>
+            <CountUp value={totalScore} duration={1200} style={[styles.donePoints, { color: T.accent, fontWeight: '800' }]} />
+            <Text style={[styles.donePoints, { color: T.muted }]}> points · {pct}%</Text>
+          </Animated.View>
+          <Animated.View entering={FadeInDown.delay(550).springify()}>
+            <Touchable haptic style={[styles.doneBtn, { backgroundColor: T.accent }]} onPress={() => navigation.goBack()}>
+              <Text style={styles.doneBtnText}>BACK TO LESSONS</Text>
+            </Touchable>
+          </Animated.View>
         </View>
       </Page>
     );
@@ -231,16 +228,14 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
   return (
     <Page T={T} pad={false} scroll={false}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.closeBtn}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.closeBtn}>
           <Ionicons name="close" size={28} color={T.ink} />
-        </TouchableOpacity>
-        <View style={styles.progressBar}>
-          <Animated.View style={[styles.progressFill, { backgroundColor: T.accent, width: `${progress * 100}%` }]} />
-        </View>
-        <Text style={[styles.scoreText, { color: T.accent }]}>{totalScore} pts</Text>
+        </Touchable>
+        <ProgressBar progress={progress} color={T.accent} track="rgba(128,128,128,0.15)" height={10} style={{ flex: 1 }} />
+        <Animated.Text key={totalScore} entering={ZoomIn.springify().damping(10)} style={[styles.scoreText, { color: T.accent }]}>{totalScore} pts</Animated.Text>
       </View>
 
-      <Animated.View style={[styles.content, { opacity: fadeAnim }]}>
+      <Animated.View key={currentIdx} entering={FadeInRight.springify().damping(18)} style={styles.content}>
         <Text style={[styles.question, { color: T.ink }]}>{exercise.question}</Text>
 
         {exercise.type === 'multiple_choice' && (
@@ -277,13 +272,13 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
 
       {exercise.type === 'multiple_choice' && (
         <View style={styles.footer}>
-          <TouchableOpacity
+          <Touchable
             disabled={!selected || confirmed}
             onPress={handleCheck}
             style={[styles.checkBtn, { backgroundColor: selected ? T.accent : T.subtle, opacity: (selected && !confirmed) ? 1 : 0.6 }]}
           >
             <Text style={styles.checkBtnText}>{confirmed ? 'CONTINUING...' : 'CHECK ANSWER'}</Text>
-          </TouchableOpacity>
+          </Touchable>
         </View>
       )}
     </Page>
@@ -305,10 +300,13 @@ function MultipleChoice({ options, selected, confirmed, onSelect, T }) {
         } else if (confirmed && opt.is_correct) {
           border = '#4CAF50'; bg = '#E8F5E9';
         }
+        const feedback = confirmed && isSelected ? (opt.is_correct ? 'correct' : 'wrong')
+          : confirmed && opt.is_correct ? 'correct' : null;
         return (
-          <TouchableOpacity
-            key={opt.id}
+          <Feedback key={opt.id} state={feedback}>
+          <Touchable
             onPress={() => onSelect(opt)}
+            haptic
             style={[styles.optionCard, { backgroundColor: bg, borderColor: border }]}
             activeOpacity={0.75}
           >
@@ -319,7 +317,8 @@ function MultipleChoice({ options, selected, confirmed, onSelect, T }) {
             {confirmed && isSelected && !opt.is_correct && (
               <Ionicons name="close-circle" size={20} color="#F44336" style={styles.optionIcon} />
             )}
-          </TouchableOpacity>
+          </Touchable>
+          </Feedback>
         );
       })}
     </View>
@@ -362,8 +361,8 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
           const isSelected = leftSelected?.id === item.id;
           const isWrong = wrongMatch?.leftId === item.id;
           return (
-            <TouchableOpacity
-              key={item.id}
+            <Feedback key={item.id} state={isWrong ? 'wrong' : isMatched ? 'correct' : null}>
+            <Touchable
               disabled={isMatched || confirmed}
               onPress={() => setLeftSelected(item)}
               style={[
@@ -375,7 +374,8 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
               ]}
             >
               <Text style={[styles.matchText, { color: T.ink, fontSize: 24 }]}>{item.left}</Text>
-            </TouchableOpacity>
+            </Touchable>
+            </Feedback>
           );
         })}
       </View>
@@ -385,8 +385,8 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
           const isSelected = rightSelected?.id === item.id;
           const isWrong = wrongMatch?.rightId === item.id;
           return (
-            <TouchableOpacity
-              key={item.id}
+            <Feedback key={item.id} state={isWrong ? 'wrong' : isMatched ? 'correct' : null}>
+            <Touchable
               disabled={isMatched || confirmed}
               onPress={() => setRightSelected(item)}
               style={[
@@ -398,7 +398,8 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
               ]}
             >
               <Text style={[styles.matchText, { color: T.ink, fontSize: 16 }]}>{item.right}</Text>
-            </TouchableOpacity>
+            </Touchable>
+            </Feedback>
           );
         })}
       </View>
@@ -428,27 +429,30 @@ function SpeakingExercise({ exercise, isListening, transcript, result, onStart, 
           <Text style={{ color: '#E65100', flex: 1, fontSize: 13 }}>{result.message || result.error}</Text>
         </View>
       ) : result?.isCorrect !== undefined ? (
-        <View style={[styles.resultBox, { backgroundColor: result.isCorrect ? '#E8F5E9' : '#FFEBEE', borderColor: result.isCorrect ? '#4CAF50' : '#F44336' }]}>
+        <Animated.View entering={ZoomIn.springify().damping(12)} style={[styles.resultBox, { backgroundColor: result.isCorrect ? '#E8F5E9' : '#FFEBEE', borderColor: result.isCorrect ? '#4CAF50' : '#F44336' }]}>
           <Ionicons name={result.isCorrect ? "checkmark-circle" : "close-circle"} size={24} color={result.isCorrect ? "#4CAF50" : "#F44336"} />
           <Text style={{ color: result.isCorrect ? "#2E7D32" : "#C62828", fontWeight: '700' }}>
             {result.isCorrect ? "Perfect Pronunciation!" : "Try again next time"}
           </Text>
-        </View>
+        </Animated.View>
       ) : null}
 
       <View style={styles.speakingControls}>
-        <TouchableOpacity 
+        {isListening && (
+          <Pulse to={1.35} duration={700} style={[styles.micHalo, { backgroundColor: '#F44336' }]} />
+        )}
+        <Touchable 
           style={[styles.micBtn, { backgroundColor: isListening ? '#F44336' : T.accent }]} 
           onPress={isListening ? onStop : onStart}
         >
           <Ionicons name={isListening ? "stop" : "mic"} size={32} color="#fff" />
-        </TouchableOpacity>
+        </Touchable>
 
         {(hasPermission === false || result?.error) && (
-          <TouchableOpacity style={styles.skipBtn} onPress={onSkip}>
+          <Touchable style={styles.skipBtn} onPress={onSkip}>
             <Text style={[styles.skipBtnText, { color: T.muted }]}>Skip for now</Text>
             <Ionicons name="arrow-forward" size={16} color={T.muted} />
-          </TouchableOpacity>
+          </Touchable>
         )}
       </View>
     </View>
@@ -473,11 +477,13 @@ const styles = StyleSheet.create({
   expectedBox: { width: '100%', padding: 30, borderRadius: 24, borderWidth: 1, alignItems: 'center', marginBottom: 40 },
   expectedLabel: { fontSize: 14, marginBottom: 10, textTransform: 'uppercase', letterSpacing: 1 },
   expectedText: { fontSize: 80, fontWeight: '700' },
+  micHalo: { position: 'absolute', top: 0, width: 80, height: 80, borderRadius: 40, opacity: 0.25 },
   micBtn: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.2, shadowRadius: 8 },
   resultBox: { marginTop: 20, padding: 15, borderRadius: 12, borderWidth: 1, flexDirection: 'row', gap: 10, alignItems: 'center' },
   doneContainer: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 40 },
   doneTitle: { fontSize: 32, fontWeight: '700', marginTop: 20 },
-  donePoints: { fontSize: 16, marginTop: 6, marginBottom: 40 },
+  donePointsRow: { flexDirection: 'row', alignItems: 'baseline', marginTop: 6, marginBottom: 40 },
+  donePoints: { fontSize: 16 },
   doneBtn: { height: 56, paddingHorizontal: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   doneBtnText: { color: '#fff', fontSize: 16, fontWeight: '800', letterSpacing: 1 },
   matchingGrid: { flexDirection: 'row', gap: 20, paddingTop: 10 },
@@ -489,3 +495,14 @@ const styles = StyleSheet.create({
   skipBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10 },
   skipBtnText: { fontSize: 14, fontWeight: '600' },
 });
+
+// Fires two bursts shortly after mount for the lesson-complete screen.
+function Celebrate({ color }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const a = setTimeout(() => setN(1), 150);
+    const b = setTimeout(() => setN(2), 700);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, []);
+  return <Burst trigger={n} color={color} radius={130} count={18} />;
+}

@@ -1,5 +1,7 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Modal, ScrollView, ActivityIndicator } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
+import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';
 import { Ornament } from './IslamicDesign';
 
@@ -7,12 +9,12 @@ export default function TafsirModal({ visible, onClose, insight, loading, T, aya
   return (
     <Modal visible={visible} animationType="fade" transparent>
       <View style={styles.overlay}>
-        <View style={[styles.content, { backgroundColor: T.surface }]}>
+        <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.content, { backgroundColor: T.surface }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: T.ink }]}>AI Spiritual Reflection</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <Touchable onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={T.muted} />
-            </TouchableOpacity>
+            </Touchable>
           </View>
           
           <ScrollView style={styles.scroll}>
@@ -36,7 +38,7 @@ export default function TafsirModal({ visible, onClose, insight, loading, T, aya
               </View>
             )}
           </ScrollView>
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

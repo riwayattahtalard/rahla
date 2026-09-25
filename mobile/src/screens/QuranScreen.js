@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform, ActivityIndicator } from 'react-native';
+import { Touchable, Reveal, ProgressBar, Skeleton } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { IslamicPattern } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
@@ -80,13 +81,13 @@ export default function QuranScreen({ T, navigation }) {
           <Text style={[styles.topTitle, { color: T.ink }]}>Al-Qur'an</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>القرآن الكريم</Text>
         </View>
-        <TouchableOpacity style={styles.searchBtn} onPress={() => navigation.navigate('Search')}>
+        <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Search')}>
           <Ionicons name="search" size={20} color={T.ink} />
-        </TouchableOpacity>
+        </Touchable>
       </View>
 
       {/* Last Read Card */}
-      <TouchableOpacity 
+      <Touchable 
         onPress={() => progress && navigation.navigate('QuranReader', { 
             n: progress.surah_number, 
             title: lastReadSurah?.name_en || 'Surah',
@@ -106,35 +107,37 @@ export default function QuranScreen({ T, navigation }) {
             <Text style={[styles.verseInfo, { color: T.muted }]}>
               {progress ? `Verse ${progress.ayah_number} · Juz ${progress.juz_number}` : 'Start your spiritual journey'}
             </Text>
-            <View style={[styles.progressBar, { backgroundColor: T.hairline }]}>
-              <View style={[styles.progressFill, { width: `${percent}%`, backgroundColor: T.accent }]} />
-            </View>
+            <ProgressBar progress={percent / 100} color={T.accent} track={T.hairline} style={styles.progressBar} />
           </View>
         </View>
-      </TouchableOpacity>
+      </Touchable>
 
       {/* Tabs */}
       <View style={[styles.tabs, { borderBottomColor: T.hairline }]}>
         {[['surah', 'Surah'], ['juz', 'Juz'], ['bookmark', 'Saved']].map(([id, label]) => (
-          <TouchableOpacity 
+          <Touchable 
             key={id} 
             onPress={() => setTab(id)}
             style={[styles.tabBtn, tab === id && { borderBottomColor: T.accent }]}
           >
             <Text style={[styles.tabText, { color: tab === id ? T.ink : T.muted }]}>{label}</Text>
-          </TouchableOpacity>
+          </Touchable>
         ))}
       </View>
 
       {/* List Content */}
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         {loading ? (
-          <ActivityIndicator color={T.accent} style={{ marginTop: 40 }} />
+          <View style={{ paddingHorizontal: 22, gap: 18, marginTop: 20 }}>
+            {[0, 1, 2, 3, 4, 5].map(i => (
+              <Skeleton key={i} height={44} radius={12} color={T.dark ? 'rgba(255,255,255,0.07)' : T.surfaceDeep} />
+            ))}
+          </View>
         ) : (
           <>
-            {tab === 'surah' && surahs.map(s => (
-              <TouchableOpacity 
-                key={s.number} 
+            {tab === 'surah' && surahs.map((s, i) => (
+              <Reveal key={s.number} index={i} delay={35}>
+              <Touchable 
                 onPress={() => navigation.navigate('QuranReader', { n: s.number, title: s.name_en })}
                 style={[styles.listItem, { borderBottomColor: T.hairline }]}
               >
@@ -149,12 +152,13 @@ export default function QuranScreen({ T, navigation }) {
                   <Text style={[styles.subName, { color: T.muted }]}>{s.revelation_type?.toUpperCase()} · {s.ayahs_count} v</Text>
                 </View>
                 <Text style={[styles.arName, { color: T.ink }]}>{s.name_ar}</Text>
-              </TouchableOpacity>
+              </Touchable>
+              </Reveal>
             ))}
 
-            {tab === 'juz' && juzList.map(j => (
-              <TouchableOpacity 
-                key={j.number} 
+            {tab === 'juz' && juzList.map((j, i) => (
+              <Reveal key={j.number} index={i} delay={35}>
+              <Touchable 
                 onPress={() => navigation.navigate('QuranReader', { n: j.surah_number, juz: j.number, title: `Juz ${j.number}` })}
                 style={[styles.listItem, { borderBottomColor: T.hairline }]}
               >
@@ -166,12 +170,13 @@ export default function QuranScreen({ T, navigation }) {
                   <Text style={[styles.subName, { color: T.muted }]}>Starts with {j.start_surah}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={T.muted} />
-              </TouchableOpacity>
+              </Touchable>
+              </Reveal>
             ))}
 
             {tab === 'bookmark' && bookmarks.map((b, idx) => (
-              <TouchableOpacity 
-                key={idx} 
+              <Reveal key={idx} index={idx} delay={35}>
+              <Touchable 
                 onPress={() => navigation.navigate('QuranReader', { n: b.entity_id.split(':')[0], title: 'Bookmark' })}
                 style={[styles.listItem, { borderBottomColor: T.hairline }]}
               >
@@ -181,7 +186,8 @@ export default function QuranScreen({ T, navigation }) {
                   <Text style={[styles.subName, { color: T.muted }]}>Location: {b.entity_id}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={T.muted} />
-              </TouchableOpacity>
+              </Touchable>
+              </Reveal>
             ))}
           </>
         )}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Platform, TextInput, ActivityIndicator, Dimensions, Animated, LayoutAnimation } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform, TextInput, ActivityIndicator, Dimensions, Animated, LayoutAnimation } from 'react-native';
+import { Touchable, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -216,16 +217,16 @@ export default function AzkarScreen({ T, navigation }) {
               style={[styles.searchInput, { color: T.ink }]}
             />
             {search.length > 0 && (
-              <TouchableOpacity onPress={() => handleSearchChange('')}>
+              <Touchable onPress={() => handleSearchChange('')}>
                 <Ionicons name="close-circle" size={16} color={T.muted} />
-              </TouchableOpacity>
+              </Touchable>
             )}
           </View>
         </Animated.View>
 
         <View style={styles.groupsContainer}>
-          {filteredGroups.length > 0 ? filteredGroups.map((g) => (
-            <View key={g.title} style={styles.group}>
+          {filteredGroups.length > 0 ? filteredGroups.map((g, gi) => (
+            <Reveal key={g.title} index={gi} delay={80} style={styles.group}>
               <Text style={[styles.groupTitle, { color: T.muted }]}>{g.title}</Text>
               <View style={[styles.groupCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                 {g.visibleItems.map((key, i) => {
@@ -234,7 +235,7 @@ export default function AzkarScreen({ T, navigation }) {
                   if (!cat && !fallback) return null;
                   
                   return (
-                    <TouchableOpacity 
+                    <Touchable 
                       key={key} 
                       onPress={() => navigation.navigate('DhikrReader', { 
                         id: key, 
@@ -253,11 +254,11 @@ export default function AzkarScreen({ T, navigation }) {
                       </View>
                       {cat?.is_favorite && <Ionicons name="heart" size={14} color={T.accent} />}
                       <Ionicons name="chevron-forward" size={14} color={T.muted} />
-                    </TouchableOpacity>
+                    </Touchable>
                   );
                 })}
               </View>
-            </View>
+            </Reveal>
           )) : (
             <View style={styles.emptyState}>
               <Ionicons name="search-outline" size={48} color={T.hairlineStrong} />
