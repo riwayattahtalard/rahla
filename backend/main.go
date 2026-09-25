@@ -12,14 +12,14 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
 	"github.com/joho/godotenv"
-	"github.com/username/quarn-backend/internal/common/apperror"
-	"github.com/username/quarn-backend/internal/common/logger"
-	"github.com/username/quarn-backend/internal/database"
-	apphttp "github.com/username/quarn-backend/internal/delivery/http"
-	"github.com/username/quarn-backend/internal/pkg/authutil"
-	"github.com/username/quarn-backend/internal/pkg/email"
-	"github.com/username/quarn-backend/internal/repository/postgres"
-	"github.com/username/quarn-backend/internal/service/impl"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
+	"github.com/SafraouOussema/quarn-backend/internal/database"
+	apphttp "github.com/SafraouOussema/quarn-backend/internal/delivery/http"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/email"
+	"github.com/SafraouOussema/quarn-backend/internal/repository/postgres"
+	"github.com/SafraouOussema/quarn-backend/internal/service/impl"
 )
 
 func main() {
@@ -27,8 +27,19 @@ func main() {
 	logger.InitLogger()
 	database.Connect()
 
+	// Behind a reverse proxy/tunnel (ngrok on the Pi) every request arrives from the
+	// proxy's address, so rate limits would be shared by all users. When PROXY_HEADER
+	// is set (e.g. X-Forwarded-For), the client IP is read from that header — but only
+	// for requests coming from loopback/private addresses, so it cannot be spoofed
+	// by clients that reach the server directly.
+	proxyHeader := os.Getenv("PROXY_HEADER")
+
 	app := fiber.New(fiber.Config{
-		AppName: "Quarn Backend v1.0",
+		AppName:                 "Quarn Backend v1.0",
+		ProxyHeader:             proxyHeader,
+		EnableTrustedProxyCheck: proxyHeader != "",
+		TrustedProxies:          []string{"127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"},
+		EnableIPValidation:      true,
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
 			if ae, ok := apperror.As(err); ok {
 				return c.Status(ae.Status).JSON(ae)
@@ -134,7 +145,7 @@ func main() {
 	alphabetSvc := impl.NewAlphabetService(alphabetRepo)
 	apphttp.NewAlphabetHandler(protected, alphabetSvc)
 
-	adminGroup := apiGroup.Group("/admin", apphttp.JWTMiddleware(jwtConfig.Secret))
+	adminGroup := apiGroup.Group("/admin", apphttp.JWTMiddleware(jwtConfig.Secret), apphttp.AdminMiddleware(authRepo))
 	apphttp.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleSvc, alphabetSvc, audioSvc)
 
 	apphttp.NewAnalyticsHandler(protected, analyticsSvc)

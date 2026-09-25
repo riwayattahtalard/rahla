@@ -6,7 +6,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq"
-	"github.com/username/quarn-backend/internal/common/logger"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 )
 
 var DB *sqlx.DB

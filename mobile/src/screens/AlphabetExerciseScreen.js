@@ -15,6 +15,22 @@ import * as Haptics from 'expo-haptics';
 import { api } from '../api';
 import { evaluatePronunciation } from '../utils/arabicSimilarity';
 
+// Conditional loading for Expo Go compatibility
+let ExpoSpeechRecognitionModule = null;
+let useSpeechRecognitionEvent = () => {};
+
+try {
+  // Use require instead of import to prevent immediate crash at startup
+  const SpeechLib = require("expo-speech-recognition");
+  ExpoSpeechRecognitionModule = SpeechLib.ExpoSpeechRecognitionModule;
+  useSpeechRecognitionEvent = SpeechLib.useSpeechRecognitionEvent;
+} catch (e) {
+  // Fallback for Expo Go
+  console.log("Speech recognition native module not found, using mock mode.");
+}
+
+const isNativeSpeechAvailable = !!ExpoSpeechRecognitionModule;
+
 const { width } = Dimensions.get('window');
 
 export default function AlphabetExerciseScreen({ T, navigation, route }) {
@@ -32,6 +48,7 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
   const [transcript, setTranscript] = useState('');
   const [speakingResult, setSpeakingResult] = useState(null);
   const [matchingResults, setMatchingResults] = useState(null);
+  const [hasPermission, setHasPermission] = useState(null);
 
   const startTime = useRef(Date.now());
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -100,12 +117,72 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
     setTimeout(() => advanceOrFinish(isCorrect ? exercise.points : 0), 900);
   }
 
-  // ── Speaking (Mocked for Expo Go compatibility) ───────────────
-  async function startListening() {
-    setSpeakingResult({ error: 'Speaking requires a native build. Use the Android emulator or create a Dev Build to test voice recognition.' });
+  // ── Speaking (Real Implementation) ──────────────────────────
+  useSpeechRecognitionEvent("start", () => isNativeSpeechAvailable && setIsListening(true));
+  useSpeechRecognitionEvent("stop", () => isNativeSpeechAvailable && setIsListening(false));
+  useSpeechRecognitionEvent("error", (event) => {
+    if (!isNativeSpeechAvailable) return;
+    setIsListening(false);
+    setSpeakingResult({ error: event.error, message: event.message || event.error });
+  });
+  useSpeechRecognitionEvent("result", (event) => {
+    if (!isNativeSpeechAvailable) return;
+    const transcriptText = event.results[0]?.transcript;
+    setTranscript(transcriptText);
+    if (event.isFinal) {
+      handleSpeakingComplete(transcriptText);
+    }
+  });
+
+  async function handleSpeakingComplete(text) {
+    const isCorrect = evaluatePronunciation(text, exercise.expected_text);
+    const score = isCorrect ? 100 : 0;
+    setConfirmed(true);
+    setSpeakingResult({ isCorrect, transcript: text });
+    
+    const timeMs = Date.now() - startTime.current;
+    Haptics.impactAsync(isCorrect ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Heavy);
+    await api.submitAlphabetAttempt(exercise.id, isCorrect, timeMs, score);
+    setTimeout(() => advanceOrFinish(isCorrect ? exercise.points : 0), 2000);
   }
 
-  function stopListening() {}
+  async function startListening() {
+    if (!isNativeSpeechAvailable) {
+      setSpeakingResult({ 
+        error: 'unavailable', 
+        message: 'Speech recognition is not available in Expo Go. Please use a development build (npx expo run:ios/android) to use this feature.' 
+      });
+      return;
+    }
+    try {
+      const result = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+      if (!result.granted) {
+        setHasPermission(false);
+        return;
+      }
+      setHasPermission(true);
+      setSpeakingResult(null);
+      setTranscript('');
+      
+      ExpoSpeechRecognitionModule.start({
+        lang: "ar-SA",
+        interimResults: true,
+      });
+    } catch (e) {
+      setSpeakingResult({ error: 'failed', message: e.message });
+    }
+  }
+
+  function stopListening() {
+    if (isNativeSpeechAvailable) {
+      ExpoSpeechRecognitionModule.stop();
+    }
+    setIsListening(false);
+  }
+
+  function handleSkip() {
+    advanceOrFinish(0);
+  }
 
   if (loading) {
     return (
@@ -183,6 +260,8 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
             result={speakingResult}
             onStart={startListening}
             onStop={stopListening}
+            onSkip={handleSkip}
+            hasPermission={hasPermission}
             T={T}
           />
         )}
@@ -327,7 +406,7 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
   );
 }
 
-function SpeakingExercise({ exercise, isListening, transcript, result, onStart, onStop, T }) {
+function SpeakingExercise({ exercise, isListening, transcript, result, onStart, onStop, onSkip, hasPermission, T }) {
   return (
     <View style={styles.speakingArea}>
       <View style={[styles.expectedBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
@@ -335,15 +414,43 @@ function SpeakingExercise({ exercise, isListening, transcript, result, onStart, 
         <Text style={[styles.expectedText, { color: T.ink }]}>{exercise.expected_text}</Text>
       </View>
 
+      <View style={styles.speakingStatus}>
+        {isListening ? (
+          <Text style={{ color: T.accent, fontWeight: '600' }}>Listening...</Text>
+        ) : transcript ? (
+          <Text style={{ color: T.ink }}>"{transcript}"</Text>
+        ) : null}
+      </View>
+
       {result?.error ? (
         <View style={[styles.resultBox, { backgroundColor: '#FFF3E0', borderColor: '#FFE0B2' }]}>
-          <Text style={{ color: '#E65100', textAlign: 'center', fontSize: 13 }}>{result.error}</Text>
+          <Ionicons name="warning" size={20} color="#E65100" />
+          <Text style={{ color: '#E65100', flex: 1, fontSize: 13 }}>{result.message || result.error}</Text>
         </View>
-      ) : (
-        <TouchableOpacity style={[styles.micBtn, { backgroundColor: isListening ? '#F44336' : T.accent }]} onPress={isListening ? onStop : onStart}>
+      ) : result?.isCorrect !== undefined ? (
+        <View style={[styles.resultBox, { backgroundColor: result.isCorrect ? '#E8F5E9' : '#FFEBEE', borderColor: result.isCorrect ? '#4CAF50' : '#F44336' }]}>
+          <Ionicons name={result.isCorrect ? "checkmark-circle" : "close-circle"} size={24} color={result.isCorrect ? "#4CAF50" : "#F44336"} />
+          <Text style={{ color: result.isCorrect ? "#2E7D32" : "#C62828", fontWeight: '700' }}>
+            {result.isCorrect ? "Perfect Pronunciation!" : "Try again next time"}
+          </Text>
+        </View>
+      ) : null}
+
+      <View style={styles.speakingControls}>
+        <TouchableOpacity 
+          style={[styles.micBtn, { backgroundColor: isListening ? '#F44336' : T.accent }]} 
+          onPress={isListening ? onStop : onStart}
+        >
           <Ionicons name={isListening ? "stop" : "mic"} size={32} color="#fff" />
         </TouchableOpacity>
-      )}
+
+        {(hasPermission === false || result?.error) && (
+          <TouchableOpacity style={styles.skipBtn} onPress={onSkip}>
+            <Text style={[styles.skipBtnText, { color: T.muted }]}>Skip for now</Text>
+            <Ionicons name="arrow-forward" size={16} color={T.muted} />
+          </TouchableOpacity>
+        )}
+      </View>
     </View>
   );
 }
@@ -377,4 +484,8 @@ const styles = StyleSheet.create({
   matchingCol: { flex: 1, gap: 12 },
   matchCard: { height: 60, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   matchText: { fontWeight: '700' },
+  speakingStatus: { height: 30, marginBottom: 10, alignItems: 'center' },
+  speakingControls: { marginTop: 30, alignItems: 'center', gap: 20 },
+  skipBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 10 },
+  skipBtnText: { fontSize: 14, fontWeight: '600' },
 });

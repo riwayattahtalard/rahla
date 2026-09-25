@@ -12,6 +12,10 @@
  *   export const BACKEND_URL = Constants.expoConfig?.extra?.backendUrl ?? 'http://localhost:8080/api';
  */
 
-// Using Ngrok Public URL for the Raspberry Pi Backend
-export const BACKEND_BASE = 'https://unlivable-nearest-moisture.ngrok-free.dev';
+// Set EXPO_PUBLIC_BACKEND_URL per environment (mobile/.env for local runs, or the
+// `env` block of a profile in eas.json for builds). Expo inlines it at build time,
+// so changing the tunnel/domain no longer requires editing code.
+// The fallback is the current Raspberry Pi ngrok tunnel.
+const DEFAULT_BACKEND = 'https://unlivable-nearest-moisture.ngrok-free.dev';
+export const BACKEND_BASE = (process.env.EXPO_PUBLIC_BACKEND_URL || DEFAULT_BACKEND).replace(/\/+$/, '');
 export const BASE_URL = `${BACKEND_BASE}/api`;

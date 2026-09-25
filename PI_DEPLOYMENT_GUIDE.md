@@ -71,15 +71,31 @@ We have created a specific `docker-compose.pi.yml` file to run on a Raspberry Pi
    ```bash
    cd backend
    ```
-2. Start the services in detached (background) mode:
+2. Create `backend/.env` with your secrets (it is **not** copied into the Docker image — compose loads it via `env_file`). At minimum:
+   ```bash
+   JWT_SECRET=<long random string, e.g. from: openssl rand -hex 32>
+   MAILTRAP_TOKEN=...
+   MAILTRAP_SENDER_EMAIL=...
+   MAILTRAP_SENDER_NAME=Quarn
+   # Optional: a real DB password (only takes effect on a fresh database volume)
+   # POSTGRES_PASSWORD=...
+   ```
+   Postgres is bound to `127.0.0.1:5432`, so it is reachable from the Pi itself but not from the rest of the network.
+3. Start the services in detached (background) mode:
    ```bash
    docker compose -f docker-compose.pi.yml up --build -d
    ```
-3. Check the logs to ensure the server and database started successfully:
+4. Check the logs to ensure the server and database started successfully:
    ```bash
    docker compose -f docker-compose.pi.yml logs -f
    ```
    _(Press `Ctrl+C` to exit the logs)._
+5. **Admin access** — `/api/admin/*` and the admin dashboard only accept users with `is_admin = true`. On an existing database, add the column once and promote your account:
+   ```bash
+   docker exec -i quarn_db psql -U quarn_user -d quarn_db < migrations_admin_role.sql
+   docker exec -i quarn_db psql -U quarn_user -d quarn_db -c "UPDATE users SET is_admin = true WHERE email = 'you@example.com';"
+   ```
+   (Fresh databases get the column from `init.sql`; you still need the `UPDATE`.)
 
 ---
 
@@ -103,7 +119,9 @@ Since your home internet likely has a dynamic IP address, you can use Ngrok to g
    ```bash
    ngrok http 8080
    ```
-   _(Ngrok will display a URL like `https://abcdef123.ngrok.app`. This is your new `BACKEND_IP` URL for the mobile app!)_
+   _(Ngrok will display a URL like `https://abcdef123.ngrok.app`. This is the backend URL for the mobile app — see section 6.)_
+
+   The Pi compose file sets `PROXY_HEADER=X-Forwarded-For`, so rate limits apply per real client IP instead of treating every ngrok request as one user.
 
 > **Tip to run Ngrok in the background:**
 > If you close the terminal, Ngrok will stop. To keep it running, use `nohup`:
@@ -118,11 +136,11 @@ Since your home internet likely has a dynamic IP address, you can use Ngrok to g
 
 Now that your backend is running on the Pi, you need to point your mobile app to it.
 
-1. Open `mobile/src/api.js` on your **main computer**.
-2. Change `BACKEND_IP` to:
+1. On your **main computer**, copy `mobile/.env.example` to `mobile/.env`.
+2. Set `EXPO_PUBLIC_BACKEND_URL` (no trailing `/api`) to:
    - Your Pi's local network IP (`http://192.168.100.52:8080`) if you only want it to work on your home Wi-Fi.
    - Your **Ngrok URL** (e.g., `https://abcdef123.ngrok.app`) if you want the app to work from anywhere (cellular data, testing with friends, etc).
-3. Rebuild or restart the Expo app.
+3. Restart Expo with a cleared cache (`npx expo start -c`) or rebuild. For EAS builds, set the same variable in the build profile's `env` block in `eas.json`.
 
 ---
 
@@ -155,6 +173,12 @@ User=root
 [Install]
 WantedBy=multi-user.target
 EOF
+
+### Mobile App (Android)
+For instructions on building the Android APK, stabilizing the environment, and handling permissions, refer to the [ANDROID_BUILD_GUIDE.md](./ANDROID_BUILD_GUIDE.md).
+
+#### Voice Recognition Note
+The mobile app requires native speech recognition permissions. If deploying to users for the first time, ensure they know that microphone access is required for pronunciation exercises. A "Skip" button is provided in case permissions are denied.
 ```
 
 Then enable and start the service:

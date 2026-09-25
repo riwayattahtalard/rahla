@@ -20,6 +20,13 @@ export default function Login({ onLoginSuccess }) {
       const { access_token } = res.data;
       
       if (access_token) {
+        const profile = await api.get('/auth/profile', {
+          headers: { Authorization: `Bearer ${access_token}` },
+        });
+        if (!profile.data?.is_admin) {
+          setStatus({ type: 'error', message: 'This account does not have admin access.' });
+          return;
+        }
         localStorage.setItem('admin_token', access_token);
         setStatus({ type: 'success', message: 'Access Granted. Entering Sanctuary...' });
         setTimeout(onLoginSuccess, 1000);

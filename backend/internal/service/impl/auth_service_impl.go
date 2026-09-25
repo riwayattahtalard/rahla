@@ -8,11 +8,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/username/quarn-backend/internal/common/apperror"
-	"github.com/username/quarn-backend/internal/common/logger"
-	"github.com/username/quarn-backend/internal/domain"
-	"github.com/username/quarn-backend/internal/pkg/authutil"
-	"github.com/username/quarn-backend/internal/service"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
+	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
 
 type EmailService interface {

@@ -1,7 +1,7 @@
 package service
 
 import (
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
 )
 
 type CircleService interface {

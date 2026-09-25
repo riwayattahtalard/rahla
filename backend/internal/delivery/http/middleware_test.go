@@ -1,0 +1,109 @@
+package http
+
+import (
+	"context"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
+)
+
+const testSecret = "test-secret"
+
+// fakeAuthRepo serves users from a map; only GetByID is used by the middleware.
+type fakeAuthRepo struct {
+	domain.AuthRepository
+	users map[uuid.UUID]*domain.User
+}
+
+func (f *fakeAuthRepo) GetByID(_ context.Context, id uuid.UUID) (*domain.User, error) {
+	if u, ok := f.users[id]; ok {
+		return u, nil
+	}
+	return nil, apperror.NotFound("user not found")
+}
+
+func newAdminApp(repo domain.AuthRepository) *fiber.App {
+	app := fiber.New()
+	app.Get("/admin/ping", JWTMiddleware(testSecret), AdminMiddleware(repo), func(c *fiber.Ctx) error {
+		return c.SendString("ok")
+	})
+	return app
+}
+
+func tokenFor(t *testing.T, id uuid.UUID, secret string) string {
+	t.Helper()
+	access, _, err := authutil.GenerateTokens(id, authutil.JWTConfig{
+		Secret: secret, AccessExpiry: time.Hour, RefreshExpiry: time.Hour,
+	})
+	if err != nil {
+		t.Fatalf("generate token: %v", err)
+	}
+	return access
+}
+
+func TestAdminRoutes(t *testing.T) {
+	adminID, userID, ghostID := uuid.New(), uuid.New(), uuid.New()
+	repo := &fakeAuthRepo{users: map[uuid.UUID]*domain.User{
+		adminID: {ID: adminID, IsAdmin: true},
+		userID:  {ID: userID, IsAdmin: false},
+	}}
+	app := newAdminApp(repo)
+
+	cases := []struct {
+		name   string
+		auth   string
+		status int
+	}{
+		{"no token", "", fiber.StatusUnauthorized},
+		{"malformed header", "Token abc", fiber.StatusUnauthorized},
+		{"wrong secret", "Bearer " + tokenFor(t, adminID, "other-secret"), fiber.StatusUnauthorized},
+		{"regular user", "Bearer " + tokenFor(t, userID, testSecret), fiber.StatusForbidden},
+		{"deleted user", "Bearer " + tokenFor(t, ghostID, testSecret), fiber.StatusForbidden},
+		{"admin", "Bearer " + tokenFor(t, adminID, testSecret), fiber.StatusOK},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/admin/ping", nil)
+			if tc.auth != "" {
+				req.Header.Set("Authorization", tc.auth)
+			}
+			resp, err := app.Test(req)
+			if err != nil {
+				t.Fatalf("request: %v", err)
+			}
+			if resp.StatusCode != tc.status {
+				t.Fatalf("status = %d, want %d", resp.StatusCode, tc.status)
+			}
+		})
+	}
+}
+
+func TestAdminRevocationIsImmediate(t *testing.T) {
+	id := uuid.New()
+	user := &domain.User{ID: id, IsAdmin: true}
+	app := newAdminApp(&fakeAuthRepo{users: map[uuid.UUID]*domain.User{id: user}})
+	token := "Bearer " + tokenFor(t, id, testSecret)
+
+	do := func() int {
+		req := httptest.NewRequest("GET", "/admin/ping", nil)
+		req.Header.Set("Authorization", token)
+		resp, err := app.Test(req)
+		if err != nil {
+			t.Fatalf("request: %v", err)
+		}
+		return resp.StatusCode
+	}
+	if got := do(); got != fiber.StatusOK {
+		t.Fatalf("before revoke: status = %d, want 200", got)
+	}
+	user.IsAdmin = false
+	if got := do(); got != fiber.StatusForbidden {
+		t.Fatalf("after revoke: status = %d, want 403 with the same token", got)
+	}
+}

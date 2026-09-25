@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"github.com/google/uuid"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
 )
 
 type TranscendenceService interface {

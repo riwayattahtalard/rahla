@@ -1,4 +1,4 @@
-module github.com/username/quarn-backend
+module github.com/SafraouOussema/quarn-backend
 
 go 1.25.0
 

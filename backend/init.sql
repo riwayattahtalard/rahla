@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
     provider_id TEXT,
     city VARCHAR(255),
     country VARCHAR(255),
+    is_admin BOOLEAN NOT NULL DEFAULT false,
     reset_token TEXT,
     reset_expiry TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,

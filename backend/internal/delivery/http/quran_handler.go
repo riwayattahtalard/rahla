@@ -3,8 +3,8 @@ package http
 import (
 	"strconv"
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/domain"
-	"github.com/username/quarn-backend/internal/service"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
 
 type QuranHandler struct {

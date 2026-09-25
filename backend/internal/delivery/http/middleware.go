@@ -6,8 +6,10 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
-	"github.com/username/quarn-backend/internal/common/logger"
-	"github.com/username/quarn-backend/internal/pkg/authutil"
+	"github.com/google/uuid"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
 )
 
 // RequestLogger is a zerolog-based HTTP access logger that emits one structured
@@ -56,6 +58,39 @@ func JWTMiddleware(secret string) fiber.Handler {
 		}
 
 		c.Locals("userID", claims.UserID.String())
+		return c.Next()
+	}
+}
+
+// AdminMiddleware rejects authenticated users who are not admins. It must run
+// after JWTMiddleware. The flag is read from the database on every request so
+// revoking admin rights takes effect immediately, without waiting for token expiry.
+func AdminMiddleware(authRepo domain.AuthRepository) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		userIDStr, err := GetUserID(c)
+		if err != nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"code":    "UNAUTHORIZED",
+				"message": "missing user identity",
+			})
+		}
+		userID, err := uuid.Parse(userIDStr)
+		if err != nil {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+				"code":    "UNAUTHORIZED",
+				"message": "invalid user identity",
+			})
+		}
+
+		user, err := authRepo.GetByID(c.UserContext(), userID)
+		if err != nil || !user.IsAdmin {
+			logger.Warn().Str("user_id", userIDStr).Str("path", c.Path()).
+				Str("request_id", c.GetRespHeader("X-Request-ID")).Msg("non-admin access to admin route denied")
+			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+				"code":    "FORBIDDEN",
+				"message": "admin access required",
+			})
+		}
 		return c.Next()
 	}
 }

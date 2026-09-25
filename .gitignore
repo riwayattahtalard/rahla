@@ -32,3 +32,22 @@ Thumbs.db
 
 # Backend temporary files
 **/backend/tmp/
+
+# npm caches and ad-hoc node_modules backups
+**/.npm-cache/
+**/node_modules_*/
+
+# Compiled Go binary
+**/backend/quarn-backend
+
+# Database dumps (contain user data — never commit)
+database_backup*.sql
+*.dump
+
+# Full-surah recitation audio is too large for git (files >100MB).
+# Only the small alphabet and azkar clips are versioned; reciter audio is
+# downloaded on the server with the sync/ingest scripts.
+**/backend/static/audio/**
+!**/backend/static/audio/*/
+!**/backend/static/audio/alphabet/**
+!**/backend/static/audio/azkar/**

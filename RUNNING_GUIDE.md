@@ -40,8 +40,8 @@ The premium user application for Quran, Azkar, and Prayer Times.
 2.  Navigate to the mobile folder: `cd mobile`
 3.  **Install dependencies**: `npm install` (Only needed once)
 4.  **Check IP Connectivity**: 
-    *   Open `src/api.js`.
-    *   Ensure `BACKEND_IP` matches your backend's current local network IP (e.g., `192.168.1.XX` or the Raspberry Pi IP found using `hostname -I`). **Do not use `127.0.1.1`.**
+    *   Copy `mobile/.env.example` to `mobile/.env`.
+    *   Set `EXPO_PUBLIC_BACKEND_URL` to your backend, e.g. `http://192.168.1.XX:8080` (your machine's LAN IP, or the Raspberry Pi IP found using `hostname -I`). **Do not use `127.0.1.1`.**
 5.  **Launch Expo**: `npx expo start`
 6.  Scan the QR code with your phone (using the **Expo Go** app).
 
@@ -59,7 +59,7 @@ The studio management portal for uploading professional recordings.
 ---
 
 ## 💡 Troubleshooting Tips
-*   **Mobile can't connect to Backend**: Ensure your phone and backend host (Computer or Raspberry Pi) are on the **same Wi-Fi network** and that `api.js` has the correct `BACKEND_IP` (not `127.0.1.1`).
+*   **Mobile can't connect to Backend**: Ensure your phone and backend host (Computer or Raspberry Pi) are on the **same Wi-Fi network** and that `EXPO_PUBLIC_BACKEND_URL` in `mobile/.env` is correct (not `127.0.1.1`), then restart with `npx expo start -c`.
 *   **Vite not found**: If `npm run dev` fails in the admin folder, try running `npx vite` directly.
 *   **Database Reset**: If you need to restart from scratch, run `docker-compose down -v` to clear volumes, then `docker-compose up`.
 

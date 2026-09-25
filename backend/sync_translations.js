@@ -1,7 +1,8 @@
 const axios = require('axios');
 const { Client } = require('pg');
 
-const DB_CONFIG = {
+// Prefer the same DB_URL the Go backend uses; fall back to the local docker defaults.
+const DB_CONFIG = process.env.DB_URL ? { connectionString: process.env.DB_URL } : {
   user: 'quarn_user',
   host: process.env.DB_HOST || 'db',
   database: 'quarn_db',

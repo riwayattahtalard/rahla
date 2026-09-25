@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
-	"github.com/username/quarn-backend/internal/common/apperror"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
 )
 
 type authRepository struct {
@@ -32,7 +32,7 @@ func (r *authRepository) Create(ctx context.Context, user *domain.User) error {
 func (r *authRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.User, error) {
 	user := &domain.User{}
 	query := `SELECT id, email, password_hash, full_name, provider,
-	           COALESCE(provider_id, '') AS provider_id, city, country, created_at, updated_at
+	           COALESCE(provider_id, '') AS provider_id, city, country, is_admin, created_at, updated_at
 	           FROM users WHERE id = $1`
 	if err := r.db.GetContext(ctx, user, query, id); err != nil {
 		if err == sql.ErrNoRows {
@@ -46,7 +46,7 @@ func (r *authRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Use
 func (r *authRepository) GetByEmail(ctx context.Context, email string) (*domain.User, error) {
 	user := &domain.User{}
 	query := `SELECT id, email, password_hash, full_name, provider,
-	           COALESCE(provider_id, '') AS provider_id, city, country, created_at, updated_at
+	           COALESCE(provider_id, '') AS provider_id, city, country, is_admin, created_at, updated_at
 	           FROM users WHERE email = $1`
 	if err := r.db.GetContext(ctx, user, query, email); err != nil {
 		if err == sql.ErrNoRows {
@@ -60,7 +60,7 @@ func (r *authRepository) GetByEmail(ctx context.Context, email string) (*domain.
 func (r *authRepository) GetByProvider(ctx context.Context, provider, providerID string) (*domain.User, error) {
 	user := &domain.User{}
 	query := `SELECT id, email, password_hash, full_name, provider,
-	           COALESCE(provider_id, '') AS provider_id, city, country, created_at, updated_at
+	           COALESCE(provider_id, '') AS provider_id, city, country, is_admin, created_at, updated_at
 	           FROM users WHERE provider = $1 AND provider_id = $2`
 	if err := r.db.GetContext(ctx, user, query, provider, providerID); err != nil {
 		if err == sql.ErrNoRows {

@@ -20,6 +20,7 @@ type User struct {
 	ResetExpiry   *time.Time `json:"-" db:"reset_expiry"`
 	City          string     `json:"city" db:"city"`
 	Country       string     `json:"country" db:"country"`
+	IsAdmin       bool       `json:"is_admin" db:"is_admin"`
 	CreatedAt     time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at" db:"updated_at"`
 }

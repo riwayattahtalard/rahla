@@ -6,10 +6,10 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
-	"github.com/username/quarn-backend/internal/common/apperror"
-	appvalidator "github.com/username/quarn-backend/internal/common/validator"
-	"github.com/username/quarn-backend/internal/common/logger"
-	"github.com/username/quarn-backend/internal/service"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	appvalidator "github.com/SafraouOussema/quarn-backend/internal/common/validator"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
+	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
 
 type AuthHandler struct {

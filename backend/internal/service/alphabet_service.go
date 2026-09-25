@@ -1,6 +1,6 @@
 package service
 
-import "github.com/username/quarn-backend/internal/domain"
+import "github.com/SafraouOussema/quarn-backend/internal/domain"
 
 type AlphabetService interface {
 	GetLessons(userID string) ([]domain.AlphabetLesson, error)

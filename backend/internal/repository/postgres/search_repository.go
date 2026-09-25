@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/jmoiron/sqlx"
-	"github.com/username/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
 )
 
 type searchRepository struct {

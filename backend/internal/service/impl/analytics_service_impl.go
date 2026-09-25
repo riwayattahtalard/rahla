@@ -3,8 +3,8 @@ package impl
 import (
 	"encoding/json"
 
-	"github.com/username/quarn-backend/internal/domain"
-	"github.com/username/quarn-backend/internal/service"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
 
 type analyticsService struct {
