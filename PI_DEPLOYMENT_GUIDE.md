@@ -137,15 +137,18 @@ docker update --restart unless-stopped quarn_db quarn_backend
 ```
 
 ### Auto-Start Ngrok
-Create a system service for Ngrok to run on boot with a static domain:
+To ensure Ngrok starts automatically on boot and uses your authtoken, use this command (it automatically finds the `ngrok` location on your Pi):
+
 ```bash
+NGROK_PATH=$(which ngrok)
 sudo tee /etc/systemd/system/ngrok.service > /dev/null <<EOF
 [Unit]
 Description=Ngrok Tunnel
 After=network.target
 
 [Service]
-ExecStart=/usr/bin/ngrok http --domain=unlivable-nearest-moisture.ngrok-free.dev 8080
+# We point to your specific config file to ensure your Authtoken is loaded
+ExecStart=$NGROK_PATH http --config=/root/.config/ngrok/ngrok.yml --url=unlivable-nearest-moisture.ngrok-free.dev 8080
 Restart=always
 User=root
 
@@ -158,5 +161,61 @@ Then enable and start the service:
 ```bash
 systemctl daemon-reload
 systemctl enable ngrok
-systemctl start ngrok
+systemctl restart ngrok
+```
+
+---
+
+## 8. 💾 Database Data Migration
+
+To move your users and progress from your Mac to the Raspberry Pi:
+
+1. **On your Mac:** Create a database backup.
+   ```bash
+   docker exec -t quarn_db pg_dump -U quarn_user -d quarn_db > database_backup.sql
+   ```
+2. **Transfer to Pi:**
+   ```bash
+   scp database_backup.sql root@192.168.100.52:~/quarn/
+   ```
+3. **Import on Pi:**
+   ```bash
+   cat ~/quarn/database_backup.sql | docker exec -i quarn_db psql -U quarn_user -d quarn_db
+   ```
+
+---
+
+## 9. 📦 Mobile Production Build (EAS)
+
+To generate an APK for your friends without needing Android Studio installed:
+
+1. **Install EAS CLI:** `sudo npm install -g eas-cli`
+2. **Login:** `eas login`
+3. **Build APK:** 
+   ```bash
+   eas build -p android --profile preview
+   ```
+   _This will take 10-15 minutes and give you a download link for the .apk file._
+
+---
+
+## 10. 🛠️ Troubleshooting
+
+### "Login Failed" or "Registration Failed"
+If you get a generic error, check the backend logs on the Pi:
+```bash
+docker logs quarn_backend --tail 50
+```
+
+### Resetting a User Password (Manual)
+If a user forgets their password, you can delete them so they can re-register:
+```bash
+docker exec -it quarn_db psql -U quarn_user -d quarn_db -c "DELETE FROM users WHERE email = 'user@email.com';"
+```
+
+### Android Studio "Command 'node' not found"
+If you open Android Studio on Mac and it fails to find node, close it and open it from the terminal:
+```bash
+cd mobile/android
+open -a "Android Studio" .
 ```
