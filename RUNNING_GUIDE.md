@@ -58,6 +58,20 @@ The studio management portal for uploading professional recordings.
 
 ---
 
+## 5. 🎙️ Quran speech recognition server (optional)
+
+The learning module can transcribe recitations with a model trained on Quran
+recitation (`tarteel-ai/whisper-base-ar-quran`, Apache-2.0), self-hosted in
+`asr/`. Without it, the app uses the phone's speech recognition.
+
+```bash
+docker compose --profile asr up -d --build   # first build downloads ~1 GB (torch + model)
+```
+
+The backend finds it through `ASR_URL` (already set in `docker-compose.yml`)
+and the app switches automatically ("Auto" engine). It needs about 1 GB of RAM:
+run it on a PC or small server, not on a Raspberry Pi 3.
+
 ## 💡 Troubleshooting Tips
 *   **Mobile can't connect to Backend**: Ensure your phone and backend host (Computer or Raspberry Pi) are on the **same Wi-Fi network** and that `EXPO_PUBLIC_BACKEND_URL` in `mobile/.env` is correct (not `127.0.1.1`), then restart with `npx expo start -c`.
 *   **Vite not found**: If `npm run dev` fails in the admin folder, try running `npx vite` directly.

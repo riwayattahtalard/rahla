@@ -44,6 +44,9 @@ func main() {
 
 	app := fiber.New(fiber.Config{
 		AppName:                 "Quarn Backend v1.0",
+		// Fiber's default is 4 MB, which silently rejected the admin's surah
+		// audio uploads (they allow up to 200 MB) before reaching the handler.
+		BodyLimit: 210 << 20,
 		ProxyHeader:             proxyHeader,
 		EnableTrustedProxyCheck: proxyHeader != "",
 		TrustedProxies:          []string{"127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"},
@@ -180,6 +183,8 @@ func main() {
 	khatmSvc := impl.NewKhatmService(postgres.NewKhatmRepository(database.DB), azkarRepo, innovationSvc)
 	apphttp.NewKhatmHandler(protected, khatmSvc)
 	apphttp.NewAssignmentHandler(protected, impl.NewAssignmentService(postgres.NewAssignmentRepository(database.DB)))
+	// Optional self-hosted Quran speech recognition (asr/ service, compose profile "asr").
+	apphttp.NewRecitationHandler(protected, os.Getenv("ASR_URL"))
 	apphttp.NewCrashAdminHandler(adminGroup, crashRepo)
 
 	transcendenceRepo := postgres.NewTranscendenceRepository(database.DB)

@@ -29,12 +29,26 @@ services:
     environment:
       - DB_URL=postgres://quarn_user:${POSTGRES_PASSWORD:-quarn_pass}@db:5432/quarn_db?sslmode=disable
       - PORT=8080
+      # Self-hosted Quran speech recognition; only used when the asr profile runs.
+      - ASR_URL=http://asr:8000
     depends_on:
       db:
         condition: service_healthy
     volumes:
       - ./backend/static:/app/static
       - ./backend/uploads:/app/uploads
+
+  # Optional: Quran recitation speech-to-text (open-weights Whisper model).
+  # Start with: docker compose --profile asr up -d   (needs ~1 GB RAM)
+  asr:
+    profiles: ["asr"]
+    build:
+      context: ./asr
+    container_name: quarn_asr
+    restart: unless-stopped
+    # Not published: only the backend reaches it on the compose network.
+    expose:
+      - "8000"
 
 volumes:
   db_data:

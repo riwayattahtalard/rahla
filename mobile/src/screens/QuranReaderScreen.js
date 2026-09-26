@@ -552,6 +552,7 @@ const styles = StyleSheet.create({
   },
   verseRow: {
     flexDirection: 'row-reverse',
+    direction: 'ltr', // word order is handled by row-reverse; keep it under RTL layout
     alignItems: 'flex-start',
     gap: 14,
   },
@@ -573,6 +574,7 @@ const styles = StyleSheet.create({
   arabicVerseContainer: {
     flex: 1,
     flexDirection: 'row-reverse',
+    direction: 'ltr', // word order is handled by row-reverse; keep it under RTL layout
     flexWrap: 'wrap',
     justifyContent: 'flex-start',
   },

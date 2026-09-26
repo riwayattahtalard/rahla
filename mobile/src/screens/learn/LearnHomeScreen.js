@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,6 +10,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../api';
 import { fmt, LEVEL_COLORS } from '../../learn/format';
 import { syncReviewReminder } from '../../learn/reminders';
+import { getEnginePreference, setEnginePreference, serverAvailable } from '../../learn/engine';
 import { FONTS } from '../../fonts';
 
 export default function LearnHomeScreen({ T, navigation }) {
@@ -18,6 +19,13 @@ export default function LearnHomeScreen({ T, navigation }) {
   const [review, setReview] = useState({ due_count: 0, items: [] });
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(false);
+  const [enginePref, setEnginePref] = useState('auto');
+  const [serverUp, setServerUp] = useState(null);
+  useEffect(() => {
+    getEnginePreference().then(setEnginePref);
+    serverAvailable({ refresh: true }).then(setServerUp).catch(() => setServerUp(false));
+  }, []);
+  const chooseEngine = (p) => { setEnginePref(p); setEnginePreference(p).catch(() => {}); };
 
   const load = useCallback(async () => {
     try {
@@ -106,6 +114,22 @@ export default function LearnHomeScreen({ T, navigation }) {
           </Touchable>
         </Reveal>
 
+        {/* Speech recognition engine */}
+        <Reveal index={2} style={styles.block}>
+          <Text style={[styles.engineLabel, { color: T.muted }]}>{t('recognition_engine')}</Text>
+          <View style={styles.engineRow}>
+            {[['auto', t('engine_auto')], ['device', t('engine_device')], ['server', t('engine_server')]].map(([k, label]) => (
+              <Touchable key={k} haptic onPress={() => chooseEngine(k)}
+                style={[styles.enginePill, { borderColor: enginePref === k ? T.accent : T.hairlineStrong, backgroundColor: enginePref === k ? T.accent : 'transparent' }]}>
+                <Text style={{ color: enginePref === k ? '#fff' : T.ink, fontSize: 12, fontWeight: '700' }}>{label}</Text>
+              </Touchable>
+            ))}
+          </View>
+          <Text style={[styles.engineHint, { color: serverUp ? '#2E9E6B' : T.muted }]}>
+            {serverUp === null ? '…' : serverUp ? t('engine_server_up') : t('engine_server_down')}
+          </Text>
+        </Reveal>
+
         {/* Courses */}
         <Reveal index={2} style={styles.block}>
           <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('learn_courses')}</Text>
@@ -183,6 +207,10 @@ const styles = StyleSheet.create({
   reviewText: { color: '#fff', fontSize: 15, fontWeight: '600' },
   reviewNone: { fontSize: 16, fontWeight: '600', marginTop: 6 },
   reviewPlay: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  engineLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase', marginBottom: 8 },
+  engineRow: { flexDirection: 'row', gap: 8 },
+  enginePill: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
+  engineHint: { fontSize: 12, marginTop: 8 },
   sectionTitle: { fontSize: 22, fontFamily: serif },
   empty: { paddingHorizontal: 22, marginTop: 20, fontSize: 14 },
   courseCard: { borderRadius: 20, borderWidth: 1, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },

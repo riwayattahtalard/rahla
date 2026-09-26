@@ -14,6 +14,7 @@ import { useFonts } from 'expo-font';
 import { FONT_FILES } from './src/fonts';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import { initCrashReporting } from './src/crash';
+import './src/rtl'; // sets RTL behaviour before the first render
 
 // Installed at module load so even startup errors are reported.
 initCrashReporting();

@@ -1,6 +1,7 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { translations } from '../locales';
+import { applyRTL, getRTLPreference } from '../rtl';
 
 const LanguageContext = createContext();
 
@@ -22,11 +23,12 @@ export const LanguageProvider = ({ children }) => {
     }
   };
 
+  // Returns true when the layout direction changes and needs an app restart.
   const changeLanguage = async (newLang) => {
-    if (translations[newLang]) {
-      setLang(newLang);
-      await SecureStore.setItemAsync('userLang', newLang);
-    }
+    if (!translations[newLang]) return false;
+    setLang(newLang);
+    await SecureStore.setItemAsync('userLang', newLang);
+    return applyRTL(newLang === 'ar' && (await getRTLPreference()));
   };
 
   // t('key') or t('key', { count: 3 }) — replaces {count} in the text.

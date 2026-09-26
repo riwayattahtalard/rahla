@@ -40,6 +40,9 @@ services:
       - PORT=8080
       - PRETTY_LOG=false # Faster on Pi
       - PROXY_HEADER=X-Forwarded-For # real client IP from ngrok, for rate limiting
+      # Server speech recognition needs ~1 GB RAM: too much for a Pi 3. Point this
+      # at an asr/ service running on a bigger machine, or leave it unset.
+      # - ASR_URL=http://your-asr-host:8000
     depends_on:
       db:
         condition: service_healthy

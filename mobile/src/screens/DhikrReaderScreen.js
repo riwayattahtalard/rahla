@@ -382,6 +382,7 @@ const styles = StyleSheet.create({
   },
   arabicContainer: {
     flexDirection: 'row-reverse',
+    direction: 'ltr', // word order is handled by row-reverse; keep it under RTL layout
     flexWrap: 'wrap',
     justifyContent: 'flex-start',
     marginTop: 16,

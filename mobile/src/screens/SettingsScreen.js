@@ -10,6 +10,7 @@ import { api } from '../api';
 import * as SecureStore from 'expo-secure-store';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { getRTLPreference, setRTLLayout } from '../rtl';
 
 export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, setIsAuthed }) {
   const { lang, changeLanguage, t } = useLanguage();
@@ -118,6 +119,14 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
         }
       ]
     );
+  };
+
+  // Right-to-left layout for Arabic (beta, applied after a restart).
+  const [rtl, setRtl] = useState(false);
+  useEffect(() => { getRTLPreference().then(setRtl); }, []);
+  const toggleRTL = async (value) => {
+    setRtl(value);
+    if (await setRTLLayout(value, lang)) Alert.alert(t('restart_needed'), t('restart_needed_body'));
   };
 
   // Reminder preferences (adhan, morning/evening azkar).
@@ -293,7 +302,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 ].map(l => (
                     <Touchable 
                     key={l.k} 
-                    onPress={() => changeLanguage(l.k)} 
+                    onPress={async () => { if (await changeLanguage(l.k)) Alert.alert(t('restart_needed'), t('restart_needed_body')); }} 
                     style={[
                         styles.langItem, 
                         { backgroundColor: lang === l.k ? T.accent : 'transparent', borderColor: T.hairlineStrong }
@@ -349,6 +358,19 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             ))}
           </View>
         </Reveal>
+
+        {/* Arabic right-to-left layout (beta) */}
+        {lang === 'ar' && (
+          <Reveal index={3} delay={70} style={styles.section}>
+            <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
+              <View style={styles.rowItem}>
+                <Ionicons name="swap-horizontal-outline" size={20} color={T.accentDeep} />
+                <Text style={[styles.rowLabel, { color: T.ink }]}>{t('rtl_layout')}</Text>
+                <Switch value={rtl} onValueChange={toggleRTL} trackColor={{ true: T.accent, false: T.hairlineStrong }} />
+              </View>
+            </View>
+          </Reveal>
+        )}
 
         {/* Reminders */}
         {reminders && (

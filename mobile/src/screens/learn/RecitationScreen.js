@@ -10,7 +10,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useAudio } from '../../context/AudioContext';
 import { api } from '../../api';
 import { alignRecitation } from '../../learn/alignment';
-import { getRecitationEngine } from '../../learn/engine';
+import { getRecitationEngine, resolveRecitationEngine } from '../../learn/engine';
 import { resolveSurahAudioUrl, reciterOffset, playSegment } from '../../learn/audio';
 import { fmt, formatDue, WORD_COLORS } from '../../learn/format';
 import { syncReviewReminder } from '../../learn/reminders';
@@ -40,7 +40,8 @@ export default function RecitationScreen({ T, navigation, route }) {
   const isReview = !lesson && !isPractice;
   const { t, lang } = useLanguage();
   const { selectedReciter, isPlaying: globalPlaying, stopPlayback } = useAudio();
-  const engine = getRecitationEngine();
+  const [engine, setEngine] = useState(getRecitationEngine());
+  useEffect(() => { resolveRecitationEngine().then(setEngine).catch(() => {}); }, []);
 
   const [stepIdx, setStepIdx] = useState(0);
   const mode = isReview ? 'review' : steps[stepIdx];
@@ -181,6 +182,7 @@ export default function RecitationScreen({ T, navigation, route }) {
       expectedText: ayah.text_ar,
       onTranscript: (text) => setTranscript(text),
       onError: (e) => { setError(e.message); },
+      onProcessing: () => setPhase('processing'),
       onEnd: (text) => finish(text),
     });
     timerRef.current = setTimeout(() => sessionRef.current?.stop(), MAX_RECORDING_MS);
@@ -403,13 +405,16 @@ export default function RecitationScreen({ T, navigation, route }) {
             )}
             <Touchable
               scaleTo={0.9}
+              disabled={phase === 'processing'}
               onPress={phase === 'recording' ? stopRecording : startRecording}
-              style={[styles.micBtn, { backgroundColor: phase === 'recording' ? '#D64545' : T.accent }]}
+              style={[styles.micBtn, { backgroundColor: phase === 'recording' ? '#D64545' : T.accent, opacity: phase === 'processing' ? 0.6 : 1 }]}
             >
-              <Ionicons name={phase === 'recording' ? 'stop' : 'mic'} size={30} color="#fff" />
+              {phase === 'processing'
+                ? <ActivityIndicator color="#fff" />
+                : <Ionicons name={phase === 'recording' ? 'stop' : 'mic'} size={30} color="#fff" />}
             </Touchable>
             <Text style={[styles.micLabel, { color: T.muted }]}>
-              {phase === 'recording' ? t('learn_listening') : t('learn_tap_to_recite')}
+              {phase === 'processing' ? t('learn_analysing') : phase === 'recording' ? t('learn_listening') : t('learn_tap_to_recite')}
             </Text>
           </View>
         )}
@@ -594,7 +599,7 @@ const styles = StyleSheet.create({
   verseOf: { fontSize: 11, fontWeight: '700', marginTop: 8, letterSpacing: 0.5 },
   body: { padding: 20, paddingBottom: 40 },
   verseCard: { borderRadius: 22, borderWidth: 1.5, padding: 22, overflow: 'hidden', minHeight: 160 },
-  words: { flexDirection: 'row-reverse', flexWrap: 'wrap', alignItems: 'center', rowGap: 6 },
+  words: { flexDirection: 'row-reverse', direction: 'ltr', flexWrap: 'wrap', alignItems: 'center', rowGap: 6 },
   word: { fontSize: 28, lineHeight: 54, fontFamily: arabic },
   missingWord: { textDecorationLine: 'underline', textDecorationStyle: 'dotted', opacity: 0.55 },
   placeholder: { height: 14, borderRadius: 7, marginHorizontal: 4, marginVertical: 20, opacity: 0.6 },

@@ -764,6 +764,21 @@ export const api = {
     return handleResponse(response);
   },
 
+  // ── Server speech recognition (self-hosted Quran ASR) ───────────
+  getRecitationStatus: async () => {
+    const response = await apiFetch(`${BASE_URL}/recitation/status`, { headers: await getHeaders() });
+    return handleResponse(response);
+  },
+
+  transcribeRecitation: async (uri) => {
+    const form = new FormData();
+    form.append('file', { uri, name: 'recitation.m4a', type: 'audio/m4a' });
+    const headers = await getHeaders();
+    delete headers['Content-Type']; // fetch sets the multipart boundary itself
+    const response = await apiFetch(`${BASE_URL}/recitation/transcribe`, { method: 'POST', headers, body: form });
+    return handleResponse(response);
+  },
+
   getWords: async (surah, ayah) => {
     const response = await apiFetch(`${BASE_URL}/quran/words/${surah}/${ayah}`, { headers: await getHeaders() });
     const data = await handleResponse(response);
