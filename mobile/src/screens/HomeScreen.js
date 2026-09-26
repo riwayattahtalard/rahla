@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, Platform, Dimensions } from 'react-
 import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Page } from '../theme';
-import { Reveal, PressableScale, Pulse, ProgressBar, CountUp, Skeleton, Drift } from '../components/motion';
+import { Touchable, Reveal, PressableScale, Pulse, ProgressBar, CountUp, Skeleton, Drift } from '../components/motion';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -330,6 +330,17 @@ export default function HomeScreen({ T, navigation }) {
             <Text style={[styles.verseAr, { color: T.ink }]}>لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا</Text>
             <Text style={[styles.verseEn, { color: T.muted }]}>{t('verse_2_286')}</Text>
             <Ornament color={T.accent} width={60} style={{ alignSelf: 'center', marginTop: 14, opacity: 0.6 }} />
+            <Touchable
+              haptic
+              onPress={() => navigation.navigate('ShareVerse', { ayah: {
+                text_ar: 'لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
+                translation: t('verse_2_286').replace(/^["«\s]+|["»\s]+$/g, ''),
+                surah_number: 2, number_in_surah: 286, surah_name_en: 'Al-Baqarah',
+              } })}
+              style={styles.verseShare}
+            >
+              <Ionicons name="share-social-outline" size={18} color={T.accentDeep} />
+            </Touchable>
           </View>
         </Reveal>
 
@@ -468,6 +479,7 @@ const styles = StyleSheet.create({
   gridName: { fontSize: 18, fontWeight: '500', fontFamily: FONTS.serif, marginTop: 16 },
   gridAr: { fontSize: 14, fontFamily: FONTS.arabic, marginTop: 2, textAlign: 'left' },
   gridCount: { position: 'absolute', bottom: 12, right: 14, fontSize: 11, fontWeight: '600' },
+  verseShare: { position: 'absolute', top: 16, right: 16, padding: 4 },
   verseWrapper: { paddingHorizontal: 22, marginTop: 26 },
   verseCard: { borderRadius: 20, borderWidth: 1, padding: 22, overflow: 'hidden' },
   verseAr: { fontSize: 24, lineHeight: 46, textAlign: 'center', marginTop: 14, fontFamily: FONTS.quran },

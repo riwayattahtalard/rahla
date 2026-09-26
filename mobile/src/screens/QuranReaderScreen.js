@@ -413,9 +413,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                   </Touchable>
                   
                   <Touchable
-                    onPress={() => Share.share({
-                      message: `${v.text_ar}\n\n${v.translation || v.text_en || ''}\n\n— ${title || 'Quran'} ${v.surah_number || n}:${v.number_in_surah}`,
-                    }).catch(() => {})}
+                    onPress={() => navigation.navigate('ShareVerse', { ayah: { ...v, surah_number: v.surah_number || Number(n), surah_name_en: title } })}
                     style={[styles.actionChip, { backgroundColor: 'rgba(0,0,0,0.05)' }]}
                   >
                     <Ionicons name="share-outline" size={14} color={T.muted} />
