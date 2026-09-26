@@ -7,6 +7,7 @@ import { api } from '../api';
 import { LineChart } from 'react-native-chart-kit';
 import { Dimensions } from 'react-native';
 import { useLanguage } from '../context/LanguageContext';
+import CircleAssignments from '../components/CircleAssignments';
 
 const { width } = Dimensions.get('window');
 
@@ -144,8 +145,12 @@ export default function CircleDetailScreen({ T, route, navigation }) {
           </Touchable>
         </Reveal>
 
+        {/* Teacher mode: lessons assigned to the circle */}
+        <CircleAssignments circleId={id} T={T} navigation={navigation} />
+
         {/* Shared Circle Goals */}
         {(goals && goals.length > 0) && (
+
 
           <Reveal index={1} delay={70} style={styles.section}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('communal_goals_caps')}</Text>

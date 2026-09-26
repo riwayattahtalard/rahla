@@ -764,6 +764,30 @@ export const api = {
     return handleResponse(response);
   },
 
+  // ── Circle assignments (teacher mode) ───────────────────────────
+  getAssignments: async (circleId) => {
+    const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments`, { headers: await getHeaders() });
+    return handleResponse(response);
+  },
+
+  assignLesson: async (circleId, lessonId, dueDate, note) => {
+    const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments`, {
+      method: 'POST', headers: await getHeaders(),
+      body: JSON.stringify({ lesson_id: lessonId, due_date: dueDate || '', note: note || '' }),
+    });
+    return handleResponse(response);
+  },
+
+  removeAssignment: async (circleId, id) => {
+    const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments/${id}`, { method: 'DELETE', headers: await getHeaders() });
+    return response.status === 204 ? { ok: true } : handleResponse(response);
+  },
+
+  getAssignmentReport: async (circleId, id) => {
+    const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments/${id}/report`, { headers: await getHeaders() });
+    return handleResponse(response);
+  },
+
   // ── Mushaf pages & khatm ────────────────────────────────────────
   getPage: async (page, lang = 'en', reciterId = 1) => {
     const response = await apiFetch(`${BASE_URL}/quran/pages/${page}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });

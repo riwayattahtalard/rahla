@@ -175,6 +175,7 @@ func main() {
 
 	khatmSvc := impl.NewKhatmService(postgres.NewKhatmRepository(database.DB), azkarRepo, innovationSvc)
 	apphttp.NewKhatmHandler(protected, khatmSvc)
+	apphttp.NewAssignmentHandler(protected, impl.NewAssignmentService(postgres.NewAssignmentRepository(database.DB)))
 
 	transcendenceRepo := postgres.NewTranscendenceRepository(database.DB)
 	transcendenceSvc := impl.NewTranscendenceService(transcendenceRepo, tafsir.NewClient())
