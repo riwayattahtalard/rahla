@@ -53,3 +53,58 @@ export function formatHijri(h, lang = 'en') {
 }
 
 export const isRamadan = (h) => h.month === 9;
+
+// Widely observed dates (month, day). Laylat al-Qadr is sought in the last
+// ten nights; the 27th night — which begins at sunset on the 26th, since the
+// Islamic day starts at Maghrib — is shown as the most commonly observed.
+export const EVENTS = [
+  { key: 'ramadan_start', month: 9, day: 1, icon: 'moon' },
+  { key: 'laylat_al_qadr', month: 9, day: 26, icon: 'sparkles' },
+  { key: 'eid_al_fitr', month: 10, day: 1, icon: 'gift' },
+  { key: 'day_of_arafah', month: 12, day: 9, icon: 'sunny' },
+  { key: 'eid_al_adha', month: 12, day: 10, icon: 'gift' },
+  { key: 'islamic_new_year', month: 1, day: 1, icon: 'calendar' },
+  { key: 'ashura', month: 1, day: 10, icon: 'water' },
+];
+
+const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+/** Next Gregorian date (today included) whose Hijri date is month/day. */
+export function nextGregorianFor(month, day, from = new Date(), adjustDays = 0) {
+  const base = startOfDay(from);
+  for (let i = 0; i < 400; i++) {
+    const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+    const h = toHijri(d, adjustDays);
+    if (h.month === month && h.day === day) return d;
+  }
+  return null;
+}
+
+/** Upcoming events sorted by date, each with { ...event, date, inDays }. */
+export function upcomingEvents(from = new Date(), adjustDays = 0) {
+  const base = startOfDay(from);
+  return EVENTS
+    .map(e => {
+      const date = nextGregorianFor(e.month, e.day, base, adjustDays);
+      return date && { ...e, date, inDays: Math.round((date - base) / 86400000) };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.date - b.date);
+}
+
+/** The days of the Hijri month containing `date`: [{ hijriDay, date }]. */
+export function hijriMonthDays(date = new Date(), adjustDays = 0) {
+  const h = toHijri(date, adjustDays);
+  const first = new Date(date.getFullYear(), date.getMonth(), date.getDate() - (h.day - 1));
+  const days = [];
+  for (let i = 0; i < 30; i++) {
+    const d = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
+    const hd = toHijri(d, adjustDays);
+    if (hd.month !== h.month) break;
+    days.push({ hijriDay: hd.day, date: d });
+  }
+  return { month: h.month, year: h.year, days };
+}
+
+/** White days (13-15) are recommended for voluntary fasting each month. */
+export const isWhiteDay = (h) => h.day >= 13 && h.day <= 15;

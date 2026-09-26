@@ -20,7 +20,7 @@ import { FONTS } from '../fonts';
 // include Sunrise, which isn't a prayer to be called to.
 const toSchedule = (list) => list.filter(p => !p.nonFard).map(p => ({ name: p.en, ar: p.ar, time: p.t }));
 
-export default function PrayerTimesScreen({ T }) {
+export default function PrayerTimesScreen({ T, navigation }) {
   const { t, lang } = useLanguage();
   const [place, setPlace] = useState(null);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -152,7 +152,9 @@ export default function PrayerTimesScreen({ T }) {
           <Text style={[styles.dateText, { color: T.ink }]}>
             {new Date().toLocaleDateString(lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr-FR' : 'en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </Text>
-          <Text style={[styles.hijriText, { color: T.muted }]}>{hijri}</Text>
+          <Touchable onPress={() => navigation?.navigate('Calendar')}>
+            <Text style={[styles.hijriText, { color: T.accentDeep, textDecorationLine: 'underline' }]}>{hijri}</Text>
+          </Touchable>
         </View>
         <Touchable onPress={useGPS} disabled={locating} style={[styles.todayBtn, { borderColor: T.hairlineStrong }]}>
           {locating

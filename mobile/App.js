@@ -46,6 +46,7 @@ import PrivacyScreen from './src/screens/PrivacyScreen';
 import MushafScreen from './src/screens/MushafScreen';
 import KhatmScreen from './src/screens/KhatmScreen';
 import ShareVerseScreen from './src/screens/ShareVerseScreen';
+import CalendarScreen from './src/screens/CalendarScreen';
 
 
 
@@ -273,6 +274,9 @@ function NavigationRoot() {
                   </Stack.Screen>
                   <Stack.Screen name="ShareVerse" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}>
                     {(props) => <ShareVerseScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Calendar">
+                    {(props) => <CalendarScreen {...props} T={T} />}
                   </Stack.Screen>
                   <Stack.Screen name="Khatm">
                     {(props) => <KhatmScreen {...props} T={T} />}

@@ -51,3 +51,27 @@ test('adjustment shifts the day and formatting is localized', () => {
   assert.match(formatHijri({ year: 1448, month: 9, day: 1 }, 'fr'), /^1 Ramadan 1448 AH$/);
   assert.match(formatHijri({ year: 1448, month: 9, day: 1 }, 'ar'), /رمضان/);
 });
+
+import { upcomingEvents, nextGregorianFor, hijriMonthDays } from '../hijri.js';
+
+test('events are upcoming, ordered, and Eid al-Adha follows Arafah by one day', () => {
+  const from = new Date(2026, 8, 26);
+  const ev = upcomingEvents(from);
+  assert.equal(ev.length, 7);
+  for (let i = 1; i < ev.length; i++) assert.ok(ev[i].date >= ev[i - 1].date);
+  assert.ok(ev.every(e => e.inDays >= 0 && e.inDays < 400));
+  const arafah = ev.find(e => e.key === 'day_of_arafah'), adha = ev.find(e => e.key === 'eid_al_adha');
+  assert.equal((adha.date - arafah.date) / 86400000, 1);
+});
+
+test('Ramadan 1448 starts around early February 2027', () => {
+  const d = nextGregorianFor(9, 1, new Date(2026, 8, 26));
+  assert.equal(d.getFullYear(), 2027);
+  assert.ok(d.getMonth() === 1 || (d.getMonth() === 0 && d.getDate() >= 30), d.toDateString());
+});
+
+test('a hijri month has 29 or 30 consecutive days', () => {
+  const m = hijriMonthDays(new Date(2026, 8, 26));
+  assert.ok(m.days.length === 29 || m.days.length === 30);
+  m.days.forEach((d, i) => assert.equal(d.hijriDay, i + 1));
+});

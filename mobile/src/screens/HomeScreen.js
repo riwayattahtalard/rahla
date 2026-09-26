@@ -15,6 +15,7 @@ import { UmmahPulse } from '../components/UmmahPulse';
 import { computePrayerTimes } from '../prayer/times';
 import { getPlace, getPrayerSettings, placeFromCity } from '../prayer/settings';
 import { FONTS } from '../fonts';
+import RamadanCard from '../components/RamadanCard';
 
 const { width } = Dimensions.get('window');
 
@@ -89,6 +90,9 @@ export default function HomeScreen({ T, navigation }) {
   }, [nextIdx]);
 
   const [place, setPlace] = useState(null);
+  const [todayTimes, setTodayTimes] = useState(null);
+  const [tomorrowFajr, setTomorrowFajr] = useState(null);
+  const [hijriAdjust, setHijriAdjust] = useState(0);
 
   // Prayer times are computed on the phone (adhan-js): no network needed.
   const fetchData = async () => {
@@ -103,7 +107,14 @@ export default function HomeScreen({ T, navigation }) {
       }
       setPlace(where);
 
-      const list = computePrayerTimes(where, settings)
+      const rows = computePrayerTimes(where, settings);
+      const tomorrow = new Date();
+      tomorrow.setDate(tomorrow.getDate() + 1);
+      setTodayTimes(rows);
+      setTomorrowFajr(computePrayerTimes(where, settings, tomorrow).find(p => p.key === 'fajr').at);
+      setHijriAdjust(settings.hijriAdjust || 0);
+
+      const list = rows
         .filter(p => !p.nonFard)
         .map(p => ({ name: p.en, time: p.t, ar: p.ar }));
 
@@ -164,6 +175,7 @@ export default function HomeScreen({ T, navigation }) {
     { label: t('learn_title'), icon: 'mic', color: '#00897B', route: 'LearnHome' },
     { label: t('khatm'), icon: 'calendar', color: '#8D6E63', route: 'Khatm' },
     { label: t('mushaf'), icon: 'book-outline', color: '#5C6BC0', route: 'Mushaf' },
+    { label: t('calendar'), icon: 'moon-outline', color: '#26A69A', route: 'Calendar' },
     { label: t('alphabet'), icon: 'book', color: '#E91E63', route: 'Alphabet' },
     { label: t('garden'), icon: 'leaf', color: '#4CAF50', route: 'Garden' },
     { label: t('compass'), icon: 'compass', color: '#2196F3', route: 'Compass' },
@@ -225,6 +237,9 @@ export default function HomeScreen({ T, navigation }) {
             </View>
           </LinearGradient>
         </Reveal>
+
+        {/* Ramadan (only during Ramadan and the month before) */}
+        <RamadanCard T={T} navigation={navigation} times={todayTimes} tomorrowFajr={tomorrowFajr} hijriAdjust={hijriAdjust} />
 
         {/* Journey Streak Card */}
         <Reveal index={2} style={[styles.heroWrapper, { marginTop: 12 }]}>
