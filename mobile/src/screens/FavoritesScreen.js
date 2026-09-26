@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, ScrollView, RefreshControl } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, RefreshControl } from 'react-native';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';

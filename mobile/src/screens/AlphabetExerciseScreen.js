@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
 import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
 import { Touchable, ProgressBar, Feedback, Burst, Pulse, CountUp } from '../components/motion';
 import { Page } from '../theme';
@@ -425,7 +425,7 @@ function SpeakingExercise({ exercise, isListening, transcript, result, onStart, 
         {isListening ? (
           <Text style={{ color: T.accent, fontWeight: '600' }}>{t('listening')}</Text>
         ) : transcript ? (
-          <Text style={{ color: T.ink }}>"{transcript}"</Text>
+          <Text style={{ color: T.ink }}>“{transcript}”</Text>
         ) : null}
       </View>
 

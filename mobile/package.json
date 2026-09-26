@@ -7,7 +7,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "node --test src/learn/__tests__/*.test.mjs src/prayer/__tests__/*.test.mjs"
+    "test": "node --test src/learn/__tests__/*.test.mjs src/prayer/__tests__/*.test.mjs",
+    "lint": "expo lint"
   },
   "dependencies": {
     "@expo-google-fonts/amiri": "^0.4.1",
@@ -49,6 +50,8 @@
   "private": true,
   "devDependencies": {
     "@types/react": "~19.1.10",
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~10.0.0",
     "typescript": "~5.9.2"
   }
 }

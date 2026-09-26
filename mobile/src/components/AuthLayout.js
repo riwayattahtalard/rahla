@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, TextInput, ScrollView } from 'react-native';
 import Animated, { Easing, FadeInDown, ZoomIn, interpolateColor, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
-import { Touchable, Drift } from './motion';
+import { Drift } from './motion';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { IslamicPattern, Ornament } from './IslamicDesign';
-import { Ionicons } from '@expo/vector-icons';
+import { IslamicPattern } from './IslamicDesign';
 import Svg, { Path, Circle, G } from 'react-native-svg';
 import { FONTS } from '../fonts';
 

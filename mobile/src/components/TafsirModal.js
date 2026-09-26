@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, Modal, ScrollView, ActivityIndicator } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';

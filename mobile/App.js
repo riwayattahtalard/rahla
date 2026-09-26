@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, ActivityIndicator, Platform } from 'react-native';
+import { View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import * as SecureStore from 'expo-secure-store';
 import * as Haptics from 'expo-haptics';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
@@ -14,10 +13,7 @@ import { useFonts } from 'expo-font';
 import { FONT_FILES } from './src/fonts';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import { initCrashReporting } from './src/crash';
-import './src/rtl'; // sets RTL behaviour before the first render
-
-// Installed at module load so even startup errors are reported.
-initCrashReporting();
+import './src/rtl';
 import SplashScreen from './src/screens/SplashScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
@@ -59,11 +55,13 @@ import AssignmentReportScreen from './src/screens/AssignmentReportScreen';
 
 
 
-import { NotificationService } from './src/notificationService';
 import { AudioProvider } from './src/context/AudioContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
-import AudioPlayerBar from './src/components/AudioPlayerBar';
+import AudioPlayerBar from './src/components/AudioPlayerBar'; // sets RTL behaviour before the first render
+
+// Installed at module load so even startup errors are reported.
+initCrashReporting();
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();

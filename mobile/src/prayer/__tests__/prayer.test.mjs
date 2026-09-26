@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computePrayerTimes, nextPrayer, DEFAULT_PLACE } from '../times.js';
-import { tabularHijri, toHijri, formatHijri } from '../hijri.js';
+import { tabularHijri, toHijri, formatHijri , upcomingEvents, nextGregorianFor, hijriMonthDays } from '../hijri.js';
+
 
 const mins = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 
@@ -51,8 +52,6 @@ test('adjustment shifts the day and formatting is localized', () => {
   assert.match(formatHijri({ year: 1448, month: 9, day: 1 }, 'fr'), /^1 Ramadan 1448 AH$/);
   assert.match(formatHijri({ year: 1448, month: 9, day: 1 }, 'ar'), /رمضان/);
 });
-
-import { upcomingEvents, nextGregorianFor, hijriMonthDays } from '../hijri.js';
 
 test('events are upcoming, ordered, and Eid al-Adha follows Arafah by one day', () => {
   const from = new Date(2026, 8, 26);

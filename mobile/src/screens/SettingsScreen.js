@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Platform, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList, Switch } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList, Switch } from 'react-native';
 import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { placeFromCity } from '../prayer/settings';
 import Animated, { SlideInDown } from 'react-native-reanimated';

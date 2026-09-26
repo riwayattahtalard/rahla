@@ -2,10 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Modal, TextInput, ActivityIndicator, Alert, Platform } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import { IslamicPattern } from '../components/IslamicDesign';
 import { useLanguage } from '../context/LanguageContext';
 
 export default function CirclesScreen({ T, navigation }) {

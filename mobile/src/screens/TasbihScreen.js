@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Platform, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import Animated, {
   Easing, ZoomIn, FadeIn, useAnimatedProps, useAnimatedStyle, useSharedValue,
   withSequence, withSpring, withTiming, interpolate,

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, Platform, ScrollView, ActivityIndicator, Alert, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Modal } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import * as Haptics from 'expo-haptics';
@@ -8,9 +8,8 @@ import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
-import { NotificationService } from '../notificationService';
+import { NotificationService , getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
-import { getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { computePrayerTimes, METHODS, DEFAULT_SETTINGS } from '../prayer/times';
 import { getPlace, getPrayerSettings, savePrayerSettings, placeFromGPS } from '../prayer/settings';
 import { toHijri, formatHijri } from '../prayer/hijri';

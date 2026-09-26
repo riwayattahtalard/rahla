@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Share, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Share, Alert , Dimensions } from 'react-native';
 import { Touchable, Reveal } from '../components/motion';
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { LineChart } from 'react-native-chart-kit';
-import { Dimensions } from 'react-native';
 import { useLanguage } from '../context/LanguageContext';
 import CircleAssignments from '../components/CircleAssignments';
 
@@ -88,8 +87,12 @@ export default function CircleDetailScreen({ T, route, navigation }) {
           text: t('leave'), 
           style: 'destructive',
           onPress: async () => {
-            await api.leaveCircle(id);
-            navigation.goBack();
+            try {
+              await api.leaveCircle(id);
+              navigation.goBack();
+            } catch (e) {
+              Alert.alert(t('error'), e.message);
+            }
           }
         }
       ]
@@ -100,6 +103,18 @@ export default function CircleDetailScreen({ T, route, navigation }) {
     return (
       <Page T={T}>
         <ActivityIndicator color={T.accent} style={{ flex: 1 }} />
+      </Page>
+    );
+  }
+
+  // Not a member any more, deleted circle or offline: the API gives null.
+  if (!data?.circle) {
+    return (
+      <Page T={T}>
+        <Touchable onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
+          <Ionicons name="arrow-back" size={24} color={T.ink} />
+        </Touchable>
+        <Text style={{ color: T.muted, marginTop: 30, textAlign: 'center' }}>{t('circle_load_failed')}</Text>
       </Page>
     );
   }

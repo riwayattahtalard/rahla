@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import Animated, { FadeInLeft, FadeInRight, ZoomIn, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Touchable, ProgressBar, Burst } from '../components/motion';
 import * as Haptics from 'expo-haptics';
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { BismillahArch, IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -46,6 +46,31 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   const [idx, setIdx] = useState(lastIndex);
   const [remaining, setRemaining] = useState(list[lastIndex]?.count || list[0]?.count || 1);
   const [isFavorite, setIsFavorite] = useState(false);
+  const [completions, setCompletions] = useState(0);
+
+  // A session is completed once, whichever path gets there first (last tap,
+  // auto-play or the Finish button). The server records it for goals and badges.
+  const sessionDone = useRef(false);
+  const finishSession = () => {
+    if (sessionDone.current) return Promise.resolve();
+    sessionDone.current = true;
+    api.updateProgress(id, 0).catch(console.error);
+    return api.completeAzkar(id).catch(console.error);
+  };
+
+  // Slide the card in from the side we're moving towards.
+  const prevIdx = useRef(idx);
+  const forward = idx >= prevIdx.current;
+  useEffect(() => { prevIdx.current = idx; }, [idx]);
+  const cardEntering = (forward ? FadeInRight : FadeInLeft).springify().damping(18);
+
+  // Counter fills with the accent color when this dhikr is complete.
+  const done = useSharedValue(remaining === 0 ? 1 : 0);
+  useEffect(() => { done.value = withTiming(remaining === 0 ? 1 : 0, { duration: 320 }); }, [remaining, done]);
+  const counterStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(done.value, [0, 1], [T.surface, T.accent]),
+    borderColor: interpolateColor(done.value, [0, 1], [T.hairlineStrong, T.accent]),
+  }));
 
   useEffect(() => {
     setIdx(lastIndex);
@@ -103,8 +128,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
             // Next item will start audio via a separate useEffect or we call it here
           }, 800);
         } else {
-          api.updateProgress(id, 0).catch(console.error);
-          api.completeAzkar().catch(console.error);
+          finishSession();
         }
       }
     }
@@ -128,21 +152,6 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   if (!d) return <Page T={T}><View style={{flex:1, justifyContent:'center'}}><ActivityIndicator color={T.accent} /></View></Page>;
 
   const progress = ((idx + (remaining === 0 ? 1 : 0)) / list.length) * 100;
-
-  // Slide the card in from the side we're moving towards.
-  const prevIdx = useRef(idx);
-  const forward = idx >= prevIdx.current;
-  useEffect(() => { prevIdx.current = idx; }, [idx]);
-  const cardEntering = (forward ? FadeInRight : FadeInLeft).springify().damping(18);
-
-  // Counter fills with the accent color when this dhikr is complete.
-  const done = useSharedValue(remaining === 0 ? 1 : 0);
-  useEffect(() => { done.value = withTiming(remaining === 0 ? 1 : 0, { duration: 320 }); }, [remaining]);
-  const counterStyle = useAnimatedStyle(() => ({
-    backgroundColor: interpolateColor(done.value, [0, 1], [T.surface, T.accent]),
-    borderColor: interpolateColor(done.value, [0, 1], [T.hairlineStrong, T.accent]),
-  }));
-  const [completions, setCompletions] = useState(0);
 
   // Advanced Weighted Word Highlighting logic
   const words = (d.ar || '').split(/\s+/).filter(w => w.trim().length > 0);
@@ -179,8 +188,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
       if (idx < list.length - 1) {
         setTimeout(() => setIdx(idx + 1), 600);
       } else {
-        api.updateProgress(id, 0).catch(console.error);
-        api.completeAzkar().catch(console.error);
+        finishSession();
       }
     }
   };
@@ -290,12 +298,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
           disabled={remaining > 0}
           onPress={() => {
             if (idx < list.length - 1) setIdx(idx + 1);
-            else {
-              api.updateProgress(id, 0).catch(console.log);
-              api.completeAzkar()
-                .then(() => navigation.goBack())
-                .catch(() => navigation.goBack());
-            }
+            else finishSession().finally(() => navigation.goBack());
           }}
           style={[styles.navBtn, { backgroundColor: T.ink, opacity: remaining > 0 ? 0.4 : 1 }]}
         >

@@ -2,10 +2,9 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { View, Text, StyleSheet, ScrollView, Platform, TextInput, ActivityIndicator, Dimensions, Animated, LayoutAnimation } from 'react-native';
 import { Touchable, Reveal } from '../components/motion';
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import * as Haptics from 'expo-haptics';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 

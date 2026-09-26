@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TextInput, Platform, Alert, ActivityIndicator } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Touchable } from '../components/motion';
 import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';

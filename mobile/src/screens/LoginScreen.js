@@ -1,11 +1,9 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Platform, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Touchable } from '../components/motion';
 import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';
-import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import * as SecureStore from 'expo-secure-store';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 

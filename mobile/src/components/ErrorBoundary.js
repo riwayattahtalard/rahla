@@ -21,7 +21,7 @@ export default class ErrorBoundary extends React.Component {
       <View style={styles.wrap}>
         <Text style={styles.ar}>سُبْحَانَ اللَّهِ</Text>
         <Text style={styles.title}>Something went wrong · Un problème est survenu</Text>
-        <Text style={styles.body}>The error was reported. Please try again. · L'erreur a été signalée, réessayez.</Text>
+        <Text style={styles.body}>The error was reported. Please try again. · L’erreur a été signalée, réessayez.</Text>
         <Pressable onPress={() => this.setState({ error: null })} style={styles.btn}>
           <Text style={styles.btnText}>Try again · Réessayer</Text>
         </Pressable>

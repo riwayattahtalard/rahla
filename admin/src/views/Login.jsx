@@ -34,7 +34,7 @@ export default function Login({ onLoginSuccess }) {
     } catch (err) {
       setStatus({ 
         type: 'error', 
-        message: err.response?.data?.error || 'Invalid credentials or network error.' 
+        message: err.response?.data?.message || err.response?.data?.error || 'Invalid credentials or network error.' 
       });
     } finally {
       setLoading(false);

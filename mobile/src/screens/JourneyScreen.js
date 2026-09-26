@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Platform, ActivityIndicator, Dimensions, Modal, TextInput, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, Modal, TextInput, Alert } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Touchable, Reveal, ProgressBar, CountUp, Pulse } from '../components/motion';
 
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import SpiritualHeatmap from '../components/SpiritualHeatmap';
-import { IslamicPattern } from '../components/IslamicDesign';
 import * as SecureStore from 'expo-secure-store';
 import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';

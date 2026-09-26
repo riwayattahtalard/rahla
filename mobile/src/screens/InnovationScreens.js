@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, Image, Animated, TextInput, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, Animated, ActivityIndicator } from 'react-native';
 import { Touchable } from '../components/motion';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';

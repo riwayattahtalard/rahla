@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image, ActivityIndicator, Platform, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { Touchable, Reveal } from '../components/motion';
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
-import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 export default function ProfileScreen({ T, navigation }) {

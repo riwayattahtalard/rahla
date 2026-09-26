@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Platform, Alert, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
 import { Touchable } from '../components/motion';
 import { useLanguage } from '../context/LanguageContext';
 import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api, saveTokens } from '../api';
-import * as SecureStore from 'expo-secure-store';
 import * as Location from 'expo-location';
 import { saveReminderPrefs } from '../notificationService';
 import { FONTS } from '../fonts';

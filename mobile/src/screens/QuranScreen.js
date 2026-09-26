@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { Touchable, Reveal, ProgressBar, Skeleton } from '../components/motion';
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { IslamicPattern } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
@@ -80,7 +80,7 @@ export default function QuranScreen({ T, navigation }) {
       {/* Custom Top Bar */}
       <View style={styles.topBar}>
         <View>
-          <Text style={[styles.topTitle, { color: T.ink }]}>Al-Qur'an</Text>
+          <Text style={[styles.topTitle, { color: T.ink }]}>Al-Qur’an</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>القرآن الكريم</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>

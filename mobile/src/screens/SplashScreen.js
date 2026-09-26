@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, Animated, Text, Platform, Easing } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, StyleSheet, Animated, Text, Easing } from 'react-native';
 import { Touchable } from '../components/motion';
 import Svg, { G, Path, Circle } from 'react-native-svg';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';

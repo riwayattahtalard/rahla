@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Platform, Dimensions, Alert, ActivityIndicator, FlatList, Share } from 'react-native';
+import { View, Text, StyleSheet, Alert, FlatList } from 'react-native';
 import Animated, { FadeInDown, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Touchable, Skeleton, Reveal } from '../components/motion';
-import { Page, Typography } from '../theme';
+import { Page } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';

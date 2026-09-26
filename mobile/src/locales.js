@@ -513,6 +513,7 @@ export const translations = {
     learn_empty_courses: "No courses yet.",
     learn_recite_first: "Recite each verse before finishing.",
     learn_load_failed: "Could not load this lesson.",
+    circle_load_failed: "This circle could not be loaded.",
   },
   fr: {
     home: 'Accueil',
@@ -1028,6 +1029,7 @@ export const translations = {
     learn_empty_courses: "Aucun cours pour le moment.",
     learn_recite_first: "Récitez chaque verset avant de terminer.",
     learn_load_failed: "Impossible de charger cette leçon.",
+    circle_load_failed: "Impossible de charger ce cercle.",
   },
   ar: {
     home: 'الرئيسية',
@@ -1543,5 +1545,6 @@ export const translations = {
     learn_empty_courses: "لا توجد دورات بعد.",
     learn_recite_first: "سمّع كل آية قبل الإنهاء.",
     learn_load_failed: "تعذّر تحميل هذا الدرس.",
+    circle_load_failed: "تعذّر تحميل هذه الحلقة.",
   }
 };
