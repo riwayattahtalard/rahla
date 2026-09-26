@@ -6,6 +6,8 @@ Quarn is a premium spiritual companion app designed with a focus on high-perform
 ## 🏗️ Architecture
 The project follows **Clean Architecture** principles to ensure the code is testable, decoupled, and horizontally scalable.
 
+> Layers, conventions and quality gates for contributors: see [ARCHITECTURE.md](ARCHITECTURE.md).
+
 ### Backend (Go)
 - **Entities**: Core business models (User, Token, Zikr, Quran) defined in the `domain` package.
 - **Services**: Business logic layer (Auth, Quran, Audio) with interfaces in `service/` and implementations in `service/impl/`.

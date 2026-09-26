@@ -1,0 +1,121 @@
+# Quarn — Architecture & conventions
+
+How the code is organised and the rules every change must follow. Read this before opening a PR.
+
+```
+mobile/   React Native (Expo SDK 54) app
+admin/    React + Vite back-office
+backend/  Go 1.25 API (Fiber, sqlx, PostgreSQL)
+asr/      Self-hosted Quran speech recognition (FastAPI + Whisper)
+```
+
+---
+
+## 1. Backend layers
+
+Dependencies only point inwards. A layer never imports one to its left.
+
+```
+delivery/http  →  service (interfaces)  →  domain  ←  repository/postgres
+   handlers         service/impl             entities,        SQL only
+                    business rules           repo interfaces
+                          ▲
+                     internal/app  (composition root: wires everything)
+```
+
+| Package | Owns | Must not |
+|---|---|---|
+| `internal/domain` | Entities, repository interfaces, pure rules shared by several services (`GoalEventTypes`, `GoalPeriodStart`, `ProgressPct`, `TotalSurahs`…) | Import any other internal package |
+| `internal/service` | One interface per feature (`CircleService`, `GoalService`…) | Contain code |
+| `internal/service/impl` | Business rules: validation, permissions, orchestration | Write SQL, touch `fiber` |
+| `internal/repository/postgres` | SQL and row mapping | Decide permissions or validate business input |
+| `internal/delivery/http` | Parse the request, call **one service**, write the response | Call a repository, contain business rules |
+| `internal/app` | `LoadConfig`, `NewContainer` (wiring), `NewServer` (middleware + routes) | Contain business rules |
+
+`main.go` only loads config, opens the DB, runs migrations and starts the server.
+
+### Dependency inversion in practice
+- Services receive **interfaces**, and the narrowest one that works (ISP). Examples:
+  - `domain.CircleAccess` (`Membership(circleID, userID)`) is shared by the circle and assignment services.
+  - `GoalService` depends on `activityCounter`, not on the whole `AnalyticsRepository`.
+  - The learn and azkar services depend on `activityRecorder` (`RecordEvent`), not on analytics internals.
+- All wiring happens in `internal/app/container.go`, in dependency order. To add a feature: repository → service → a line in `NewContainer` → routes in `registerRoutes`.
+
+---
+
+## 2. Conventions (backend)
+
+### Errors
+- Services return `apperror` values: `Validation`/`BadRequest` (400), `Unauthorized` (401), `Forbidden` (403), `NotFound` (404), `Conflict` (409).
+- Handlers **`return err`**. Never write `c.Status(500).JSON(err.Error())`: the central `errorHandler` (`internal/app/server.go`) maps `apperror` to its status and body `{"code","message"}`. It also logs every unexpected error and masks it as a 500.
+- Never ignore an error (`x, _ :=`). The only accepted exceptions carry a comment explaining why (e.g. best-effort cleanup).
+
+### Handlers
+- Current user: `userID, err := currentUser(c)` (or `currentUserUUID`). Path ints: `paramInt(c, "id")`. Optional query ints: `c.QueryInt("x", default)`.
+- A bad body → `apperror.BadRequest("invalid request body")`.
+
+### Authorisation
+- Checked in the **service**, never in the handler or the SQL.
+- Circles: reads need membership, writes that change the circle (goals, theme, assignments) need ownership: `requireMember` / `requireOwner`.
+- Per-user rows (habits, goals, progress…) are always filtered by `user_id` in the query, and a row the user doesn't own is a 404.
+
+### Repositories
+- Prefer `db.Select` / `db.Get` (sqlx): they close rows and check errors. With `rows.Next()`, always `defer rows.Close()`, return on a `Scan` error and end with `return x, rows.Err()`.
+- Never hold an open `rows` while running another query (it pins a pooled connection).
+- `LIKE` input goes through `likePattern` (escapes `%`, `_`, `\`).
+
+### Activity & gamification: single entry point
+Every "the user did something" goes through **`AnalyticsService.RecordEvent`**. It logs the activity, then runs the consequences: badges, personal goals, circle shared goals, Ummah Pulse. Consequences are best effort (logged, never returned) so a failing badge never loses the activity.
+
+The server records business events itself (`complete_azkar` in `AzkarService.CompleteAzkar`, lesson practice in `LearnService`). Clients must not be the source of truth for events that feed goals or badges.
+
+| Event | Feeds |
+|---|---|
+| `view_content` (surah) | `read_ayahs` goals, growth chart, pulse `quran` |
+| `complete_azkar` | `complete_azkar` goals, `dhikr_100` badge, pulse `dhikr` |
+| `complete_audio` | `listen_surahs` goals, `audio_*` badges |
+
+### Config & security
+- Configuration comes only from environment variables (`internal/app/config.go`). The server refuses to start without `JWT_SECRET` (≥ 16 chars).
+- Public routes (auth, crash reports) are registered **before** the JWT group in `registerRoutes`. Fiber applies a group's middleware to every route registered after it.
+- Uploads: the file extension must be in an allowlist, and ids embedded in file names are validated. Never reuse a client file name.
+
+### Migrations
+Versioned SQL in `backend/migrations/NNNN_name.sql`, embedded and applied at start-up (`schema_migrations`). Never edit a migration that has already been applied: add a new one.
+
+---
+
+## 3. Mobile
+
+- **API access only through `src/api.js`**, which has three helpers:
+  - `get(path, fallback)`: never throws, and returns `fallback` on any failure. List endpoints always give an array, so screens can `.map` safely.
+  - `send(method, path, body)`: throws an `Error` carrying the server `message`. Use it for forms and user actions and show the error.
+  - `fire(method, path, body)`: background writes (progress, analytics) that must never block the user.
+  - Session renewal (refresh token on 401) happens in `apiFetch`, transparently.
+- Every screen handles a `null` result (error state) as well as a loading state.
+- Hooks are always called before any early `return` (rules of hooks).
+- Strings go through `t(key, vars)`. Add every key to en, fr and ar in `src/locales.js`.
+- Animations use the kit in `src/components/motion.js` (Reanimated 3; see why not v4 in the project notes).
+- Lint: `npm run lint` must report **0 errors**. Tests: `npm test`.
+
+---
+
+## 4. Quality gates (run before every commit)
+
+```bash
+# backend
+cd backend && gofmt -l . && go vet ./... && staticcheck ./... && go test ./...
+# mobile
+cd mobile && npm run lint && npm test && npx expo export --platform android
+# admin
+cd admin && npm run build
+```
+
+---
+
+## 5. Known technical debt
+
+- 48 `react-hooks/exhaustive-deps` warnings in the mobile app. Each one needs individual review, since adding deps blindly can create render loops.
+- The spiritual-rhythm chart buckets activity by **server** hour. It should use the user's timezone.
+- `TotalListeningTime` is an estimate (5 min per play) until the player reports durations.
+- `DetectContentType` doesn't recognise every audio container, so uploads are validated by extension plus a deny-list of sniffed types.
