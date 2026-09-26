@@ -127,6 +127,10 @@ func main() {
 	authLimiter := limiter.New(limiter.Config{Max: 10, Expiration: 1 * time.Minute})
 	apphttp.NewAuthHandler(apiGroup, authSvc, jwtConfig.Secret, authLimiter)
 
+	// Public, registered before the JWT group (which guards everything after it).
+	crashRepo := postgres.NewCrashRepository(database.DB)
+	apphttp.NewCrashHandler(apiGroup, crashRepo, jwtConfig.Secret, limiter.New(limiter.Config{Max: 20, Expiration: 1 * time.Minute}))
+
 	protected := apiGroup.Group("/", apphttp.JWTMiddleware(jwtConfig.Secret))
 
 	azkarRepo := postgres.NewAzkarRepository(database.DB)
@@ -176,6 +180,7 @@ func main() {
 	khatmSvc := impl.NewKhatmService(postgres.NewKhatmRepository(database.DB), azkarRepo, innovationSvc)
 	apphttp.NewKhatmHandler(protected, khatmSvc)
 	apphttp.NewAssignmentHandler(protected, impl.NewAssignmentService(postgres.NewAssignmentRepository(database.DB)))
+	apphttp.NewCrashAdminHandler(adminGroup, crashRepo)
 
 	transcendenceRepo := postgres.NewTranscendenceRepository(database.DB)
 	transcendenceSvc := impl.NewTranscendenceService(transcendenceRepo, tafsir.NewClient())

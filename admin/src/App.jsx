@@ -4,6 +4,7 @@ import Dashboard from './views/Dashboard';
 import ContentCMS from './views/ContentCMS';
 import AlphabetAdmin from './views/AlphabetAdmin';
 import LearnAdmin from './views/LearnAdmin';
+import CrashesAdmin from './views/CrashesAdmin';
 import Ecosystem from './views/Ecosystem';
 import AudioLibrary from './views/AudioLibrary';
 import Login from './views/Login';
@@ -45,6 +46,7 @@ export default function App() {
       {activeTab === 'content' && <ContentCMS />}
       {activeTab === 'alphabet' && <AlphabetAdmin />}
       {activeTab === 'learn' && <LearnAdmin />}
+      {activeTab === 'crashes' && <CrashesAdmin />}
       
       {/* Fallbacks for other tabs */}
       {activeTab === 'audio' && <AudioLibrary />}

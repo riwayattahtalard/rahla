@@ -12,6 +12,11 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import { THEMES } from './src/theme';
 import { useFonts } from 'expo-font';
 import { FONT_FILES } from './src/fonts';
+import ErrorBoundary from './src/components/ErrorBoundary';
+import { initCrashReporting } from './src/crash';
+
+// Installed at module load so even startup errors are reported.
+initCrashReporting();
 import SplashScreen from './src/screens/SplashScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
@@ -315,7 +320,9 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <AudioProvider>
-          <NavigationRoot />
+          <ErrorBoundary>
+            <NavigationRoot />
+          </ErrorBoundary>
         </AudioProvider>
       </AuthProvider>
     </LanguageProvider>
