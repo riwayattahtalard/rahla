@@ -5,8 +5,10 @@ import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function FavoritesScreen({ T, navigation }) {
+  const { t } = useLanguage();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -38,13 +40,13 @@ export default function FavoritesScreen({ T, navigation }) {
     <Page T={T} pad={false}>
       <View style={styles.topBar}>
         <View>
-          <Text style={[styles.topTitle, { color: T.ink }]}>Saved</Text>
+          <Text style={[styles.topTitle, { color: T.ink }]}>{t('saved')}</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>المحفوظات</Text>
         </View>
       </View>
 
       <Text style={[styles.introText, { color: T.muted }]}>
-        Your bookmarked verses, azkar, and duas.
+        {t('saved_intro')}
       </Text>
 
       <ScrollView 
@@ -54,7 +56,7 @@ export default function FavoritesScreen({ T, navigation }) {
         {items.length === 0 && !loading && (
           <View style={styles.emptyState}>
             <Ionicons name="bookmark-outline" size={48} color={T.hairlineStrong} />
-            <Text style={[styles.emptyText, { color: T.muted }]}>No saved items yet.</Text>
+            <Text style={[styles.emptyText, { color: T.muted }]}>{t('no_saved')}</Text>
           </View>
         )}
 
@@ -68,7 +70,7 @@ export default function FavoritesScreen({ T, navigation }) {
               <Ionicons name={it.icon === 'sunrise' ? 'sunny' : it.icon === 'sunset' ? 'moon' : 'heart'} size={16} color={T.accentDeep} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.typeLabel, { color: T.muted }]}>DHIKR</Text>
+              <Text style={[styles.typeLabel, { color: T.muted }]}>{t('dhikr_caps')}</Text>
               <Text style={[styles.title, { color: T.ink }]}>{it.name_en}</Text>
               <Text style={[styles.detail, { color: T.muted }]}>{it.name_ar}</Text>
             </View>

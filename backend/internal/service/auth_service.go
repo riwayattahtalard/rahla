@@ -14,4 +14,6 @@ type AuthService interface {
 	ResetPassword(ctx context.Context, token, newPassword string) error
 	GetProfile(ctx context.Context, userID uuid.UUID) (*domain.User, error)
 	UpdateLocation(ctx context.Context, userID uuid.UUID, city, country string) error
+	Refresh(ctx context.Context, refreshToken string) (*domain.TokenResponse, error)
+	DeleteAccount(ctx context.Context, userID uuid.UUID, password string) error
 }

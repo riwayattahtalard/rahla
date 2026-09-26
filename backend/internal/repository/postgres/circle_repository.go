@@ -431,7 +431,7 @@ func (r *circleRepository) GetGlobalStats() (map[string]interface{}, error) {
 	stats["total_pages"] = totalPages
 
 	var avgStreak float64
-	err = r.db.QueryRow("SELECT COALESCE(AVG(current_streak), 0) FROM user_journey").Scan(&avgStreak)
+	err = r.db.QueryRow("SELECT COALESCE(AVG(current_streak), 0) FROM user_streaks").Scan(&avgStreak)
 	if err != nil { avgStreak = 0 }
 	stats["avg_streak"] = avgStreak
 

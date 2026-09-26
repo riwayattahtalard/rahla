@@ -6,11 +6,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { LineChart } from 'react-native-chart-kit';
 import { Dimensions } from 'react-native';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width } = Dimensions.get('window');
 
 
 export default function CircleDetailScreen({ T, route, navigation }) {
+  const { t } = useLanguage();
   const { id } = route.params;
   const [data, setData] = useState(null);
   
@@ -77,12 +79,12 @@ export default function CircleDetailScreen({ T, route, navigation }) {
 
   const handleLeave = () => {
     Alert.alert(
-      'Leave Circle',
-      'Are you sure you want to leave this circle?',
+      t('leave_circle'),
+      t('leave_circle_confirm'),
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t('cancel'), style: 'cancel' },
         { 
-          text: 'Leave', 
+          text: t('leave'), 
           style: 'destructive',
           onPress: async () => {
             await api.leaveCircle(id);
@@ -108,7 +110,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
           <Ionicons name="arrow-back" size={24} color={T.ink} />
         </Touchable>
         <Touchable onPress={handleLeave}>
-          <Text style={{ color: '#FF4444', fontWeight: '600' }}>Leave</Text>
+          <Text style={{ color: '#FF4444', fontWeight: '600' }}>{t('leave')}</Text>
         </Touchable>
       </View>
 
@@ -118,7 +120,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
             <Text style={[styles.avatarText, { color: T.accent }]}>{data.circle.name[0].toUpperCase()}</Text>
           </View>
           <Text style={[styles.name, { color: T.ink }]}>{data.circle.name}</Text>
-          <Text style={[styles.desc, { color: T.muted }]}>{data.circle.description || 'No description provided.'}</Text>
+          <Text style={[styles.desc, { color: T.muted }]}>{data.circle.description || t('no_description')}</Text>
           
           {/* Circle Hall of Fame */}
           {data.circle.badges?.length > 0 && (
@@ -135,7 +137,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
           
           <Touchable onPress={onShare} style={[styles.inviteCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             <View>
-              <Text style={[styles.inviteLabel, { color: T.muted }]}>INVITE CODE</Text>
+              <Text style={[styles.inviteLabel, { color: T.muted }]}>{t('invite_code_caps')}</Text>
               <Text style={[styles.inviteCode, { color: T.accentDeep }]}>{data.circle.invite_code}</Text>
             </View>
             <Ionicons name="share-outline" size={24} color={T.accent} />
@@ -146,7 +148,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
         {(goals && goals.length > 0) && (
 
           <Reveal index={1} delay={70} style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>COMMUNAL GOALS</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('communal_goals_caps')}</Text>
             {goals.map((g, i) => (
               <View key={i} style={[styles.sharedGoalCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                  <View style={styles.sharedGoalHeader}>
@@ -173,7 +175,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                  {/* Contribution Breakdown */}
                  {g.contributions?.length > 0 && (
                    <View style={styles.contribList}>
-                      <Text style={[styles.contribTitle, { color: T.muted }]}>CONTRIBUTORS</Text>
+                      <Text style={[styles.contribTitle, { color: T.muted }]}>{t('contributors_caps')}</Text>
                       {g.contributions.map((c, idx) => (
                         <View key={idx} style={styles.contribItem}>
                            <Text style={[styles.contribName, { color: T.ink }]}>{c.user_name}</Text>
@@ -196,7 +198,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
         {/* You vs Group Chart */}
         {analytics && (
           <Reveal index={2} delay={70} style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>YOU VS GROUP AVERAGE</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('you_vs_group_caps')}</Text>
             <LineChart
               data={{
                 labels: analytics.labels,
@@ -213,7 +215,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                     strokeWidth: 3
                   }
                 ],
-                legend: ["Group Avg", "You"]
+                legend: [t('group_avg'), t('you')]
               }}
               width={width - 44}
               height={220}
@@ -235,10 +237,10 @@ export default function CircleDetailScreen({ T, route, navigation }) {
 
         {/* Social Activity Feed */}
         <Reveal index={3} delay={70} style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: T.ink }]}>CIRCLE ACTIVITY</Text>
+          <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('circle_activity_caps')}</Text>
           <View style={styles.activityFeed}>
              {(!activities || activities.length === 0) ? (
-               <Text style={[styles.emptyText, { color: T.muted }]}>No recent activities. Start a new journey!</Text>
+               <Text style={[styles.emptyText, { color: T.muted }]}>{t('no_activities')}</Text>
              ) : (
                activities.map((act, idx) => (
                  <View key={idx} style={[styles.activityItem, { borderLeftColor: T.accent }]}>
@@ -250,12 +252,12 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                     </View>
                     <Text style={[styles.actMsg, { color: T.ink }]}>
                        {act.activity_type === 'badge_earned' 
-                         ? `Unlocked the "${JSON.parse(act.metadata).badge_id.replace('_', ' ').toUpperCase()}" badge! 🎉`
+                         ? t('act_badge', { b: JSON.parse(act.metadata).badge_id.replace('_', ' ').toUpperCase() })
                          : act.activity_type === 'goal_met'
-                         ? `Hit their target for "${JSON.parse(act.metadata).goal_type.replace('_', ' ').toUpperCase()}"! 🎯`
+                         ? t('act_goal', { g: JSON.parse(act.metadata).goal_type.replace('_', ' ').toUpperCase() })
                          : act.activity_type === 'group_goal_met'
-                         ? `COMMUNAL MISSION ACCOMPLISHED! The circle hit the target for "${JSON.parse(act.metadata).goal_type.replace('_', ' ').toUpperCase()}"! 🎊✨`
-                         : 'Is progressing on their spiritual journey.'
+                         ? t('act_group_goal', { g: JSON.parse(act.metadata).goal_type.replace('_', ' ').toUpperCase() })
+                         : t('act_progress')
 
                        }
                     </Text>
@@ -269,7 +271,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
         {/* Goal Achievers Leaderboard */}
         {analytics?.goal_leaderboard?.length > 0 && (
           <Reveal index={4} delay={70} style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>GOAL ACHIEVERS</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('goal_achievers_caps')}</Text>
             {analytics.goal_leaderboard.map((entry, idx) => (
                <View key={idx} style={[styles.memberItem, { borderBottomColor: T.hairline }]}>
                   <View style={[styles.goalBadge, { backgroundColor: T.accent + '20' }]}>
@@ -290,7 +292,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
         {/* Shared Reflection Space */}
         <Reveal index={5} delay={70} style={styles.section}>
           <View style={styles.sectionHeaderRow}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>REFLECTIONS</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('reflections_caps')}</Text>
             <Touchable onPress={() => {/* Show Reflection Modal */}}>
               <Ionicons name="add-circle" size={24} color={T.accent} />
             </Touchable>
@@ -298,7 +300,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
           
           {(!reflections || reflections.length === 0) ? (
 
-            <Text style={[styles.emptyText, { color: T.muted }]}>No reflections yet. Share your spiritual thoughts!</Text>
+            <Text style={[styles.emptyText, { color: T.muted }]}>{t('no_reflections')}</Text>
           ) : (
             <View style={styles.reflectionList}>
               {reflections.map((ref, i) => (
@@ -317,9 +319,9 @@ export default function CircleDetailScreen({ T, route, navigation }) {
 
         <Reveal index={6} delay={70} style={styles.section}>
 
-          <Text style={[styles.sectionTitle, { color: T.ink }]}>LEADERBOARD</Text>
+          <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('leaderboard_caps')}</Text>
           {data.leaderboard?.length === 0 ? (
-            <Text style={[styles.emptyText, { color: T.muted }]}>No activity yet.</Text>
+            <Text style={[styles.emptyText, { color: T.muted }]}>{t('no_activity')}</Text>
           ) : (
             data.leaderboard.map((member, idx) => (
                 <Touchable 

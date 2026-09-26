@@ -1,7 +1,6 @@
 -- Quran learning module: courses → lessons (ayah ranges), recitation attempts,
 -- and per-ayah spaced-repetition state.
--- Run once against an existing database:
---   docker exec -i quarn_db psql -U quarn_user -d quarn_db < backend/migrations_learn.sql
+-- Applied automatically at server start (see backend/migrations/embed.go).
 -- Idempotent: safe to run again (the starter program is only seeded when empty).
 
 CREATE TABLE IF NOT EXISTS learn_courses (

@@ -47,6 +47,17 @@ func tokenFor(t *testing.T, id uuid.UUID, secret string) string {
 	return access
 }
 
+func refreshFor(t *testing.T, id uuid.UUID) string {
+	t.Helper()
+	_, refresh, err := authutil.GenerateTokens(id, authutil.JWTConfig{
+		Secret: testSecret, AccessExpiry: time.Hour, RefreshExpiry: time.Hour,
+	})
+	if err != nil {
+		t.Fatalf("generate token: %v", err)
+	}
+	return refresh
+}
+
 func TestAdminRoutes(t *testing.T) {
 	adminID, userID, ghostID := uuid.New(), uuid.New(), uuid.New()
 	repo := &fakeAuthRepo{users: map[uuid.UUID]*domain.User{
@@ -66,6 +77,7 @@ func TestAdminRoutes(t *testing.T) {
 		{"regular user", "Bearer " + tokenFor(t, userID, testSecret), fiber.StatusForbidden},
 		{"deleted user", "Bearer " + tokenFor(t, ghostID, testSecret), fiber.StatusForbidden},
 		{"admin", "Bearer " + tokenFor(t, adminID, testSecret), fiber.StatusOK},
+		{"refresh token as access", "Bearer " + refreshFor(t, adminID), fiber.StatusUnauthorized},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

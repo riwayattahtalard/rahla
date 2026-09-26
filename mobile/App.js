@@ -40,6 +40,7 @@ import AlphabetExerciseScreen from './src/screens/AlphabetExerciseScreen';
 import LearnHomeScreen from './src/screens/learn/LearnHomeScreen';
 import CourseScreen from './src/screens/learn/CourseScreen';
 import RecitationScreen from './src/screens/learn/RecitationScreen';
+import PrivacyScreen from './src/screens/PrivacyScreen';
 
 
 
@@ -121,6 +122,9 @@ function MoreStack({ T, themeKey, setThemeKey, setIsAuthed }) {
       </Stack.Screen>
       <Stack.Screen name="Saved">
         {(props) => <FavoritesScreen {...props} T={T} />}
+      </Stack.Screen>
+      <Stack.Screen name="Privacy">
+        {(props) => <PrivacyScreen {...props} T={T} />}
       </Stack.Screen>
     </Stack.Navigator>
   );
@@ -204,6 +208,9 @@ function NavigationRoot() {
             </Stack.Screen>
             <Stack.Screen name="ForgotPassword">
               {(props) => <ForgotPasswordScreen {...props} T={T} />}
+            </Stack.Screen>
+            <Stack.Screen name="Privacy">
+              {(props) => <PrivacyScreen {...props} T={T} />}
             </Stack.Screen>
           </>
         ) : (

@@ -100,3 +100,33 @@ func (r *authRepository) Update(ctx context.Context, user *domain.User) error {
 	}
 	return nil
 }
+
+func (r *authRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	steps := []string{
+		// Hand owned circles over to the member who joined first...
+		`UPDATE circles c SET owner_id = (
+		     SELECT m.user_id FROM circle_members m
+		     WHERE m.circle_id = c.id AND m.user_id <> $1
+		     ORDER BY m.joined_at LIMIT 1)
+		 WHERE c.owner_id = $1
+		   AND EXISTS (SELECT 1 FROM circle_members m WHERE m.circle_id = c.id AND m.user_id <> $1)`,
+		// ...and delete the ones nobody else is in.
+		`DELETE FROM circles WHERE owner_id = $1`,
+		// No foreign key on this table, so it doesn't cascade.
+		`DELETE FROM user_quran_progress WHERE user_id = $1`,
+		// Everything else cascades from users (see migrations/0004).
+		`DELETE FROM users WHERE id = $1`,
+	}
+	for _, q := range steps {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return fmt.Errorf("delete user: %w", err)
+		}
+	}
+	return tx.Commit()
+}

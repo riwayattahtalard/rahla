@@ -3,6 +3,7 @@ import { Modal, View, Text, StyleSheet, FlatList, Dimensions } from 'react-nativ
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../context/LanguageContext';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -14,6 +15,7 @@ const LANGUAGES = [
 ];
 
 export default function LanguageSelectionModal({ visible, onClose, selectedId, onSelect, T }) {
+  const { t } = useLanguage();
   return (
     <Modal
       visible={visible}
@@ -24,7 +26,7 @@ export default function LanguageSelectionModal({ visible, onClose, selectedId, o
       <View style={styles.overlay}>
         <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.content, { backgroundColor: T.surface }]}>
           <View style={styles.header}>
-            <Text style={[styles.title, { color: T.ink }]}>Select Translation</Text>
+            <Text style={[styles.title, { color: T.ink }]}>{t('select_translation')}</Text>
             <Touchable onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={T.muted} />
             </Touchable>

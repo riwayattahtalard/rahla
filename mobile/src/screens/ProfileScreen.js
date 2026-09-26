@@ -6,7 +6,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
+import { useLanguage } from '../context/LanguageContext';
 export default function ProfileScreen({ T, navigation }) {
+  const { t, lang } = useLanguage();
   const { logoutWithAlert } = useAuth();
   const [profile, setProfile] = useState(null);
   const [journey, setJourney] = useState(null);
@@ -42,7 +44,7 @@ export default function ProfileScreen({ T, navigation }) {
             <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
                 <Ionicons name="chevron-back" size={24} color={T.ink} />
             </Touchable>
-            <Text style={[styles.headerTitle, { color: T.ink }]}>Spiritual Profile</Text>
+            <Text style={[styles.headerTitle, { color: T.ink }]}>{t('spiritual_profile')}</Text>
             <Touchable 
               onPress={() => navigation.navigate('Tabs', { screen: 'Settings' })}
               style={styles.backBtn}
@@ -66,31 +68,30 @@ export default function ProfileScreen({ T, navigation }) {
         </Reveal>
 
         <Reveal index={1} delay={70} style={styles.statsRow}>
-            <StatItem label="STREAK" value={`${journey?.streak?.current_streak || 0}d`} icon="flame-outline" color="#FF9800" T={T} />
-            <StatItem label="TOTAL AYAH" value={journey?.total_ayahs || 0} icon="book-outline" color="#4CAF50" T={T} />
-            <StatItem label="OASIS" value={journey?.oasis_score || 0} icon="leaf-outline" color="#2196F3" T={T} />
+            <StatItem label={t('streak_caps')} value={`${journey?.streak?.current_streak || 0}d`} icon="flame-outline" color="#FF9800" T={T} />
+            <StatItem label={t('total_ayah_caps')} value={journey?.total_ayahs || 0} icon="book-outline" color="#4CAF50" T={T} />
+            <StatItem label={t('oasis_caps')} value={journey?.oasis_score || 0} icon="leaf-outline" color="#2196F3" T={T} />
         </Reveal>
 
         <View style={styles.content}>
-            <Text style={[styles.sectionTitle, { color: T.muted }]}>SPIRITUAL BADGES</Text>
+            <Text style={[styles.sectionTitle, { color: T.muted }]}>{t('badges_caps')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.badgesScroll}>
-                <Badge icon="shield-checkmark-outline" label="Verified" T={T} />
-                <Badge icon="moon-outline" label="Early Riser" T={T} />
-                <Badge icon="water-outline" label="Faithful" T={T} />
-                <Badge icon="sunny-outline" label="Radiant" T={T} />
+                {journey?.badges?.length
+                  ? journey.badges.map((b, i) => <Badge key={i} icon={b.icon || 'ribbon-outline'} label={b.name} T={T} />)
+                  : <Text style={{ color: T.muted, fontSize: 13 }}>{t('no_badges')}</Text>}
             </ScrollView>
 
-            <Text style={[styles.sectionTitle, { color: T.muted, marginTop: 32 }]}>ACCOUNT DETAILS</Text>
+            <Text style={[styles.sectionTitle, { color: T.muted, marginTop: 32 }]}>{t('account_details_caps')}</Text>
             <View style={[styles.detailsBox, { backgroundColor: T.surface, borderColor: T.hairline, borderWidth: 1 }]}>
-                <DetailRow label="Member Since" value={new Date(profile?.created_at).toLocaleDateString()} T={T} />
-                <DetailRow label="Preferred Lang" value={profile?.language?.toUpperCase() || 'EN'} T={T} last />
+                <DetailRow label={t('member_since')} value={new Date(profile?.created_at).toLocaleDateString()} T={T} />
+                <DetailRow label={t('app_language')} value={lang.toUpperCase()} T={T} last />
             </View>
             
             <Touchable 
                 style={[styles.editBtn, { backgroundColor: T.accent }]}
-                onPress={() => navigation.navigate('Tabs', { screen: 'More' })}
+                onPress={() => navigation.navigate('Tabs', { screen: 'Settings' })}
             >
-                <Text style={styles.editBtnText}>Edit Preferences</Text>
+                <Text style={styles.editBtnText}>{t('edit_preferences')}</Text>
             </Touchable>
         </View>
         <View style={{ height: 40 }} />

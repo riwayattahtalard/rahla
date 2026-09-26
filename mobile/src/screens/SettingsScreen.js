@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Platform, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList } from 'react-native';
+import { View, Text, StyleSheet, Platform, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList, Switch } from 'react-native';
+import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
@@ -82,16 +83,16 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
   const handleSave = async () => {
     if (!city || !country) {
-      Alert.alert('Selection Required', 'Please select both a country and a city.');
+      Alert.alert(t('selection_required'), t('select_country_city'));
       return;
     }
     setSaving(true);
     const res = await api.updateLocation(city, country);
     setSaving(false);
     if (!res.error) {
-      Alert.alert('Success', 'Your location has been updated.');
+      Alert.alert(t('success'), t('location_updated'));
     } else if (res.authError) {
-      Alert.alert('Session Expired', 'Please log out and log in again to update your settings.');
+      Alert.alert(t('session_expired'), t('relogin_to_update'));
     } else {
       Alert.alert('Error', res.error);
     }
@@ -99,12 +100,12 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
   const handleLogout = async () => {
     Alert.alert(
-      "Logout",
-      "Are you sure you want to sign out?",
+      t('logout'),
+      t('logout_confirm'),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t('cancel'), style: "cancel" },
         { 
-          text: "Logout", 
+          text: t('logout'), 
           style: "destructive",
           onPress: async () => {
             await SecureStore.deleteItemAsync('userToken');
@@ -113,6 +114,48 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
         }
       ]
     );
+  };
+
+  // Reminder preferences (adhan, morning/evening azkar).
+  const [reminders, setReminders] = useState(null);
+  useEffect(() => { getReminderPrefs().then(setReminders); }, []);
+  const toggleReminder = async (key) => {
+    const next = { ...reminders, [key]: !reminders[key] };
+    setReminders(next);
+    await saveReminderPrefs(next);
+    if (!(await NotificationService.requestPermissions())) return;
+    if (key === 'adhan') {
+      // Prayer reminders are rebuilt from today's times on the Home screen;
+      // turning them off cancels them right away.
+      if (!next.adhan) await NotificationService.schedulePrayerNotifications([], lang);
+    } else {
+      await NotificationService.scheduleHabitReminders(lang);
+    }
+  };
+
+  // Account deletion (required by the App Store / Play Store).
+  const [showDelete, setShowDelete] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      const res = await api.deleteAccount(deletePassword);
+      if (!res?.ok) {
+        setDeleteError(res?.error || t('delete_failed'));
+        return;
+      }
+      setShowDelete(false);
+      Alert.alert(t('delete_account'), t('account_deleted'));
+      setIsAuthed(false);
+    } catch (e) {
+      setDeleteError(t('delete_failed'));
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const renderSelector = (title, data, onSelect, visible, setVisible) => (
@@ -169,7 +212,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     <Page T={T} pad={false} scroll={false}>
       <View style={styles.topBar}>
         <View>
-          <Text style={[styles.topTitle, { color: T.ink }]}>Control Center</Text>
+          <Text style={[styles.topTitle, { color: T.ink }]}>{t('control_center')}</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>مركز التحكم</Text>
         </View>
       </View>
@@ -185,8 +228,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 <Ionicons name="person" size={24} color={T.accent} />
             </View>
             <View style={{ flex: 1 }}>
-                <Text style={[styles.profileName, { color: T.ink }]}>My Spiritual Profile</Text>
-                <Text style={[styles.profileSub, { color: T.muted }]}>View your journey, badges & stats</Text>
+                <Text style={[styles.profileName, { color: T.ink }]}>{t('my_profile')}</Text>
+                <Text style={[styles.profileSub, { color: T.muted }]}>{t('my_profile_sub')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={T.muted} />
           </Touchable>
@@ -194,12 +237,12 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
         {/* App Configuration Block */}
         <Reveal index={1} delay={70} style={styles.section}>
-          <Text style={[styles.label, { color: T.muted }]}>APP CONFIGURATION</Text>
+          <Text style={[styles.label, { color: T.muted }]}>{t('app_configuration')}</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             
             {/* Location */}
             <View style={{ marginBottom: 20 }}>
-                <Text style={[styles.innerLabel, { color: T.muted }]}>PRAYER LOCATION</Text>
+                <Text style={[styles.innerLabel, { color: T.muted }]}>{t('prayer_location')}</Text>
                 <Touchable 
                 onPress={() => setShowCountryModal(true)} 
                 style={[styles.selectorBtn, { borderColor: T.hairlineStrong, marginBottom: 8 }]}
@@ -214,7 +257,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 </Touchable>
 
                 <Touchable 
-                onPress={() => country ? setShowCityModal(true) : Alert.alert('Selection Required', 'Please select a country first.')} 
+                onPress={() => country ? setShowCityModal(true) : Alert.alert(t('selection_required'), t('select_country_first'))} 
                 style={[styles.selectorBtn, { borderColor: T.hairlineStrong, opacity: country ? 1 : 0.5, marginBottom: 12 }]}
                 >
                 <View style={styles.selectorMain}>
@@ -231,13 +274,13 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 disabled={saving}
                 style={[styles.saveBtn, { backgroundColor: T.accent }]}
                 >
-                {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>Update Location</Text>}
+                {saving ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.saveBtnText}>{t('update_location')}</Text>}
                 </Touchable>
             </View>
 
             {/* Language */}
             <View style={{ marginBottom: 20, borderTopWidth: 1, borderTopColor: T.hairline, paddingTop: 20 }}>
-                <Text style={[styles.innerLabel, { color: T.muted }]}>INTERFACE LANGUAGE</Text>
+                <Text style={[styles.innerLabel, { color: T.muted }]}>{t('interface_language')}</Text>
                 <View style={styles.langRow}>
                 {[
                     { k: 'en', label: 'English' },
@@ -265,7 +308,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
             {/* Theme */}
             <View style={{ borderTopWidth: 1, borderTopColor: T.hairline, paddingTop: 20 }}>
-                <Text style={[styles.innerLabel, { color: T.muted }]}>VISUAL THEME</Text>
+                <Text style={[styles.innerLabel, { color: T.muted }]}>{t('visual_theme')}</Text>
                 <View style={styles.themeRow}>
                 {themes.map(t => (
                     <Touchable key={t.k} onPress={() => setThemeKey(t.k)} style={styles.themeItem}>
@@ -285,14 +328,14 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
         {/* Spiritual Ecosystem */}
         <Reveal index={2} delay={70} style={styles.section}>
-          <Text style={[styles.label, { color: T.muted }]}>SPIRITUAL ECOSYSTEM</Text>
+          <Text style={[styles.label, { color: T.muted }]}>{t('spiritual_ecosystem')}</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
             {[
-              { label: 'Spiritual Planner', icon: 'calendar-outline', to: 'Planner' },
-              { label: 'Spiritual Journey', icon: 'trail-sign-outline', to: 'Journey' },
-              { label: 'Spiritual Circles', icon: 'people-outline', to: 'Circles' },
-              { label: 'Monthly Recap', icon: 'calendar-outline', to: 'MonthlyRecap' },
-              { label: 'Audio Insights', icon: 'stats-chart-outline', to: 'AudioStats' },
+              { label: t('spiritual_planner'), icon: 'calendar-outline', to: 'Planner' },
+              { label: t('spiritual_journey'), icon: 'trail-sign-outline', to: 'Journey' },
+              { label: t('spiritual_circles'), icon: 'people-outline', to: 'Circles' },
+              { label: t('monthly_recap'), icon: 'calendar-outline', to: 'MonthlyRecap' },
+              { label: t('audio_insights'), icon: 'stats-chart-outline', to: 'AudioStats' },
             ].map((it, i) => (
               <Touchable key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
                 <Ionicons name={it.icon} size={20} color={T.accentDeep} />
@@ -303,15 +346,39 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           </View>
         </Reveal>
 
+        {/* Reminders */}
+        {reminders && (
+          <Reveal index={3} delay={70} style={styles.section}>
+            <Text style={[styles.label, { color: T.muted }]}>{t('reminders_caps')}</Text>
+            <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
+              {[
+                { key: 'adhan', label: t('adhan_reminders'), icon: 'notifications-outline' },
+                { key: 'morning', label: t('morning_azkar'), icon: 'sunny-outline' },
+                { key: 'evening', label: t('evening_azkar'), icon: 'moon-outline' },
+              ].map((r, i) => (
+                <View key={r.key} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
+                  <Ionicons name={r.icon} size={20} color={T.accentDeep} />
+                  <Text style={[styles.rowLabel, { color: T.ink }]}>{r.label}</Text>
+                  <Switch
+                    value={!!reminders[r.key]}
+                    onValueChange={() => toggleReminder(r.key)}
+                    trackColor={{ true: T.accent, false: T.hairlineStrong }}
+                  />
+                </View>
+              ))}
+            </View>
+          </Reveal>
+        )}
+
         {/* Utilities */}
         <Reveal index={3} delay={70} style={styles.section}>
-          <Text style={[styles.label, { color: T.muted }]}>UTILITIES</Text>
+          <Text style={[styles.label, { color: T.muted }]}>{t('utilities')}</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
             {[
-              { label: 'Prayer Times', icon: 'time-outline', to: 'Prayers' },
-              { label: 'Qibla Compass', icon: 'compass-outline', to: 'Qibla' },
-              { label: 'Saved Items', icon: 'heart-outline', to: 'Saved' },
-              { label: 'About Quran', icon: 'information-circle-outline' },
+              { label: t('prayer_times'), icon: 'time-outline', to: 'Prayers' },
+              { label: t('qibla_compass'), icon: 'compass-outline', to: 'Qibla' },
+              { label: t('saved_items'), icon: 'heart-outline', to: 'Saved' },
+              { label: t('privacy_policy'), icon: 'shield-checkmark-outline', to: 'Privacy' },
             ].map((it, i) => (
               <Touchable key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
                 <Ionicons name={it.icon} size={20} color={T.accentDeep} />
@@ -327,7 +394,13 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             onPress={handleLogout}
             style={[styles.box, { backgroundColor: T.surface, borderColor: '#ff4d4d', alignItems: 'center', marginTop: 10 }]}
           >
-            <Text style={{ color: '#ff4d4d', fontWeight: '700', letterSpacing: 1 }}>SIGN OUT</Text>
+            <Text style={{ color: '#ff4d4d', fontWeight: '700', letterSpacing: 1 }}>{t('sign_out_caps')}</Text>
+          </Touchable>
+          <Touchable
+            onPress={() => { setDeletePassword(''); setDeleteError(''); setShowDelete(true); }}
+            style={{ alignItems: 'center', paddingVertical: 14, marginTop: 6 }}
+          >
+            <Text style={{ color: T.muted, fontSize: 13, textDecorationLine: 'underline' }}>{t('delete_account')}</Text>
           </Touchable>
         </Reveal>
 
@@ -336,6 +409,41 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           <Text style={[styles.footerEn, { color: T.muted }]}>Quran · v1.0</Text>
         </View>
       </ScrollView>
+
+      {/* Delete account */}
+      <Modal visible={showDelete} animationType="fade" transparent onRequestClose={() => setShowDelete(false)}>
+        <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.55)' }]}>
+          <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.modalContent, { backgroundColor: T.page }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: '#D64545' }]}>{t('delete_account')}</Text>
+              <Touchable onPress={() => setShowDelete(false)}>
+                <Ionicons name="close" size={24} color={T.ink} />
+              </Touchable>
+            </View>
+            <Text style={{ color: T.ink, fontSize: 14, lineHeight: 21, marginBottom: 18 }}>{t('delete_account_warning')}</Text>
+            <Text style={{ color: T.muted, fontSize: 12, fontWeight: '700', marginBottom: 8 }}>{t('confirm_password')}</Text>
+            <TextInput
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+              secureTextEntry
+              autoCapitalize="none"
+              placeholder="••••••••"
+              placeholderTextColor={T.subtle}
+              style={{ borderWidth: 1, borderColor: T.hairlineStrong, borderRadius: 14, padding: 14, color: T.ink, backgroundColor: T.surface }}
+            />
+            {!!deleteError && <Text style={{ color: '#D64545', marginTop: 10, fontSize: 13 }}>{deleteError}</Text>}
+            <Touchable
+              disabled={!deletePassword || deleting}
+              onPress={confirmDelete}
+              style={{ marginTop: 20, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545', opacity: !deletePassword || deleting ? 0.5 : 1 }}
+            >
+              {deleting
+                ? <ActivityIndicator color="#fff" />
+                : <Text style={{ color: '#fff', fontWeight: '800' }}>{t('delete_forever')}</Text>}
+            </Touchable>
+          </Animated.View>
+        </View>
+      </Modal>
 
       {/* Selector Modals */}
       {renderSelector('Country', countries, handleCountrySelect, showCountryModal, setShowCountryModal)}

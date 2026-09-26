@@ -29,6 +29,7 @@ func NewLearnHandler(router fiber.Router, svc service.LearnService) {
 func NewLearnAdminHandler(admin fiber.Router, svc service.LearnService) {
 	h := &LearnHandler{service: svc}
 	g := admin.Group("/learn")
+	g.Get("/stats", h.Stats)
 	g.Get("/courses", h.AdminListCourses)
 	g.Post("/courses", h.CreateCourse)
 	g.Put("/courses/:id", h.UpdateCourse)
@@ -129,6 +130,15 @@ func (h *LearnHandler) SubmitSession(c *fiber.Ctx) error {
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────
+
+// GET /api/admin/learn/stats
+func (h *LearnHandler) Stats(c *fiber.Ctx) error {
+	st, err := h.service.Stats()
+	if err != nil {
+		return err
+	}
+	return c.JSON(st)
+}
 
 func (h *LearnHandler) AdminListCourses(c *fiber.Ctx) error {
 	courses, err := h.service.AdminListCourses()

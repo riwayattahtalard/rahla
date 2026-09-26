@@ -39,8 +39,9 @@ type TafsirInsight struct {
 	AyahNumber  int       `json:"ayah_number"`
 	UserID      uuid.UUID `json:"user_id"`
 	Prompt      string    `json:"prompt"`
-	Insight     string    `json:"insight"` // AI Response
-	Source      string    `json:"source"`  // Gemini, GPT-4, etc.
+	Insight     string    `json:"insight"` // tafsir text
+	Source      string    `json:"source"` // commentary name, e.g. "Ibn Kathir (Abridged)"
+	Lang        string    `json:"lang"`   // language of Insight: "ar" or "en"
 	CreatedAt   time.Time `json:"created_at"`
 }
 

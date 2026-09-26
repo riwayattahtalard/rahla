@@ -1,24 +1,44 @@
 package impl
 
 import (
+	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
 
 const maxAyahsPerSession = 300
 
+// Side effects of practising, shared with the rest of the app. Any of them may
+// be nil (tests); failures are logged but never fail the session itself.
+type (
+	activityLogger interface {
+		LogActivity(a *domain.UserActivity) error
+	}
+	streakUpdater interface {
+		UpdateProgress(userID string, date time.Time) (*domain.UserStreak, error)
+	}
+	gardenTender interface {
+		TendGarden(userID, activityType string) (*domain.GardenState, error)
+	}
+)
+
 type learnService struct {
-	repo domain.LearnRepository
-	now  func() time.Time
+	repo     domain.LearnRepository
+	activity activityLogger
+	streak   streakUpdater
+	garden   gardenTender
+	now      func() time.Time
 }
 
-func NewLearnService(repo domain.LearnRepository) service.LearnService {
-	return &learnService{repo: repo, now: time.Now}
+func NewLearnService(repo domain.LearnRepository, activity activityLogger, streak streakUpdater, garden gardenTender) service.LearnService {
+	return &learnService{repo: repo, activity: activity, streak: streak, garden: garden, now: time.Now}
 }
 
 func (s *learnService) ListCourses(userID string) ([]domain.LearnCourse, error) {
@@ -111,7 +131,39 @@ func (s *learnService) SubmitSession(userID string, sess domain.LearnSession) (*
 		}
 		res.NextReviews = next
 	}
+
+	s.recordPractice(userID, sess, score)
 	return res, nil
+}
+
+// recordPractice makes a recitation session count like any other Quran
+// engagement: journey/heatmap activity, the daily streak and the garden's water.
+func (s *learnService) recordPractice(userID string, sess domain.LearnSession, score float64) {
+	surahs := map[int]bool{}
+	for _, a := range sess.Ayahs {
+		surahs[a.SurahNumber] = true
+	}
+	if s.activity != nil {
+		for surah := range surahs {
+			meta, _ := json.Marshal(map[string]any{"source": "learn", "mode": sess.Mode, "score": score})
+			if err := s.activity.LogActivity(&domain.UserActivity{
+				UserID: userID, EventType: "view_content", EntityType: "surah",
+				EntityID: strconv.Itoa(surah), Metadata: meta,
+			}); err != nil {
+				logger.Warn().Err(err).Msg("learn: activity log failed")
+			}
+		}
+	}
+	if s.streak != nil {
+		if _, err := s.streak.UpdateProgress(userID, s.now()); err != nil {
+			logger.Warn().Err(err).Msg("learn: streak update failed")
+		}
+	}
+	if s.garden != nil {
+		if _, err := s.garden.TendGarden(userID, "view_content"); err != nil {
+			logger.Warn().Err(err).Msg("learn: garden update failed")
+		}
+	}
 }
 
 func (s *learnService) scheduleReviews(userID string, ayahs []domain.AyahAttempt) ([]domain.AyahReview, error) {
@@ -193,6 +245,10 @@ func (s *learnService) validateLesson(l *domain.LearnLesson) error {
 		return apperror.Validation(fmt.Sprintf("surah %d only has %d ayahs", l.SurahNumber, count))
 	}
 	return nil
+}
+
+func (s *learnService) Stats() (*domain.LearnStats, error) {
+	return s.repo.Stats(s.now())
 }
 
 func (s *learnService) AdminListCourses() ([]domain.LearnCourse, error) {

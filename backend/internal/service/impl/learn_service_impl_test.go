@@ -89,7 +89,7 @@ func isValidation(err error) bool {
 }
 
 func TestSubmitSessionValidation(t *testing.T) {
-	svc := NewLearnService(newFakeRepo())
+	svc := NewLearnService(newFakeRepo(), nil, nil, nil)
 	cases := map[string]domain.LearnSession{
 		"bad mode":          {LessonID: intp(1), Mode: "sing", Ayahs: ayahs(1)},
 		"no ayahs":          {LessonID: intp(1), Mode: "read"},
@@ -107,7 +107,7 @@ func TestSubmitSessionValidation(t *testing.T) {
 
 func TestReadingDoesNotCompleteOrSchedule(t *testing.T) {
 	repo := newFakeRepo()
-	svc := NewLearnService(repo)
+	svc := NewLearnService(repo, nil, nil, nil)
 	res, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "read", Ayahs: ayahs(1, 1, 1, 1)})
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestReadingDoesNotCompleteOrSchedule(t *testing.T) {
 
 func TestMemoryPassCompletesAndSchedules(t *testing.T) {
 	repo := newFakeRepo()
-	svc := NewLearnService(repo)
+	svc := NewLearnService(repo, nil, nil, nil)
 	res, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "memory", Ayahs: ayahs(1, 0.9, 0.8, 0.7)})
 	if err != nil {
 		t.Fatal(err)
@@ -143,7 +143,7 @@ func TestMemoryPassCompletesAndSchedules(t *testing.T) {
 
 func TestMemoryFailDoesNotComplete(t *testing.T) {
 	repo := newFakeRepo()
-	svc := NewLearnService(repo)
+	svc := NewLearnService(repo, nil, nil, nil)
 	res, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "memory", Ayahs: ayahs(0.5, 0.5, 0.5, 0.5)})
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +158,7 @@ func TestMemoryFailDoesNotComplete(t *testing.T) {
 
 func TestReviewSessionWithoutLessonLastResultWins(t *testing.T) {
 	repo := newFakeRepo()
-	svc := NewLearnService(repo)
+	svc := NewLearnService(repo, nil, nil, nil)
 	sess := domain.LearnSession{Mode: "review", Ayahs: []domain.AyahAttempt{
 		{SurahNumber: 2, AyahNumber: 255, Score: 0.3},
 		{SurahNumber: 2, AyahNumber: 255, Score: 1},
@@ -177,7 +177,7 @@ func TestReviewSessionWithoutLessonLastResultWins(t *testing.T) {
 }
 
 func TestLessonRangeValidatedAgainstSurah(t *testing.T) {
-	svc := NewLearnService(newFakeRepo())
+	svc := NewLearnService(newFakeRepo(), nil, nil, nil)
 	err := svc.CreateLesson(&domain.LearnLesson{Title: "x", CourseID: 1, SurahNumber: 112, AyahStart: 1, AyahEnd: 9})
 	if !isValidation(err) {
 		t.Fatalf("112 has 4 ayahs, expected validation error, got %v", err)
@@ -188,5 +188,35 @@ func TestLessonRangeValidatedAgainstSurah(t *testing.T) {
 	}
 	if l.PassScore != 0.8 || l.Title != "Al-Ikhlas" {
 		t.Fatalf("defaults not applied: %+v", l)
+	}
+}
+
+type spyDeps struct {
+	activities []*domain.UserActivity
+	streaks    int
+	garden     []string
+}
+
+func (s *spyDeps) LogActivity(a *domain.UserActivity) error { s.activities = append(s.activities, a); return nil }
+func (s *spyDeps) UpdateProgress(string, time.Time) (*domain.UserStreak, error) {
+	s.streaks++
+	return &domain.UserStreak{}, nil
+}
+func (s *spyDeps) TendGarden(_ string, kind string) (*domain.GardenState, error) {
+	s.garden = append(s.garden, kind)
+	return &domain.GardenState{}, nil
+}
+
+func TestSessionFeedsStreakJourneyAndGarden(t *testing.T) {
+	spy := &spyDeps{}
+	svc := NewLearnService(newFakeRepo(), spy, spy, spy)
+	if _, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "read", Ayahs: ayahs(1, 1)}); err != nil {
+		t.Fatal(err)
+	}
+	if len(spy.activities) != 1 || spy.activities[0].EntityID != "112" || spy.activities[0].EventType != "view_content" {
+		t.Fatalf("expected one view_content activity for surah 112, got %+v", spy.activities)
+	}
+	if spy.streaks != 1 || len(spy.garden) != 1 || spy.garden[0] != "view_content" {
+		t.Fatalf("streak=%d garden=%v, want 1 and [view_content]", spy.streaks, spy.garden)
 	}
 }

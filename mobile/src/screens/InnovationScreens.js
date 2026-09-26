@@ -6,11 +6,13 @@ import * as Haptics from 'expo-haptics';
 import { Page, Typography } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { api } from '../api';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width } = Dimensions.get('window');
 
 // --- SPIRITUAL GARDEN SCREEN ---
 export const GardenScreen = ({ T }) => {
+    const { t } = useLanguage();
   const [garden, setGarden] = useState({
     water_level: 0,
     sunlight_level: 0,
@@ -41,7 +43,7 @@ export const GardenScreen = ({ T }) => {
         {/* Header */}
         <View style={styles.header}>
             <View>
-                <Text style={[styles.title, { color: T.ink }]}>Spiritual Garden</Text>
+                <Text style={[styles.title, { color: T.ink }]}>{t('spiritual_garden')}</Text>
                 <Text style={[styles.titleAr, { color: T.muted }]}>رَوْضَةُ الرُّوحِ</Text>
             </View>
             <Ionicons name="leaf-outline" size={24} color={T.accent} />
@@ -60,16 +62,16 @@ export const GardenScreen = ({ T }) => {
                     </View>
                 </Animated.View>
                 <Text style={[styles.gardenStatus, { color: T.muted }]}>
-                    {garden.growth_stage === 0 ? "A seed of devotion is planted." : garden.growth_stage === 4 ? "Your spiritual oasis is in full bloom." : "Your garden is flourishing."}
+                    {garden.growth_stage === 0 ? t('garden_seed') : garden.growth_stage === 4 ? t('garden_bloom') : t('garden_flourish')}
                 </Text>
             </View>
         </View>
 
         {/* Stats Row */}
         <View style={styles.statsGrid}>
-            <StatCard label="Water" val={`${Math.round(garden.water_level)}%`} icon="water" color="#00BFFF" T={T} />
-            <StatCard label="Sunlight" val={`${Math.round(garden.sunlight_level)}%`} icon="sunny" color="#FFD700" T={T} />
-            <StatCard label="Oasis" val={garden.oasis_score} icon="star" color="#FFA500" T={T} />
+            <StatCard label={t('water')} val={`${Math.round(garden.water_level)}%`} icon="water" color="#00BFFF" T={T} />
+            <StatCard label={t('sunlight')} val={`${Math.round(garden.sunlight_level)}%`} icon="sunny" color="#FFD700" T={T} />
+            <StatCard label={t('oasis')} val={garden.oasis_score} icon="star" color="#FFA500" T={T} />
         </View>
 
         <View style={styles.content}>
@@ -78,9 +80,9 @@ export const GardenScreen = ({ T }) => {
                     <Ionicons name="sparkles" size={20} color={T.accent} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 16 }}>
-                    <Text style={[styles.tipTitle, { color: T.ink }]}>Gardener's Insight</Text>
+                    <Text style={[styles.tipTitle, { color: T.ink }]}>{t('gardener_insight')}</Text>
                     <Text style={[styles.tipDesc, { color: T.muted }]}>
-                        {garden.water_level < 60 ? "Your garden needs nourishment. Reading the Quran provides the 'Water' it needs to thrive." : "Consistency is key. Keep your daily Dhikr to maintain the 'Sunlight' for your plants."}
+                        {garden.water_level < 60 ? t('garden_needs_water') : t('garden_consistency')}
                     </Text>
                 </View>
             </View>
@@ -95,6 +97,7 @@ export const GardenScreen = ({ T }) => {
 
 // --- AI SPIRITUAL COMPASS SCREEN ---
 export const CompassScreen = ({ T }) => {
+    const { t } = useLanguage();
   const [mood, setMood] = useState('');
   const [guidance, setGuidance] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -119,14 +122,14 @@ export const CompassScreen = ({ T }) => {
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
             <View>
-                <Text style={[styles.title, { color: T.ink }]}>Spiritual Compass</Text>
+                <Text style={[styles.title, { color: T.ink }]}>{t('spiritual_compass')}</Text>
                 <Text style={[styles.titleAr, { color: T.muted }]}>بُوصَلَةُ الهِدَايَة</Text>
             </View>
             <Ionicons name="compass-outline" size={24} color={T.accent} />
         </View>
 
         <View style={styles.content}>
-            <Text style={[styles.sectionLabel, { color: T.muted }]}>HOW DOES YOUR HEART FEEL TODAY?</Text>
+            <Text style={[styles.sectionLabel, { color: T.muted }]}>{t('heart_today_caps')}</Text>
             
             <View style={styles.moodRow}>
                 {['stressed', 'sad', 'anxious', 'grateful', 'lost', 'joy'].map(m => (
@@ -142,7 +145,7 @@ export const CompassScreen = ({ T }) => {
                           }
                       ]}
                     >
-                        <Text style={[styles.moodLabel, { color: mood === m ? '#fff' : T.ink }]}>{m.toUpperCase()}</Text>
+                        <Text style={[styles.moodLabel, { color: mood === m ? '#fff' : T.ink }]}>{t(`mood_${m}`)}</Text>
                     </Touchable>
                 ))}
             </View>
@@ -150,7 +153,7 @@ export const CompassScreen = ({ T }) => {
             {loading ? (
                 <View style={styles.loader}>
                     <ActivityIndicator color={T.accent} />
-                    <Text style={[styles.loaderText, { color: T.muted }]}>Consulting the heart of wisdom...</Text>
+                    <Text style={[styles.loaderText, { color: T.muted }]}>{t('finding_guidance')}</Text>
                 </View>
             ) : (
                 <View style={{ marginTop: 24 }}>
@@ -169,14 +172,14 @@ export const CompassScreen = ({ T }) => {
                         <View style={styles.emptyState}>
                             <Ionicons name="sparkles-outline" size={48} color={T.muted} opacity={0.3} />
                             <Text style={[styles.emptyText, { color: T.muted }]}>
-                                No specific guidance found for this state yet. Try reflecting on Allah's mercy and reciting Surat Al-Fatiha.
+                                {t('no_guidance')}
                             </Text>
                         </View>
                     )}
                     {mood === '' && (
                         <View style={styles.emptyState}>
                             <Ionicons name="heart-half-outline" size={48} color={T.muted} opacity={0.3} />
-                            <Text style={[styles.emptyText, { color: T.muted }]}>Select a state above to receive guidance tailored to your soul.</Text>
+                            <Text style={[styles.emptyText, { color: T.muted }]}>{t('select_state')}</Text>
                         </View>
                     )}
                 </View>

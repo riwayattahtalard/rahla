@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
 import * as SecureStore from 'expo-secure-store';
+import { saveTokens, clearTokens, setOnSessionExpired } from '../api';
 
 const AuthContext = createContext();
 
@@ -9,6 +10,9 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     checkToken();
+    // api.js calls this when the session can't be renewed any more.
+    setOnSessionExpired(() => setIsAuthed(false));
+    return () => setOnSessionExpired(null);
   }, []);
 
   const checkToken = async () => {
@@ -22,13 +26,13 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = async (token) => {
-    await SecureStore.setItemAsync('userToken', token);
+  const login = async (accessToken, refreshToken) => {
+    await saveTokens(accessToken, refreshToken);
     setIsAuthed(true);
   };
 
   const logout = async () => {
-    await SecureStore.deleteItemAsync('userToken');
+    await clearTokens();
     setIsAuthed(false);
   };
 

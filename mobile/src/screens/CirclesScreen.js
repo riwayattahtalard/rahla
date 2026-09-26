@@ -6,8 +6,10 @@ import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { IslamicPattern } from '../components/IslamicDesign';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function CirclesScreen({ T, navigation }) {
+  const { t } = useLanguage();
   const [circles, setCircles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
@@ -48,7 +50,7 @@ export default function CirclesScreen({ T, navigation }) {
       setName(''); setDesc(''); setInviteCode('');
       fetchCircles();
     } catch (e) {
-      Alert.alert('Error', e.message);
+      Alert.alert(t('error'), e.message);
     } finally {
       setSubmitting(false);
     }
@@ -57,8 +59,8 @@ export default function CirclesScreen({ T, navigation }) {
   return (
     <Page T={T} pad={false}>
       <View style={styles.header}>
-        <Text style={[styles.title, { color: T.ink }]}>Spiritual Circles</Text>
-        <Text style={[styles.subtitle, { color: T.muted }]}>Read together, grow together</Text>
+        <Text style={[styles.title, { color: T.ink }]}>{t('spiritual_circles')}</Text>
+        <Text style={[styles.subtitle, { color: T.muted }]}>{t('circles_sub')}</Text>
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -68,7 +70,7 @@ export default function CirclesScreen({ T, navigation }) {
 
           <View style={styles.emptyState}>
             <Ionicons name="people-outline" size={64} color={T.muted} opacity={0.3} />
-            <Text style={[styles.emptyText, { color: T.muted }]}>You haven't joined any circles yet.</Text>
+            <Text style={[styles.emptyText, { color: T.muted }]}>{t('no_circles')}</Text>
           </View>
         ) : (
           circles.map((c, i) => (
@@ -96,13 +98,13 @@ export default function CirclesScreen({ T, navigation }) {
           onPress={() => { setModalType('join'); setModalVisible(true); }}
           style={[styles.secondaryBtn, { borderColor: T.accent }]}
         >
-          <Text style={[styles.secondaryBtnText, { color: T.accent }]}>Join Circle</Text>
+          <Text style={[styles.secondaryBtnText, { color: T.accent }]}>{t('join_circle')}</Text>
         </Touchable>
         <Touchable 
           onPress={() => { setModalType('create'); setModalVisible(true); }}
           style={[styles.primaryBtn, { backgroundColor: T.accent }]}
         >
-          <Text style={styles.primaryBtnText}>Create New</Text>
+          <Text style={styles.primaryBtnText}>{t('create_new')}</Text>
         </Touchable>
       </View>
 
@@ -111,7 +113,7 @@ export default function CirclesScreen({ T, navigation }) {
         <View style={styles.modalOverlay}>
           <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
             <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: T.ink }]}>{modalType === 'create' ? 'Create Circle' : 'Join Circle'}</Text>
+              <Text style={[styles.modalTitle, { color: T.ink }]}>{modalType === 'create' ? t('create_circle') : t('join_circle')}</Text>
               <Touchable onPress={() => setModalVisible(false)}>
                 <Ionicons name="close" size={24} color={T.ink} />
               </Touchable>
@@ -120,14 +122,14 @@ export default function CirclesScreen({ T, navigation }) {
             {modalType === 'create' ? (
               <View style={styles.form}>
                 <TextInput 
-                  placeholder="Circle Name" 
+                  placeholder={t('circle_name')} 
                   placeholderTextColor={T.muted}
                   style={[styles.input, { color: T.ink, borderColor: T.hairlineStrong }]}
                   value={name}
                   onChangeText={setName}
                 />
                 <TextInput 
-                  placeholder="Description (Optional)" 
+                  placeholder={t('description_optional')} 
                   placeholderTextColor={T.muted}
                   style={[styles.input, { color: T.ink, borderColor: T.hairlineStrong, height: 80 }]}
                   multiline
@@ -138,7 +140,7 @@ export default function CirclesScreen({ T, navigation }) {
             ) : (
               <View style={styles.form}>
                 <TextInput 
-                  placeholder="Invite Code (e.g. ABC123)" 
+                  placeholder={t('invite_code_ph')} 
                   placeholderTextColor={T.muted}
                   autoCapitalize="characters"
                   style={[styles.input, { color: T.ink, borderColor: T.hairlineStrong }]}
@@ -153,7 +155,7 @@ export default function CirclesScreen({ T, navigation }) {
               disabled={submitting}
               style={[styles.submitBtn, { backgroundColor: T.accent }]}
             >
-              {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{modalType === 'create' ? 'Create' : 'Join'}</Text>}
+              {submitting ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitBtnText}>{modalType === 'create' ? t('create') : t('join')}</Text>}
             </Touchable>
           </Animated.View>
         </View>

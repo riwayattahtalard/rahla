@@ -10,6 +10,7 @@ type LearnService interface {
 	ReviewQueue(userID string, limit int) (*domain.ReviewQueue, error)
 
 	// Admin
+	Stats() (*domain.LearnStats, error)
 	AdminListCourses() ([]domain.LearnCourse, error)
 	AdminListLessons(courseID int) ([]domain.LearnLesson, error)
 	CreateCourse(c *domain.LearnCourse) error

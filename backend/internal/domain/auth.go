@@ -39,6 +39,9 @@ type AuthRepository interface {
 	GetByProvider(ctx context.Context, provider, providerID string) (*User, error)
 	GetByResetToken(ctx context.Context, token string) (*User, error)
 	Update(ctx context.Context, user *User) error
+	// Delete removes the user and everything they own. Circles they own pass
+	// to their longest-standing member, or are deleted when they have none.
+	Delete(ctx context.Context, id uuid.UUID) error
 }
 
 // AuthUseCase defines the business logic operations.

@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { api } from '../api';
 import { evaluatePronunciation } from '../utils/arabicSimilarity';
+import { useLanguage } from '../context/LanguageContext';
 
 // Conditional loading for Expo Go compatibility
 let ExpoSpeechRecognitionModule = null;
@@ -27,6 +28,7 @@ const isNativeSpeechAvailable = !!ExpoSpeechRecognitionModule;
 const { width } = Dimensions.get('window');
 
 export default function AlphabetExerciseScreen({ T, navigation, route }) {
+  const { t } = useLanguage();
   const { lesson } = route.params;
   const [exercises, setExercises] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -195,7 +197,7 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
         </View>
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 20 }}>
           <Text style={{ fontSize: 16, color: T.muted, textAlign: 'center' }}>
-            No exercises available for this lesson yet.
+            {t('no_exercises')}
           </Text>
         </View>
       </Page>
@@ -214,13 +216,13 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
           </View>
           <Animated.Text entering={FadeInDown.delay(250).springify()} style={[styles.doneTitle, { color: T.ink }]}>Lesson Complete!</Animated.Text>
           <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.donePointsRow}>
-            <Text style={[styles.donePoints, { color: T.muted }]}>You earned </Text>
+            <Text style={[styles.donePoints, { color: T.muted }]}>{t('you_earned')}</Text>
             <CountUp value={totalScore} duration={1200} style={[styles.donePoints, { color: T.accent, fontWeight: '800' }]} />
-            <Text style={[styles.donePoints, { color: T.muted }]}> points · {pct}%</Text>
+            <Text style={[styles.donePoints, { color: T.muted }]}>{t('points_pct', { p: pct })}</Text>
           </Animated.View>
           <Animated.View entering={FadeInDown.delay(550).springify()}>
             <Touchable haptic style={[styles.doneBtn, { backgroundColor: T.accent }]} onPress={() => navigation.goBack()}>
-              <Text style={styles.doneBtnText}>BACK TO LESSONS</Text>
+              <Text style={styles.doneBtnText}>{t('back_to_lessons_caps')}</Text>
             </Touchable>
           </Animated.View>
         </View>
@@ -280,7 +282,7 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
             onPress={handleCheck}
             style={[styles.checkBtn, { backgroundColor: selected ? T.accent : T.subtle, opacity: (selected && !confirmed) ? 1 : 0.6 }]}
           >
-            <Text style={styles.checkBtnText}>{confirmed ? 'CONTINUING...' : 'CHECK ANSWER'}</Text>
+            <Text style={styles.checkBtnText}>{confirmed ? t('continuing') : t('check_answer')}</Text>
           </Touchable>
         </View>
       )}
@@ -411,16 +413,17 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
 }
 
 function SpeakingExercise({ exercise, isListening, transcript, result, onStart, onStop, onSkip, hasPermission, T }) {
+  const { t } = useLanguage();
   return (
     <View style={styles.speakingArea}>
       <View style={[styles.expectedBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-        <Text style={[styles.expectedLabel, { color: T.muted }]}>Say this letter:</Text>
+        <Text style={[styles.expectedLabel, { color: T.muted }]}>{t('say_letter')}</Text>
         <Text style={[styles.expectedText, { color: T.ink }]}>{exercise.expected_text}</Text>
       </View>
 
       <View style={styles.speakingStatus}>
         {isListening ? (
-          <Text style={{ color: T.accent, fontWeight: '600' }}>Listening...</Text>
+          <Text style={{ color: T.accent, fontWeight: '600' }}>{t('listening')}</Text>
         ) : transcript ? (
           <Text style={{ color: T.ink }}>"{transcript}"</Text>
         ) : null}
@@ -435,7 +438,7 @@ function SpeakingExercise({ exercise, isListening, transcript, result, onStart, 
         <Animated.View entering={ZoomIn.springify().damping(12)} style={[styles.resultBox, { backgroundColor: result.isCorrect ? '#E8F5E9' : '#FFEBEE', borderColor: result.isCorrect ? '#4CAF50' : '#F44336' }]}>
           <Ionicons name={result.isCorrect ? "checkmark-circle" : "close-circle"} size={24} color={result.isCorrect ? "#4CAF50" : "#F44336"} />
           <Text style={{ color: result.isCorrect ? "#2E7D32" : "#C62828", fontWeight: '700' }}>
-            {result.isCorrect ? "Perfect Pronunciation!" : "Try again next time"}
+            {result.isCorrect ? t('perfect_pronunciation') : t('try_next_time')}
           </Text>
         </Animated.View>
       ) : null}
@@ -453,7 +456,7 @@ function SpeakingExercise({ exercise, isListening, transcript, result, onStart, 
 
         {(hasPermission === false || result?.error) && (
           <Touchable style={styles.skipBtn} onPress={onSkip}>
-            <Text style={[styles.skipBtnText, { color: T.muted }]}>Skip for now</Text>
+            <Text style={[styles.skipBtnText, { color: T.muted }]}>{t('skip_for_now')}</Text>
             <Ionicons name="arrow-forward" size={16} color={T.muted} />
           </Touchable>
         )}

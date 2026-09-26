@@ -6,10 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { LineChart } from 'react-native-chart-kit';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width } = Dimensions.get('window');
 
 export default function MonthlyRecapScreen({ T, route, navigation }) {
+  const { t } = useLanguage();
   const { month } = route.params || { month: new Date().toISOString().slice(0, 7) };
   const { logoutWithAlert } = useAuth();
   const [data, setData] = useState(null);
@@ -53,9 +55,9 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
       <Page T={T}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 }}>
           <Ionicons name="alert-circle-outline" size={48} color={T.muted} />
-          <Text style={{ color: T.ink, marginTop: 16, textAlign: 'center', fontWeight: '600' }}>Failed to load your recap.</Text>
+          <Text style={{ color: T.ink, marginTop: 16, textAlign: 'center', fontWeight: '600' }}>{t('recap_failed')}</Text>
           <Touchable onPress={fetchRecap} style={{ marginTop: 20, padding: 12, backgroundColor: T.accent, borderRadius: 12 }}>
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Try Again</Text>
+            <Text style={{ color: '#fff', fontWeight: '700' }}>{t('try_again')}</Text>
           </Touchable>
         </View>
       </Page>
@@ -71,18 +73,18 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
              <Ionicons name="arrow-back" size={24} color={T.ink} />
            </Touchable>
            <Text style={[styles.headerTitle, { color: T.ink }]}>{monthName}</Text>
-           <Text style={[styles.headerSub, { color: T.muted }]}>Your Spiritual Highlight Reel</Text>
+           <Text style={[styles.headerSub, { color: T.muted }]}>{t('recap_sub')}</Text>
         </View>
 
         {/* Hero Stats */}
         <View style={styles.heroRow}>
            <Reveal index={0} style={[styles.heroCard, { backgroundColor: T.accent }]}>
               <CountUp value={data.total_days || 0} style={styles.heroVal} />
-              <Text style={styles.heroLabel}>DAYS ACTIVE</Text>
+              <Text style={styles.heroLabel}>{t('days_active_caps')}</Text>
            </Reveal>
            <Reveal index={1} style={[styles.heroCard, { backgroundColor: T.accentDeep }]}>
               <CountUp value={data.total_ayahs || 0} duration={1300} style={styles.heroVal} />
-              <Text style={styles.heroLabel}>AYAHS READ</Text>
+              <Text style={styles.heroLabel}>{t('ayahs_read_caps')}</Text>
            </Reveal>
         </View>
 
@@ -91,19 +93,19 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
            <Reveal index={2} style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <Ionicons name="heart" size={20} color={T.accent} />
               <CountUp value={data.total_azkar || 0} style={[styles.statVal, { color: T.ink }]} />
-              <Text style={[styles.statLabel, { color: T.muted }]}>Azkar Done</Text>
+              <Text style={[styles.statLabel, { color: T.muted }]}>{t('azkar_done')}</Text>
            </Reveal>
            <Reveal index={3} style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <Ionicons name="headset" size={20} color={T.accent} />
               <CountUp value={data.total_audio || 0} style={[styles.statVal, { color: T.ink }]} />
-              <Text style={[styles.statLabel, { color: T.muted }]}>Full Audios</Text>
+              <Text style={[styles.statLabel, { color: T.muted }]}>{t('full_audios')}</Text>
            </Reveal>
         </View>
 
         {/* Activity Trend */}
         {data.activity_trends && data.activity_trends.length > 0 && (
           <Reveal index={4} style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>MONTHLY CONSISTENCY</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('monthly_consistency_caps')}</Text>
             <LineChart
               data={{
                 labels: data.activity_trends.filter((_, i) => i % 5 === 0).map(d => d.date.slice(8)),
@@ -130,7 +132,7 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
         {/* Badges Earned */}
         {data.badges_earned?.length > 0 && (
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>MILESTONES UNLOCKED</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('milestones_unlocked_caps')}</Text>
             <View style={styles.badgesGrid}>
                {data.badges_earned.map((badge, i) => (
                  <View key={i} style={[styles.badgeItem, { backgroundColor: T.surface, borderColor: T.hairline }]}>
@@ -145,7 +147,7 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
         {/* Motivational Footer */}
         <View style={styles.footer}>
            <Text style={[styles.footerText, { color: T.muted }]}>
-             Alhamdulillah for another month of growth. May Allah accept your efforts and keep you steadfast.
+             {t('recap_dua')}
            </Text>
         </View>
 

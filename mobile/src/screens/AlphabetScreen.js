@@ -7,12 +7,14 @@ import { Audio } from 'expo-av';
 import * as Haptics from 'expo-haptics';
 import { ALPHABET_DATA } from '../data/alphabet';
 import { api } from '../api';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width } = Dimensions.get('window');
 const COLUMN_COUNT = 4;
 const ITEM_SIZE = (width - 60) / COLUMN_COUNT;
 
 export default function AlphabetScreen({ T, navigation }) {
+  const { t } = useLanguage();
   const [lessons, setLessons] = useState([]);
   const [loading, setLoading] = useState(true);
   const [sound, setSound] = useState(null);
@@ -55,12 +57,12 @@ export default function AlphabetScreen({ T, navigation }) {
         if (status.didJustFinish) setPlayingId(null);
         if (status.error) {
           setPlayingId(null);
-          setAudioError('Could not play audio for ' + item.name);
+          setAudioError(t('audio_play_failed', { name: item.name }));
         }
       });
     } catch {
       setPlayingId(null);
-      setAudioError('Could not play audio for ' + item.name);
+      setAudioError(t('audio_play_failed', { name: item.name }));
     }
   }
 
@@ -103,7 +105,7 @@ export default function AlphabetScreen({ T, navigation }) {
           <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
             <Ionicons name="close" size={24} color={T.ink} />
           </Touchable>
-          <Text style={[styles.screenTitle, { color: T.ink }]}>Arabic Alphabet</Text>
+          <Text style={[styles.screenTitle, { color: T.ink }]}>{t('arabic_alphabet')}</Text>
           <View style={{ width: 34 }} />
         </View>
 
@@ -111,7 +113,7 @@ export default function AlphabetScreen({ T, navigation }) {
         {totalLessons > 0 && (
           <View style={[styles.progressCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             <View style={styles.progressRow}>
-              <Text style={[styles.progressLabel, { color: T.muted }]}>Lessons completed</Text>
+              <Text style={[styles.progressLabel, { color: T.muted }]}>{t('lessons_completed')}</Text>
               <Text style={[styles.progressValue, { color: T.accent }]}>
                 {completedCount}/{totalLessons}
               </Text>
@@ -131,7 +133,7 @@ export default function AlphabetScreen({ T, navigation }) {
         )}
 
         {/* Lessons */}
-        <Text style={[styles.sectionTitle, { color: T.ink }]}>Structured Lessons</Text>
+        <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('structured_lessons')}</Text>
         {loading ? (
           <View style={{ gap: 12, marginVertical: 12 }}>
             {[0, 1, 2].map(i => (
@@ -140,7 +142,7 @@ export default function AlphabetScreen({ T, navigation }) {
           </View>
         ) : lessons.length === 0 ? (
           <Text style={[styles.emptyText, { color: T.muted }]}>
-            No lessons available yet. Check back soon!
+            {t('no_lessons')}
           </Text>
         ) : (
           lessons.map((lesson, i) => (
@@ -155,8 +157,8 @@ export default function AlphabetScreen({ T, navigation }) {
         )}
 
         {/* Character Reference Grid */}
-        <Text style={[styles.sectionTitle, { color: T.ink, marginTop: 28 }]}>Character Reference</Text>
-        <Text style={[styles.sectionSub, { color: T.muted }]}>Tap any letter to hear its sound</Text>
+        <Text style={[styles.sectionTitle, { color: T.ink, marginTop: 28 }]}>{t('character_reference')}</Text>
+        <Text style={[styles.sectionSub, { color: T.muted }]}>{t('tap_letter')}</Text>
 
         {audioError && (
           <View style={[styles.errorBanner, { backgroundColor: '#FFF3F3', borderColor: '#FFD0D0' }]}>

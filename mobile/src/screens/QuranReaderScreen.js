@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Platform, Dimensions, Alert, ActivityIndicator, FlatList } from 'react-native';
+import { View, Text, StyleSheet, Platform, Dimensions, Alert, ActivityIndicator, FlatList, Share } from 'react-native';
 import Animated, { FadeInDown, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Touchable, Skeleton, Reveal } from '../components/motion';
 import { Page, Typography } from '../theme';
@@ -15,6 +15,7 @@ import LanguageSelectionModal from '../components/LanguageSelectionModal';
 import { CacheManager } from '../utils/CacheManager';
 import * as SecureStore from 'expo-secure-store';
 import TafsirModal from '../components/TafsirModal';
+import { useLanguage } from '../context/LanguageContext';
 
 
 export default function QuranReaderScreen({ T, navigation, route }) {
@@ -31,6 +32,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const [showLanguages, setShowLanguages] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en');
   const isRTL = selectedLanguage === 'ar' || selectedLanguage === 'ur';
+  const { lang: appLang, t } = useLanguage();
 
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
@@ -101,10 +103,10 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       if (metadata) {
         await CacheManager.download(metadata.file_url, (p) => setDownloadProgress(p));
         setIsOfflineReady(true);
-        Alert.alert("Success", "Surah downloaded for offline use.");
+        Alert.alert(t('success'), t('surah_downloaded'));
       }
     } catch (e) {
-      Alert.alert("Error", "Failed to download Surah.");
+      Alert.alert(t('error'), t('download_failed'));
     } finally {
       setIsDownloading(false);
       setDownloadProgress(0);
@@ -122,7 +124,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     setShowTafsir(true);
     setTafsirLoading(true);
     try {
-      const insight = await api.getTafsir(ayah.surah_number, ayah.number_in_surah);
+      const insight = await api.getTafsir(ayah.surah_number, ayah.number_in_surah, isRTL ? 'ar' : appLang);
       setTafsirInsight(insight);
     } catch (e) {
       console.log('Tafsir error:', e);
@@ -146,17 +148,17 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       e.preventDefault();
 
       Alert.alert(
-        'Continue Listening?',
-        'Would you like to keep the recitation playing in the background while you explore other features?',
+        t('continue_listening_q'),
+        t('continue_listening_body'),
         [
-          { text: 'Stop Audio', style: 'destructive', onPress: () => {
+          { text: t('stop_audio'), style: 'destructive', onPress: () => {
             stopPlayback();
             navigation.dispatch(e.data.action);
           }},
-          { text: 'Keep Playing', style: 'default', onPress: () => {
+          { text: t('keep_playing'), style: 'default', onPress: () => {
             navigation.dispatch(e.data.action);
           }},
-          { text: 'Stay Here', style: 'cancel', onPress: () => {} },
+          { text: t('stay_here'), style: 'cancel', onPress: () => {} },
         ]
       );
     });
@@ -395,20 +397,28 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                     style={[styles.actionChip, { backgroundColor: T.accent + '20' }]}
                   >
                     <Ionicons name="sparkles" size={14} color={T.accentDeep} />
-                    <Text style={[styles.actionChipText, { color: T.accentDeep }]}>REFLECT</Text>
+                    <Text style={[styles.actionChipText, { color: T.accentDeep }]}>{t('tafsir_caps')}</Text>
                   </Touchable>
 
                   <Touchable 
-                    onPress={() => Alert.alert("Tajweed Analysis", "Recite this Ayah now to analyze your Tajweed. (Recording Interface initializing...)")}
+                    onPress={() => navigation.navigate('Recitation', {
+                      practice: { surah_number: v.surah_number || Number(n), ayah_number: v.number_in_surah, title: `${title || 'Surah'} · ${v.number_in_surah}` },
+                      steps: ['read'],
+                    })}
                     style={[styles.actionChip, { backgroundColor: T.accent + '20' }]}
                   >
                     <Ionicons name="mic" size={14} color={T.accentDeep} />
-                    <Text style={[styles.actionChipText, { color: T.accentDeep }]}>ANALYZE</Text>
+                    <Text style={[styles.actionChipText, { color: T.accentDeep }]}>{t('practice_caps')}</Text>
                   </Touchable>
                   
-                  <Touchable style={[styles.actionChip, { backgroundColor: 'rgba(0,0,0,0.05)' }]}>
+                  <Touchable
+                    onPress={() => Share.share({
+                      message: `${v.text_ar}\n\n${v.translation || v.text_en || ''}\n\n— ${title || 'Quran'} ${v.surah_number || n}:${v.number_in_surah}`,
+                    }).catch(() => {})}
+                    style={[styles.actionChip, { backgroundColor: 'rgba(0,0,0,0.05)' }]}
+                  >
                     <Ionicons name="share-outline" size={14} color={T.muted} />
-                    <Text style={[styles.actionChipText, { color: T.muted }]}>SHARE</Text>
+                    <Text style={[styles.actionChipText, { color: T.muted }]}>{t('share_caps')}</Text>
                   </Touchable>
                 </Animated.View>
               )}

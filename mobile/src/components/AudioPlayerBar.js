@@ -4,12 +4,14 @@ import Animated, { Easing, SlideInDown, SlideOutDown, cancelAnimation, useAnimat
 import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudio } from '../context/AudioContext';
+import { useLanguage } from '../context/LanguageContext';
 
 /**
  * Reusable Audio Bar that connects to the Global Audio Context.
  * Can be dropped into any screen.
  */
 export default function AudioPlayerBar({ T }) {
+  const { t } = useLanguage();
   const { isPlaying, isMuted, currentTrack, isLoading, togglePlayback, toggleMute, stopPlayback } = useAudio();
 
   // Don't show anything if no track has been interaction with yet
@@ -37,7 +39,7 @@ export default function AudioPlayerBar({ T }) {
              {currentTrack?.subtitle || 'Mishary Alafasy'}
            </Text>
            <Text style={[styles.playSurah, { color: T.page }]} numberOfLines={1}>
-             {currentTrack?.title || 'Loading track...'}
+             {currentTrack?.title || t('loading_track')}
            </Text>
         </View>
 

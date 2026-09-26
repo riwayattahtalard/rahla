@@ -5,8 +5,10 @@ import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAudio } from '../context/AudioContext';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function ReciterSelectionModal({ visible, onClose, T }) {
+  const { t } = useLanguage();
   const [reciters, setReciters] = useState([]);
   const [loading, setLoading] = useState(true);
   const { selectedReciter, changeReciter } = useAudio();
@@ -44,7 +46,7 @@ export default function ReciterSelectionModal({ visible, onClose, T }) {
       <View style={styles.overlay}>
         <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.container, { backgroundColor: T.surface }]}>
           <View style={styles.header}>
-            <Text style={[styles.title, { color: T.ink }]}>Choose Reciter</Text>
+            <Text style={[styles.title, { color: T.ink }]}>{t('choose_reciter')}</Text>
             <Touchable onPress={onClose} style={styles.closeBtn}>
               <Ionicons name="close" size={24} color={T.muted} />
             </Touchable>

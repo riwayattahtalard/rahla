@@ -49,6 +49,9 @@ func JWTMiddleware(secret string) fiber.Handler {
 		}
 
 		claims, err := authutil.VerifyToken(parts[1], secret)
+		if err == nil && claims.IsRefresh() {
+			err = errors.New("refresh token used as access token")
+		}
 		if err != nil {
 			logger.Debug().Err(err).Str("request_id", c.GetRespHeader("X-Request-ID")).Msg("JWT verification failed")
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{

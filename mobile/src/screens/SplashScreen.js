@@ -3,8 +3,10 @@ import { View, StyleSheet, Animated, Text, Platform, Easing } from 'react-native
 import { Touchable } from '../components/motion';
 import Svg, { G, Path, Circle } from 'react-native-svg';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function SplashScreen({ T, onDone }) {
+  const { t } = useLanguage();
   // Animation Values
   const iconOpacity = useRef(new Animated.Value(0)).current;
   const iconScale = useRef(new Animated.Value(0.85)).current;
@@ -142,7 +144,7 @@ export default function SplashScreen({ T, onDone }) {
         <Text style={[styles.arabicTitle, { color: T.accent }]}>قُرآن</Text>
         <Text style={[styles.englishTitle, { color: T.ink }]}>Quran</Text>
         <Ornament color={T.accent} width={90} style={{ marginVertical: 14 }} />
-        <Text style={[styles.subtitle, { color: T.muted }]}>AN ISLAMIC COMPANION</Text>
+        <Text style={[styles.subtitle, { color: T.muted }]}>{t('islamic_companion_caps')}</Text>
       </Animated.View>
 
       {/* CTA */}
@@ -154,7 +156,7 @@ export default function SplashScreen({ T, onDone }) {
         }
       ]}>
         <Touchable onPress={onDone} style={[styles.button, { backgroundColor: T.ink }]}>
-          <Text style={[styles.buttonText, { color: T.page }]}>BISMILLAH · BEGIN</Text>
+          <Text style={[styles.buttonText, { color: T.page }]}>{t('bismillah_begin_caps')}</Text>
         </Touchable>
         <Text style={[styles.bismillah, { color: T.muted }]}>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</Text>
       </Animated.View>

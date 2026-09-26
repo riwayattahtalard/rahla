@@ -1,10 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
 import { BarChart, PieChart, ProgressChart } from 'react-native-chart-kit';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width } = Dimensions.get('window');
 
 export default function SpiritualAnalytics({ journey, T }) {
+  const { t } = useLanguage();
   if (!journey) return null;
 
   // 1. Weekly Data
@@ -53,7 +55,7 @@ export default function SpiritualAnalytics({ journey, T }) {
 
   // 4. Resilience & Depth
   const scoreData = {
-    labels: ["Resilience", "Tadabbur"],
+    labels: [t('resilience'), 'Tadabbur'],
     data: [
         isFinite(journey.spiritual_resilience) ? (journey.spiritual_resilience / 100) : 0, 
         isFinite(journey.tadabbur_depth) ? (journey.tadabbur_depth / 100) : 0
@@ -79,7 +81,7 @@ export default function SpiritualAnalytics({ journey, T }) {
     <View style={styles.container}>
       {/* 1. Activity Trends */}
       <View style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-        <Text style={[styles.cardTitle, { color: T.ink }]}>WEEKLY ACTIVITY</Text>
+        <Text style={[styles.cardTitle, { color: T.ink }]}>{t('weekly_activity_caps')}</Text>
         <BarChart
           data={weeklyData}
           width={width - 70}
@@ -92,7 +94,7 @@ export default function SpiritualAnalytics({ journey, T }) {
 
       {/* 2. Spiritual Rhythm */}
       <View style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline, marginTop: 16 }]}>
-        <Text style={[styles.cardTitle, { color: T.ink }]}>SPIRITUAL RHYTHM</Text>
+        <Text style={[styles.cardTitle, { color: T.ink }]}>{t('spiritual_rhythm_caps')}</Text>
         <BarChart
           data={rhythmData}
           width={width - 70}
@@ -109,7 +111,7 @@ export default function SpiritualAnalytics({ journey, T }) {
 
       {/* 3. Growth Mindset */}
       <View style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline, marginTop: 16 }]}>
-        <Text style={[styles.cardTitle, { color: T.ink }]}>GROWTH MINDSET (THEMES)</Text>
+        <Text style={[styles.cardTitle, { color: T.ink }]}>{t('growth_themes_caps')}</Text>
         {pieData.length > 0 ? (
           <PieChart
             data={pieData}
@@ -124,14 +126,14 @@ export default function SpiritualAnalytics({ journey, T }) {
           />
         ) : (
           <View style={[styles.emptyChart, { backgroundColor: T.page + '40' }]}>
-            <Text style={{ color: T.muted, fontSize: 12 }}>Explore more Surahs to see your themes</Text>
+            <Text style={{ color: T.muted, fontSize: 12 }}>{t('explore_more_surahs')}</Text>
           </View>
         )}
       </View>
 
       {/* 4. Resilience & Depth */}
       <View style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline, marginTop: 16 }]}>
-        <Text style={[styles.cardTitle, { color: T.ink }]}>SPIRITUAL DEPTH & RESILIENCE</Text>
+        <Text style={[styles.cardTitle, { color: T.ink }]}>{t('depth_resilience_caps')}</Text>
         <ProgressChart
           data={scoreData}
           width={width - 70}
@@ -148,7 +150,7 @@ export default function SpiritualAnalytics({ journey, T }) {
             <View style={styles.scoreRow}>
                 <View style={styles.labelGroup}>
                     <View style={[styles.dot, { backgroundColor: T.accent }]} />
-                    <Text style={[styles.scoreLabel, { color: T.muted }]}>Resilience</Text>
+                    <Text style={[styles.scoreLabel, { color: T.muted }]}>{t('resilience')}</Text>
                 </View>
                 <Text style={[styles.scoreVal, { color: T.ink }]}>
                     {Math.round(isFinite(journey.spiritual_resilience) ? journey.spiritual_resilience : 0)}%
@@ -157,7 +159,7 @@ export default function SpiritualAnalytics({ journey, T }) {
             <View style={styles.scoreRow}>
                 <View style={styles.labelGroup}>
                     <View style={[styles.dot, { backgroundColor: T.accentDeep }]} />
-                    <Text style={[styles.scoreLabel, { color: T.muted }]}>Tadabbur Index</Text>
+                    <Text style={[styles.scoreLabel, { color: T.muted }]}>{t('tadabbur_index')}</Text>
                 </View>
                 <Text style={[styles.scoreVal, { color: T.ink }]}>
                     {Math.round(isFinite(journey.tadabbur_depth) ? journey.tadabbur_depth : 0)}%

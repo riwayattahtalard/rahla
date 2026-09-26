@@ -4,8 +4,10 @@ import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function SearchScreen({ T, navigation }) {
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -69,7 +71,7 @@ export default function SearchScreen({ T, navigation }) {
           <TextInput 
             autoFocus
             style={[styles.input, { color: T.ink }]} 
-            placeholder="Search Quran or Azkar..."
+            placeholder={t('search_ph')}
             placeholderTextColor={T.muted}
             value={query}
             onChangeText={setQuery}
@@ -87,7 +89,7 @@ export default function SearchScreen({ T, navigation }) {
         ListEmptyComponent={() => (
           <View style={styles.empty}>
             <Text style={[styles.emptyText, { color: T.muted }]}>
-              {query.length < 2 ? 'Start typing to search...' : 'No results found.'}
+              {query.length < 2 ? t('start_typing') : t('no_results')}
             </Text>
           </View>
         )}

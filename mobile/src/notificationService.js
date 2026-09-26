@@ -1,5 +1,30 @@
 import * as Notifications from 'expo-notifications';
+import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+
+// Which reminders the user wants (chosen at sign-up, editable in Settings).
+const PREFS_KEY = 'reminderPrefs';
+const DEFAULT_PREFS = { morning: true, evening: true, adhan: true };
+
+export async function getReminderPrefs() {
+  try {
+    const raw = await SecureStore.getItemAsync(PREFS_KEY);
+    return raw ? { ...DEFAULT_PREFS, ...JSON.parse(raw) } : DEFAULT_PREFS;
+  } catch (e) {
+    return DEFAULT_PREFS;
+  }
+}
+
+export async function saveReminderPrefs(prefs) {
+  await SecureStore.setItemAsync(PREFS_KEY, JSON.stringify({ ...DEFAULT_PREFS, ...prefs }));
+}
+
+const HABIT_COPY = {
+  en: { morning: ['Morning azkar ☀️', 'Start your day with the morning remembrance.'], evening: ['Evening azkar 🌙', 'Time for the evening remembrance.'] },
+  fr: { morning: ['Azkar du matin ☀️', 'Commencez la journée par les évocations du matin.'], evening: ['Azkar du soir 🌙', "C'est l'heure des évocations du soir."] },
+  ar: { morning: ['أذكار الصباح ☀️', 'ابدأ يومك بأذكار الصباح.'], evening: ['أذكار المساء 🌙', 'حان وقت أذكار المساء.'] },
+};
+const HABIT_TIMES = { morning: [6, 45], evening: [17, 30] };
 
 const ADHAN_COPY = {
   en: {
@@ -30,6 +55,23 @@ const SMART_COPY = {
     circle_body: "Votre cercle s'agrandit ! Connectez-vous pour voir les progrès des autres membres.",
   }
 };
+
+const REVIEW_COPY = {
+  en: { title: 'Time to review 📖', body: (n) => `${n > 1 ? `${n} verses are` : 'A verse is'} waiting for review. A few minutes keep them in your heart.` },
+  fr: { title: 'C\'est l\'heure de réviser 📖', body: (n) => `${n > 1 ? `${n} versets vous attendent` : 'Un verset vous attend'}. Quelques minutes suffisent pour les ancrer.` },
+  ar: { title: 'حان وقت المراجعة 📖', body: (n) => `لديك ${n} آيات للمراجعة. دقائق قليلة تثبّتها في قلبك.` },
+};
+
+// Stable identifiers: scheduling again with the same id replaces the previous
+// notification, so each kind of reminder can be refreshed without wiping the
+// others (the old code cancelled *everything* whenever prayers were rescheduled).
+const ID = {
+  prayer: (name) => `prayer-${name}`,
+  streak: 'smart-streak',
+  circle: 'smart-circle',
+  review: 'learn-review',
+};
+const PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
 
 
 Notifications.setNotificationHandler({
@@ -63,8 +105,9 @@ export const NotificationService = {
   },
 
   schedulePrayerNotifications: async (prayers, lang = 'en') => {
-    await Notifications.cancelAllScheduledNotificationsAsync();
-    
+    await Promise.all(PRAYERS.map(p => Notifications.cancelScheduledNotificationAsync(ID.prayer(p)).catch(() => {})));
+    if (!(await getReminderPrefs()).adhan) return;
+
     const copy = ADHAN_COPY[lang] || ADHAN_COPY.en;
     let count = 0;
 
@@ -74,27 +117,18 @@ export const NotificationService = {
       const pAr = prayer.ar || '';
 
       const [hours, minutes] = prayer.time.split(':').map(Number);
-      
-      const trigger = new Date();
-      trigger.setHours(hours);
-      trigger.setMinutes(minutes);
-      trigger.setSeconds(0);
 
-      if (trigger < new Date()) {
-        trigger.setDate(trigger.getDate() + 1);
-      }
-
+      // Daily trigger: keeps reminding even if the app isn't opened for a few
+      // days (times drift slightly until the next refresh from the Home screen).
       await Notifications.scheduleNotificationAsync({
+        identifier: ID.prayer(pName),
         content: {
           title: copy.title(pName, pAr),
           body: copy.body(pName),
           sound: Platform.OS === 'ios' ? 'adhan.caf' : 'adhan', // Placeholder for custom sounds
           data: { prayer: pName },
-          android: {
-            channelId: 'adhan',
-          }
         },
-        trigger,
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: hours, minute: minutes, channelId: 'adhan' },
       });
       count++;
     }
@@ -110,34 +144,81 @@ export const NotificationService = {
     const copy = SMART_COPY[lang] || SMART_COPY.en;
     const { current_streak } = journeyData;
 
-    // 1. Streak Reminder (Daily at 8 PM)
-    const trigger = new Date();
-    trigger.setHours(20);
-    trigger.setMinutes(0);
-    trigger.setSeconds(0);
-    
-    if (trigger < new Date()) trigger.setDate(trigger.getDate() + 1);
-
+    // 1. Streak Reminder (daily at 8 PM)
     await Notifications.scheduleNotificationAsync({
+      identifier: ID.streak,
       content: {
         title: copy.streak_title,
         body: copy.streak_body(current_streak),
         data: { type: 'streak' },
       },
-      trigger,
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 20, minute: 0 },
     });
 
-    // 2. Circle Prompt (Every 3 days)
+    // 2. Circle Prompt (every 3 days). Without an explicit `type` the old
+    // trigger was treated as "deliver now", firing on every Home screen visit.
     await Notifications.scheduleNotificationAsync({
+      identifier: ID.circle,
       content: {
         title: copy.circle_title,
         body: copy.circle_body,
         data: { type: 'circle' },
       },
       trigger: {
-        seconds: 60 * 60 * 24 * 3, // 3 days
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: 60 * 60 * 24 * 3,
         repeats: true,
       },
+    });
+  },
+
+  /** Daily morning/evening azkar reminders, following the saved preferences. */
+  scheduleHabitReminders: async (lang = 'en') => {
+    const prefs = await getReminderPrefs();
+    const copy = HABIT_COPY[lang] || HABIT_COPY.en;
+    for (const kind of ['morning', 'evening']) {
+      const id = `habit-${kind}`;
+      await Notifications.cancelScheduledNotificationAsync(id).catch(() => {});
+      if (!prefs[kind]) continue;
+      const [hour, minute] = HABIT_TIMES[kind];
+      await Notifications.scheduleNotificationAsync({
+        identifier: id,
+        content: { title: copy[kind][0], body: copy[kind][1], data: { type: 'azkar', id: kind } },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
+      });
+    }
+  },
+
+  /**
+   * Reminds the student when verses become due for review. `dueCount` > 0 means
+   * reviews are already waiting (remind this evening if not done); otherwise
+   * `nextDueAt` is when the next one comes due. Quiet hours (22:00–08:00) are
+   * pushed to 08:00.
+   */
+  scheduleReviewReminder: async ({ dueCount = 0, nextDueAt = null }, lang = 'en') => {
+    await Notifications.cancelScheduledNotificationAsync(ID.review).catch(() => {});
+    const now = new Date();
+    let when;
+    let count = dueCount;
+    if (dueCount > 0) {
+      when = new Date(now);
+      when.setHours(19, 0, 0, 0);
+      if (when <= now) when = new Date(now.getTime() + 3 * 60 * 60 * 1000);
+    } else if (nextDueAt) {
+      when = new Date(nextDueAt);
+      count = 1;
+    } else {
+      return;
+    }
+    if (when.getHours() >= 22) { when.setDate(when.getDate() + 1); when.setHours(8, 0, 0, 0); }
+    else if (when.getHours() < 8) { when.setHours(8, 0, 0, 0); }
+    if (when <= now) when = new Date(now.getTime() + 60 * 1000);
+
+    const copy = REVIEW_COPY[lang] || REVIEW_COPY.en;
+    await Notifications.scheduleNotificationAsync({
+      identifier: ID.review,
+      content: { title: copy.title, body: copy.body(count), data: { type: 'review' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: when },
     });
   },
 

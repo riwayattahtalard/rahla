@@ -54,19 +54,19 @@ export const UmmahPulse = ({ T, t, lang }) => {
       <View style={styles.header}>
         <View style={styles.titleRow}>
           <Animated.View style={[styles.dot, { transform: [{ scale: pulseAnim }] }]} />
-          <Text style={[styles.title, { color: T.ink }]}>UMMAH PULSE</Text>
+          <Text style={[styles.title, { color: T.ink }]}>{t('ummah_pulse_caps')}</Text>
         </View>
-        <Text style={[styles.live, { color: T.accent }]}>LIVE</Text>
+        <Text style={[styles.live, { color: T.accent }]}>{t('live_caps')}</Text>
       </View>
 
       <Text style={[styles.total, { color: T.ink }]}>
-        {total.toLocaleString()} <Text style={[styles.actions, { color: T.muted }]}>ACTS OF WORSHIP TODAY</Text>
+        {total.toLocaleString()} <Text style={[styles.actions, { color: T.muted }]}>{t('acts_today_caps')}</Text>
       </Text>
 
       <View style={styles.statsRow}>
-        <StatItem icon="heart" count={stats.dhikr} label="DHIKR" color="#FF5252" T={T} />
-        <StatItem icon="book" count={stats.quran} label="QURAN" color="#4CAF50" T={T} />
-        <StatItem icon="calendar" count={stats.prayer} label="PRAYER" color="#2196F3" T={T} />
+        <StatItem icon="heart" count={stats.dhikr} label={t('dhikr_caps')} color="#FF5252" T={T} />
+        <StatItem icon="book" count={stats.quran} label={t('quran_caps')} color="#4CAF50" T={T} />
+        <StatItem icon="calendar" count={stats.prayer} label={t('prayer_caps')} color="#2196F3" T={T} />
       </View>
     </View>
   );

@@ -77,30 +77,32 @@ type LearnSession struct {
 }
 
 type LearnSessionResult struct {
-	Score        float64       `json:"score"`
-	Passed       bool          `json:"passed"`
-	LessonDone   bool          `json:"lesson_completed"`
-	NextReviews  []AyahReview  `json:"next_reviews"`
-	Lesson       *LearnLesson  `json:"lesson,omitempty"`
+	Score       float64      `json:"score"`
+	Passed      bool         `json:"passed"`
+	LessonDone  bool         `json:"lesson_completed"`
+	NextReviews []AyahReview `json:"next_reviews"`
+	Lesson      *LearnLesson `json:"lesson,omitempty"`
 }
 
 // AyahReview is the spaced-repetition state of one ayah for one user.
 type AyahReview struct {
-	SurahNumber  int        `json:"surah_number" db:"surah_number"`
-	AyahNumber   int        `json:"ayah_number" db:"ayah_number"`
-	Ease         float64    `json:"ease" db:"ease"`
-	IntervalDays int        `json:"interval_days" db:"interval_days"`
-	Repetitions  int        `json:"repetitions" db:"repetitions"`
-	Lapses       int        `json:"lapses" db:"lapses"`
-	LastScore    *float64   `json:"last_score" db:"last_score"`
-	DueAt        time.Time  `json:"due_at" db:"due_at"`
-	SurahNameAr  string     `json:"surah_name_ar,omitempty" db:"surah_name_ar"`
-	SurahNameEn  string     `json:"surah_name_en,omitempty" db:"surah_name_en"`
+	SurahNumber  int       `json:"surah_number" db:"surah_number"`
+	AyahNumber   int       `json:"ayah_number" db:"ayah_number"`
+	Ease         float64   `json:"ease" db:"ease"`
+	IntervalDays int       `json:"interval_days" db:"interval_days"`
+	Repetitions  int       `json:"repetitions" db:"repetitions"`
+	Lapses       int       `json:"lapses" db:"lapses"`
+	LastScore    *float64  `json:"last_score" db:"last_score"`
+	DueAt        time.Time `json:"due_at" db:"due_at"`
+	SurahNameAr  string    `json:"surah_name_ar,omitempty" db:"surah_name_ar"`
+	SurahNameEn  string    `json:"surah_name_en,omitempty" db:"surah_name_en"`
 }
 
 type ReviewQueue struct {
 	DueCount int          `json:"due_count"`
 	Items    []AyahReview `json:"items"`
+	// Earliest review still in the future, for scheduling a reminder (nil if none).
+	NextDueAt *time.Time `json:"next_due_at"`
 }
 
 // NewAyahReview is the state of an ayah that has never been reviewed.
@@ -159,6 +161,35 @@ func ScheduleReview(r AyahReview, score float64, now time.Time) AyahReview {
 	return r
 }
 
+// LearnStats is the teaching overview shown in the admin panel.
+type LearnStats struct {
+	ActiveLearners7d int               `json:"active_learners_7d" db:"active_learners_7d"`
+	Sessions7d       int               `json:"sessions_7d" db:"sessions_7d"`
+	AvgScore7d       float64           `json:"avg_score_7d" db:"avg_score_7d"`
+	DueReviews       int               `json:"due_reviews" db:"due_reviews"`
+	Lessons          []LessonStat      `json:"lessons"`
+	HardestWords     []WordMistakeStat `json:"hardest_words"`
+}
+
+type LessonStat struct {
+	LessonID    int     `json:"lesson_id" db:"lesson_id"`
+	Title       string  `json:"title" db:"title"`
+	CourseTitle string  `json:"course_title" db:"course_title"`
+	Learners    int     `json:"learners" db:"learners"`
+	Attempts    int     `json:"attempts" db:"attempts"`
+	AvgScore    float64 `json:"avg_score" db:"avg_score"`
+	Completions int     `json:"completions" db:"completions"`
+}
+
+type WordMistakeStat struct {
+	Word        string  `json:"word" db:"word"`
+	SurahNumber int     `json:"surah_number" db:"surah_number"`
+	AyahNumber  int     `json:"ayah_number" db:"ayah_number"`
+	Misses      int     `json:"misses" db:"misses"`
+	Seen        int     `json:"seen" db:"seen"`
+	MissRate    float64 `json:"miss_rate" db:"miss_rate"`
+}
+
 type LearnRepository interface {
 	// Student side
 	ListCourses(userID string, publishedOnly bool) ([]LearnCourse, error)
@@ -172,6 +203,7 @@ type LearnRepository interface {
 	DueReviews(userID string, now time.Time, limit int) (*ReviewQueue, error)
 
 	// Admin
+	Stats(now time.Time) (*LearnStats, error)
 	CreateCourse(c *LearnCourse) error
 	UpdateCourse(c *LearnCourse) error
 	DeleteCourse(id int) error

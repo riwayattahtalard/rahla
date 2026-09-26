@@ -13,6 +13,7 @@ import { alignRecitation } from '../../learn/alignment';
 import { getRecitationEngine } from '../../learn/engine';
 import { resolveSurahAudioUrl, reciterOffset, playSegment } from '../../learn/audio';
 import { fmt, formatDue, WORD_COLORS } from '../../learn/format';
+import { syncReviewReminder } from '../../learn/reminders';
 
 const MAX_RECORDING_MS = 90000;
 
@@ -31,8 +32,11 @@ function applyHints(alignment, hinted) {
 }
 
 export default function RecitationScreen({ T, navigation, route }) {
-  const { lesson, steps = ['read'], reviewItems } = route.params || {};
-  const isReview = !lesson;
+  // practice: { surah_number, ayah_number, title } — free practice of one verse
+  // from the Quran reader; scored on-device but not saved as course progress.
+  const { lesson, steps = ['read'], reviewItems, practice } = route.params || {};
+  const isPractice = !!practice;
+  const isReview = !lesson && !isPractice;
   const { t, lang } = useLanguage();
   const { selectedReciter, isPlaying: globalPlaying, stopPlayback } = useAudio();
   const engine = getRecitationEngine();
@@ -66,7 +70,9 @@ export default function RecitationScreen({ T, navigation, route }) {
     (async () => {
       try {
         const reciterId = selectedReciter?.id || 1;
-        const wanted = isReview
+        const wanted = isPractice
+          ? [[practice.surah_number, practice.ayah_number]]
+          : isReview
           ? reviewItems.map(r => [r.surah_number, r.ayah_number])
           : Array.from({ length: lesson.ayah_end - lesson.ayah_start + 1 }, (_, k) => [lesson.surah_number, lesson.ayah_start + k]);
         const surahs = [...new Set(wanted.map(([s]) => s))];
@@ -207,6 +213,11 @@ export default function RecitationScreen({ T, navigation, route }) {
 
   // ── Submit the session ────────────────────────────────────────────────
   const submit = async () => {
+    if (isPractice) {
+      const score = ayahs.reduce((acc, _, i) => acc + results[i].alignment.score, 0) / ayahs.length;
+      setSummary({ score, passed: score >= 0.8, lesson_completed: false, next_reviews: [] });
+      return;
+    }
     const payload = {
       lesson_id: lesson?.id,
       mode,
@@ -225,6 +236,7 @@ export default function RecitationScreen({ T, navigation, route }) {
       const res = await api.submitLearnSession(payload);
       if (!res || res.error) throw new Error(res?.error);
       setSummary(res);
+      if (res.next_reviews?.length) syncReviewReminder(lang);
       Haptics.notificationAsync(res.passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
     } catch (e) {
       setError(t('learn_save_failed'));
@@ -286,7 +298,7 @@ export default function RecitationScreen({ T, navigation, route }) {
 
   const allDone = ayahs.every((_, i) => results[i]);
   const isLast = idx === ayahs.length - 1;
-  const title = isReview ? t('mode_review') : lesson.title;
+  const title = isPractice ? practice.title : isReview ? t('mode_review') : lesson.title;
 
   return (
     <Page T={T} pad={false} scroll={false}>

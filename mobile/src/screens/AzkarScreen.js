@@ -103,9 +103,9 @@ export default function AzkarScreen({ T, navigation }) {
   });
 
   const groups = [
-    { title: 'Daily', items: ['morning', 'evening'] },
-    { title: 'Rest & Rise', items: ['sleep', 'wake'] },
-    { title: 'Salah & Supplication', items: ['after', 'dua'] },
+    { title: t('group_daily'), items: ['morning', 'evening'] },
+    { title: t('group_rest'), items: ['sleep', 'wake'] },
+    { title: t('group_salah'), items: ['after', 'dua'] },
   ];
 
   // Dynamically identify all categories NOT in the featured groups

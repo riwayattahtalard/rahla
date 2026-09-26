@@ -50,3 +50,12 @@ func TestPasswordHash(t *testing.T) {
 		t.Fatal("password hash check mismatch")
 	}
 }
+
+func TestTokenTypes(t *testing.T) {
+	access, refresh, _ := GenerateTokens(uuid.New(), JWTConfig{Secret: "s", AccessExpiry: time.Hour, RefreshExpiry: time.Hour})
+	a, _ := VerifyToken(access, "s")
+	r, _ := VerifyToken(refresh, "s")
+	if a.IsRefresh() || !r.IsRefresh() {
+		t.Fatalf("access.IsRefresh=%v refresh.IsRefresh=%v", a.IsRefresh(), r.IsRefresh())
+	}
+}

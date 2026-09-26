@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, ChevronRight, ChevronLeft, X, Mic, Eye, EyeOff, GraduationCap, Save } from 'lucide-react';
+import { Plus, Edit2, Trash2, ChevronRight, ChevronLeft, X, Mic, Eye, EyeOff, GraduationCap, Save, Users, Activity, Target, Clock, AlertTriangle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '../api';
 import { FormItem, Input, Select, TextArea, SubmitButton, StatusMessage } from '../components/UI';
@@ -57,6 +57,8 @@ export default function LearnAdmin() {
         </button>
       </div>
 
+      <LearnStats />
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {loading
           ? Array.from({ length: 6 }).map((_, i) => <div key={i} className="glass-card h-48 animate-pulse bg-white/5" />)
@@ -104,6 +106,76 @@ export default function LearnAdmin() {
         onClose={() => setCourseModal({ open: false, course: null })}
         onSuccess={fetchCourses}
       />
+    </div>
+  );
+}
+
+// Teaching overview: activity this week and the words students miss most.
+function LearnStats() {
+  const [stats, setStats] = useState(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    api.get('/admin/learn/stats')
+      .then(res => setStats(res.data))
+      .catch(() => setError(true));
+  }, []);
+
+  if (error) return <div className="glass-card p-6 text-sm text-muted-foreground">Learning statistics are unavailable.</div>;
+  if (!stats) return <div className="glass-card h-32 animate-pulse bg-white/5" />;
+
+  const kpis = [
+    { label: 'Active learners (7d)', value: stats.active_learners_7d, icon: Users },
+    { label: 'Sessions (7d)', value: stats.sessions_7d, icon: Activity },
+    { label: 'Avg. accuracy (7d)', value: `${Math.round((stats.avg_score_7d || 0) * 100)}%`, icon: Target },
+    { label: 'Reviews due now', value: stats.due_reviews, icon: Clock },
+  ];
+  const practised = (stats.lessons || []).filter(l => l.attempts > 0).sort((a, b) => a.avg_score - b.avg_score).slice(0, 5);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {kpis.map(({ label, value, icon: Icon }) => (
+          <div key={label} className="glass-card p-5">
+            <div className="flex items-center gap-2 text-muted-foreground text-[10px] font-bold uppercase tracking-widest"><Icon size={12} />{label}</div>
+            <div className="text-3xl font-bold mt-2">{value}</div>
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="glass-card p-6">
+          <h3 className="font-bold mb-4 flex items-center gap-2"><AlertTriangle size={16} className="text-amber-400" />Most-missed words</h3>
+          {stats.hardest_words?.length ? (
+            <table className="w-full text-sm">
+              <tbody>
+                {stats.hardest_words.slice(0, 8).map((w, i) => (
+                  <tr key={i} className="border-b border-white/5">
+                    <td className="py-2 font-serif text-lg text-primary" dir="rtl">{w.word}</td>
+                    <td className="py-2 text-muted-foreground">{w.surah_number}:{w.ayah_number}</td>
+                    <td className="py-2 text-right">{Math.round(w.miss_rate * 100)}% <span className="text-muted-foreground text-xs">({w.misses}/{w.seen})</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="text-sm text-muted-foreground">Not enough recitations yet (a word needs 3 attempts).</p>}
+        </div>
+        <div className="glass-card p-6">
+          <h3 className="font-bold mb-4">Hardest lessons</h3>
+          {practised.length ? (
+            <table className="w-full text-sm">
+              <tbody>
+                {practised.map(l => (
+                  <tr key={l.lesson_id} className="border-b border-white/5">
+                    <td className="py-2">{l.title}<div className="text-xs text-muted-foreground">{l.course_title}</div></td>
+                    <td className="py-2 text-muted-foreground">{l.learners} learners · {l.attempts} attempts</td>
+                    <td className="py-2 text-right font-bold">{Math.round(l.avg_score * 100)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : <p className="text-sm text-muted-foreground">No lesson practised yet.</p>}
+        </div>
+      </div>
     </div>
   );
 }

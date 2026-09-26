@@ -15,16 +15,29 @@ type JWTConfig struct {
 	RefreshExpiry time.Duration
 }
 
+// Token types. Access tokens authorise API calls; refresh tokens can only be
+// exchanged for a new pair at /auth/refresh. Tokens issued before types existed
+// carry no type and are treated as access tokens.
+const (
+	TokenTypeAccess  = "access"
+	TokenTypeRefresh = "refresh"
+)
+
 type Claims struct {
 	UserID uuid.UUID `json:"user_id"`
+	Type   string    `json:"typ,omitempty"`
 	jwt.RegisteredClaims
 }
+
+// IsRefresh reports whether the token may only be used to obtain new tokens.
+func (c *Claims) IsRefresh() bool { return c.Type == TokenTypeRefresh }
 
 // GenerateTokens creates both access and refresh tokens.
 func GenerateTokens(userID uuid.UUID, config JWTConfig) (string, string, error) {
 	// Access Token
 	accessClaims := &Claims{
 		UserID: userID,
+		Type:   TokenTypeAccess,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(config.AccessExpiry)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -39,6 +52,7 @@ func GenerateTokens(userID uuid.UUID, config JWTConfig) (string, string, error) 
 	// Refresh Token
 	refreshClaims := &Claims{
 		UserID: userID,
+		Type:   TokenTypeRefresh,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(config.RefreshExpiry)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

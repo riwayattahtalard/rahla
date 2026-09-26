@@ -1,9 +1,11 @@
 import React from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width } = Dimensions.get('window');
 
 export default function SpiritualHeatmap({ data, T }) {
+  const { t } = useLanguage();
   // data: [{ date: '2026-04-22', count: 5 }, ...]
   
   // Calculate grid for last 90 days
@@ -30,7 +32,7 @@ export default function SpiritualHeatmap({ data, T }) {
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.title, { color: T.ink }]}>SPIRITUAL ACTIVITY (LAST 90 DAYS)</Text>
+      <Text style={[styles.title, { color: T.ink }]}>{t('activity_90_caps')}</Text>
       <View style={styles.grid}>
         {days.map((day, idx) => (
           <View 
@@ -48,11 +50,11 @@ export default function SpiritualHeatmap({ data, T }) {
         ))}
       </View>
       <View style={styles.legend}>
-        <Text style={[styles.legendText, { color: T.muted }]}>Less</Text>
+        <Text style={[styles.legendText, { color: T.muted }]}>{t('less')}</Text>
         {[0, 4, 14, 20].map((c, i) => (
           <View key={i} style={[styles.legendCell, { backgroundColor: T.accent, opacity: getOpacity(c) }]} />
         ))}
-        <Text style={[styles.legendText, { color: T.muted }]}>More</Text>
+        <Text style={[styles.legendText, { color: T.muted }]}>{t('more')}</Text>
       </View>
     </View>
   );

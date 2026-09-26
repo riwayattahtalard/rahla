@@ -14,6 +14,7 @@ import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
 import SpiritualAnalytics from '../components/SpiritualAnalytics';
 import { useAuth } from '../context/AuthContext';
+import { fmt } from '../learn/format';
 
 
 const { width } = Dimensions.get('window');
@@ -23,7 +24,7 @@ export default function JourneyScreen({ T, navigation }) {
   const [journey, setJourney] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isPublic, setIsPublic] = useState(false);
-  const { lang } = useLanguage();
+  const { lang, t } = useLanguage();
   const [goals, setGoals] = useState([]);
   const [showGoalModal, setShowGoalModal] = useState(false);
 
@@ -116,12 +117,12 @@ export default function JourneyScreen({ T, navigation }) {
             <Touchable onPress={togglePrivacy} style={[styles.privacyBtn, { backgroundColor: isPublic ? T.accent + '20' : T.hairline }]}>
               <Ionicons name={isPublic ? "eye" : "eye-off"} size={16} color={isPublic ? T.accent : T.muted} />
               <Text style={[styles.privacyText, { color: isPublic ? T.accentDeep : T.muted }]}>
-                {isPublic ? "PUBLIC" : "PRIVATE"}
+                {isPublic ? t('public_caps') : t('private_caps')}
               </Text>
             </Touchable>
           </View>
-          <Text style={[styles.title, { color: T.ink }]}>My Spiritual Journey</Text>
-          <Text style={[styles.subtitle, { color: T.muted }]}>Track your progress & consistency</Text>
+          <Text style={[styles.title, { color: T.ink }]}>{t('my_journey')}</Text>
+          <Text style={[styles.subtitle, { color: T.muted }]}>{t('my_journey_sub')}</Text>
         </View>
 
 
@@ -137,7 +138,7 @@ export default function JourneyScreen({ T, navigation }) {
                <Ionicons name="flame" size={48} color="#fff" />
              </Pulse>
              <CountUp value={journey?.current_streak || 0} duration={1100} style={styles.streakVal} />
-             <Text style={styles.streakLabel}>DAY STREAK</Text>
+             <Text style={styles.streakLabel}>{t('day_streak_caps')}</Text>
              <View style={styles.streakMeta}>
                 <Text style={styles.streakMetaText}>Best: {journey?.longest_streak || 0} days</Text>
              </View>
@@ -153,8 +154,8 @@ export default function JourneyScreen({ T, navigation }) {
             <Ionicons name="sparkles" size={20} color={T.accent} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.recapTitle, { color: T.ink }]}>Monthly Highlight Reel</Text>
-            <Text style={[styles.recapSub, { color: T.muted }]}>See your spiritual progress for {new Date().toLocaleString('default', { month: 'long' })}</Text>
+            <Text style={[styles.recapTitle, { color: T.ink }]}>{t('monthly_reel')}</Text>
+            <Text style={[styles.recapSub, { color: T.muted }]}>{fmt(t('monthly_reel_sub'), { m: new Date().toLocaleString(lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr-FR' : 'en-US', { month: 'long' }) })}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={T.accent} />
         </Touchable>
@@ -168,8 +169,8 @@ export default function JourneyScreen({ T, navigation }) {
             <Ionicons name="headset" size={20} color={T.accentDeep} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.recapTitle, { color: T.ink }]}>Your Audio Legacy</Text>
-            <Text style={[styles.recapSub, { color: T.muted }]}>Favorite reciters & listening habits</Text>
+            <Text style={[styles.recapTitle, { color: T.ink }]}>{t('audio_legacy')}</Text>
+            <Text style={[styles.recapSub, { color: T.muted }]}>{t('audio_legacy_sub')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={T.accentDeep} />
         </Touchable>
@@ -180,13 +181,13 @@ export default function JourneyScreen({ T, navigation }) {
         <View style={styles.statsRow}>
           <StatBox 
             T={T} 
-            label="Quran Completion" 
+            label={t('quran_completion')} 
             value={`${Math.round(isFinite(journey?.completion_pct) ? journey.completion_pct : 0)}%`} 
             icon="book" 
           />
           <StatBox 
             T={T} 
-            label="Azkar Recited" 
+            label={t('azkar_recited')} 
             value={journey?.reading_stats?.find(s => s.category === 'Azkar')?.value || 0} 
             icon="heart" 
           />
@@ -199,11 +200,11 @@ export default function JourneyScreen({ T, navigation }) {
 
         {/* Spiritual Milestones (Badges) */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: T.ink }]}>SPIRITUAL MILESTONES</Text>
+          <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('milestones_caps')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.badgesRow}>
             {!journey?.badges || journey.badges.length === 0 ? (
               <View style={[styles.emptyBadgeCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-                <Text style={[styles.emptyBadgeText, { color: T.muted }]}>No milestones earned yet. Keep it up!</Text>
+                <Text style={[styles.emptyBadgeText, { color: T.muted }]}>{t('no_milestones')}</Text>
               </View>
             ) : (
               journey.badges.map((badge, i) => (
@@ -224,7 +225,7 @@ export default function JourneyScreen({ T, navigation }) {
         {/* Upcoming Milestones (Predictions) */}
         {journey?.predictions?.length > 0 && (
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>UPCOMING MILESTONES</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('upcoming_milestones_caps')}</Text>
             {journey.predictions.map((pred, i) => (
               <Reveal key={i} index={i} delay={80} style={[styles.predictionCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                 <View style={styles.predHeader}>
@@ -250,7 +251,7 @@ export default function JourneyScreen({ T, navigation }) {
 
         {/* Detailed Stats */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: T.ink }]}>ENGAGEMENT DETAILS</Text>
+          <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('engagement_caps')}</Text>
 
           {journey?.reading_stats?.map((stat, i) => (
             <View key={i} style={[styles.statItem, { borderBottomColor: T.hairline }]}>
@@ -264,16 +265,16 @@ export default function JourneyScreen({ T, navigation }) {
         {/* My Goals Section */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>MY SPIRITUAL GOALS</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('my_goals_caps')}</Text>
             <Touchable onPress={() => setShowGoalModal(true)}>
-               <Text style={{ color: T.accent, fontSize: 11, fontWeight: '700' }}>EDIT GOALS</Text>
+               <Text style={{ color: T.accent, fontSize: 11, fontWeight: '700' }}>{t('edit_goals_caps')}</Text>
             </Touchable>
           </View>
           
           {(!Array.isArray(goals) || goals.length === 0) ? (
             <Touchable onPress={() => setShowGoalModal(true)} style={[styles.emptyGoals, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                <Ionicons name="add-circle-outline" size={32} color={T.muted} />
-               <Text style={[styles.emptyGoalsText, { color: T.muted }]}>Set your first spiritual goal</Text>
+               <Text style={[styles.emptyGoalsText, { color: T.muted }]}>{t('first_goal')}</Text>
             </Touchable>
           ) : (
             goals.map((g, i) => (
@@ -297,7 +298,7 @@ export default function JourneyScreen({ T, navigation }) {
         <View style={styles.modalOverlay}>
            <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
               <View style={styles.modalHeader}>
-                 <Text style={[styles.modalTitle, { color: T.ink }]}>Set Spiritual Goal</Text>
+                 <Text style={[styles.modalTitle, { color: T.ink }]}>{t('set_goal')}</Text>
                  <Touchable onPress={() => setShowGoalModal(false)}>
                     <Ionicons name="close" size={24} color={T.ink} />
                  </Touchable>
@@ -305,7 +306,7 @@ export default function JourneyScreen({ T, navigation }) {
 
               <GoalSetter 
                 T={T} 
-                label="Daily Ayahs" 
+                label={t('daily_ayahs')} 
                 type="read_ayahs" 
                 freq="daily" 
                 onSave={async (val) => {
@@ -315,7 +316,7 @@ export default function JourneyScreen({ T, navigation }) {
               />
               <GoalSetter 
                 T={T} 
-                label="Weekly Surahs" 
+                label={t('weekly_surahs')} 
                 type="listen_surahs" 
                 freq="weekly" 
                 onSave={async (val) => {
@@ -325,7 +326,7 @@ export default function JourneyScreen({ T, navigation }) {
               />
               <GoalSetter 
                 T={T} 
-                label="Daily Azkar" 
+                label={t('daily_azkar')} 
                 type="complete_azkar" 
                 freq="daily" 
                 onSave={async (val) => {
@@ -338,7 +339,7 @@ export default function JourneyScreen({ T, navigation }) {
                 onPress={() => setShowGoalModal(false)}
                 style={[styles.doneBtn, { backgroundColor: T.accent }]}
               >
-                 <Text style={styles.doneBtnText}>All Done</Text>
+                 <Text style={styles.doneBtnText}>{t('all_done_btn')}</Text>
               </Touchable>
            </Animated.View>
         </View>

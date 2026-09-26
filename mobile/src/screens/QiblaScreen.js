@@ -8,9 +8,11 @@ import Svg, { Circle, Line, Text as SvgText, G, Path } from 'react-native-svg';
 import { Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
+import { useLanguage } from '../context/LanguageContext';
 
 
 export default function QiblaScreen({ T }) {
+  const { t } = useLanguage();
   const [heading, setHeading] = useState(0); // Qibla Bearing (Degrees from North)
   const [current, setCurrent] = useState(0); // Device Orientation (Degrees from North)
   const [location, setLocation] = useState(null);
@@ -26,7 +28,7 @@ export default function QiblaScreen({ T }) {
     (async () => {
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
-        Alert.alert('Permission denied', 'Location permission is required to calculate the exact Qibla direction.');
+        Alert.alert(t('permission_denied'), t('qibla_location_needed'));
         setHeading(135); // Default for major regions if no location
         return;
       }
@@ -101,7 +103,7 @@ export default function QiblaScreen({ T }) {
       </View>
 
       <Text style={[styles.introText, { color: T.muted }]}>
-        {location ? "Calculated based on your live location." : "Acquiring location for precise orientation..."}
+        {location ? t('qibla_live') : t('qibla_acquiring')}
       </Text>
 
       {/* Compass */}
@@ -150,7 +152,7 @@ export default function QiblaScreen({ T }) {
             kaabaStyle,
           ]}>
             <Text style={[styles.kaabaAr, { color: aligned ? '#fff' : T.ink }]}>الكعبة</Text>
-            <Text style={[styles.kaabaEn, { color: aligned ? 'rgba(255,255,255,0.7)' : T.muted }]}>MECCA</Text>
+            <Text style={[styles.kaabaEn, { color: aligned ? 'rgba(255,255,255,0.7)' : T.muted }]}>{t('mecca_caps')}</Text>
           </Animated.View>
 
           {/* Top Needle */}
@@ -159,16 +161,16 @@ export default function QiblaScreen({ T }) {
       </View>
 
       <View style={styles.statsRow}>
-        <StatCard T={T} label="Bearing" value={`${Math.round(heading)}°`} />
-        <StatCard T={T} label="Latitude" value={location ? location.coords.latitude.toFixed(2) : '-'} />
-        <StatCard T={T} label="Longitude" value={location ? location.coords.longitude.toFixed(2) : '-'} />
+        <StatCard T={T} label={t('bearing')} value={`${Math.round(heading)}°`} />
+        <StatCard T={T} label={t('latitude')} value={location ? location.coords.latitude.toFixed(2) : '-'} />
+        <StatCard T={T} label={t('longitude')} value={location ? location.coords.longitude.toFixed(2) : '-'} />
       </View>
 
       <View style={styles.statusBox}>
         <View style={[styles.statusCard, { backgroundColor: aligned ? T.accent : T.surface, borderColor: T.hairline }]}>
           <Ionicons name={aligned ? "checkmark-circle" : "compass-outline"} size={18} color={aligned ? "#fff" : T.ink} />
           <Text style={[styles.statusText, { color: aligned ? "#fff" : T.ink }]}>
-             {aligned ? 'FACING THE KAABA' : `TURN ${diff < 180 ? 'RIGHT' : 'LEFT'} ${Math.round(Math.min(diff, 360 - diff))}°`}
+             {aligned ? t('facing_kaaba_caps') : t(diff < 180 ? 'turn_right' : 'turn_left', { d: Math.round(Math.min(diff, 360 - diff)) })}
           </Text>
         </View>
       </View>

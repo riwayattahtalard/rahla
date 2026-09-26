@@ -110,6 +110,7 @@ export default function HomeScreen({ T, navigation }) {
         const hasPermission = await NotificationService.requestPermissions();
         if (hasPermission) {
           NotificationService.schedulePrayerNotifications(list, lang);
+          NotificationService.scheduleHabitReminders(lang);
         }
 
         setPrayers(list);
@@ -147,8 +148,8 @@ export default function HomeScreen({ T, navigation }) {
     { id: 'evening', en: t('evening'), ar: 'أذكار المساء', icon: 'moon', count: 26 },
     { id: 'sleep',   en: t('sleep'), ar: 'أذكار النوم', icon: 'bed', count: 14 },
     { id: 'wake',    en: t('wake'), ar: 'أذكار الاستيقاظ', icon: 'alarm', count: 8 },
-    { id: 'after',   en: 'After Salah', ar: 'أدبار الصلوات', icon: 'calendar', count: 16 },
-    { id: 'dua',     en: "Prophet's Duas", ar: 'أدعية نبوية', icon: 'heart', count: 42 },
+    { id: 'after',   en: t('cat_after'), ar: 'أدبار الصلوات', icon: 'calendar', count: 16 },
+    { id: 'dua',     en: t('cat_dua'), ar: 'أدعية نبوية', icon: 'heart', count: 42 },
   ];
 
   if (loading) {
@@ -156,19 +157,19 @@ export default function HomeScreen({ T, navigation }) {
   }
 
   const quickActions = [
-    { id: 'Tasbih', icon: 'disc', go: () => navigation.navigate('Tasbih') },
-    { id: 'Circles', icon: 'people', go: () => navigation.navigate('Circles') },
-    { id: 'Qibla', icon: 'compass', go: () => navigation.navigate('Qibla') },
-    { id: 'Saved', icon: 'heart', go: () => navigation.navigate('More', { screen: 'Saved' }) },
+    { id: 'Tasbih', label: t('tasbih'), icon: 'disc', go: () => navigation.navigate('Tasbih') },
+    { id: 'Circles', label: t('circles'), icon: 'people', go: () => navigation.navigate('Circles') },
+    { id: 'Qibla', label: t('qibla'), icon: 'compass', go: () => navigation.navigate('Qibla') },
+    { id: 'Saved', label: t('saved'), icon: 'heart', go: () => navigation.navigate('Settings', { screen: 'Saved' }) },
   ];
 
   const innovations = [
     { label: t('learn_title'), icon: 'mic', color: '#00897B', route: 'LearnHome' },
-    { label: 'Alphabet', icon: 'book', color: '#E91E63', route: 'Alphabet' },
-    { label: 'Garden', icon: 'leaf', color: '#4CAF50', route: 'Garden' },
-    { label: 'Compass', icon: 'compass', color: '#2196F3', route: 'Compass' },
-    { label: 'AR Qibla', icon: 'camera', color: '#FF9800', route: 'ARQibla' },
-    { label: 'Planner', icon: 'calendar', color: '#9C27B0', route: 'Planner' },
+    { label: t('alphabet'), icon: 'book', color: '#E91E63', route: 'Alphabet' },
+    { label: t('garden'), icon: 'leaf', color: '#4CAF50', route: 'Garden' },
+    { label: t('compass'), icon: 'compass', color: '#2196F3', route: 'Compass' },
+    { label: t('ar_qibla'), icon: 'camera', color: '#FF9800', route: 'ARQibla' },
+    { label: t('planner'), icon: 'calendar', color: '#9C27B0', route: 'Planner' },
   ];
 
   const curMins = now.getHours() * 60 + now.getMinutes();
@@ -211,7 +212,7 @@ export default function HomeScreen({ T, navigation }) {
                   </Pulse>
                   <Text style={[styles.label, { color: T.muted }]}>{t('next_prayer')}</Text>
                 </View>
-                <Text style={[styles.inTime, { color: T.accentDeep }]}>{nextPrayer?.in ? `${t('in')} ${nextPrayer.in}` : 'Upcoming'}</Text>
+                <Text style={[styles.inTime, { color: T.accentDeep }]}>{nextPrayer?.in ? `${t('in')} ${nextPrayer.in}` : t('upcoming')}</Text>
               </View>
               <View style={styles.heroNameRow}>
                 <Text style={[styles.heroPrayerName, { color: T.ink }]}>{nextPrayer?.name || '---'}</Text>
@@ -236,10 +237,10 @@ export default function HomeScreen({ T, navigation }) {
               style={styles.journeyCard}
             >
               <View style={styles.journeyInfo}>
-                <Text style={styles.journeyLabel}>SPIRITUAL JOURNEY</Text>
+                <Text style={styles.journeyLabel}>{t('spiritual_journey_caps')}</Text>
                 <View style={styles.streakRow}>
                   <CountUp value={journey?.current_streak || 0} style={styles.journeyStreak} />
-                  <Text style={styles.journeyStreak}> DAY STREAK</Text>
+                  <Text style={styles.journeyStreak}> {t('day_streak_caps')}</Text>
                 </View>
               </View>
               <Pulse to={1.15} duration={900}>
@@ -328,7 +329,7 @@ export default function HomeScreen({ T, navigation }) {
           <View style={[styles.verseCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             <Text style={[styles.label, { color: T.muted }]}>{t('verse_of_day')} · 2:286</Text>
             <Text style={[styles.verseAr, { color: T.ink }]}>لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا</Text>
-            <Text style={[styles.verseEn, { color: T.muted }]}>"Allah does not burden a soul beyond that it can bear."</Text>
+            <Text style={[styles.verseEn, { color: T.muted }]}>{t('verse_2_286')}</Text>
             <Ornament color={T.accent} width={60} style={{ alignSelf: 'center', marginTop: 14, opacity: 0.6 }} />
           </View>
         </Reveal>
@@ -336,7 +337,7 @@ export default function HomeScreen({ T, navigation }) {
         {/* Innovation Hub */}
         <View style={[styles.gridSection, { marginTop: 26 }]}>
           <Reveal index={9} style={styles.gridHeader}>
-            <Text style={[styles.gridTitle, { color: T.ink }]}>Innovation Hub</Text>
+            <Text style={[styles.gridTitle, { color: T.ink }]}>{t('innovation_hub')}</Text>
             <Ionicons name="flash" size={18} color={T.accent} />
           </Reveal>
           <View style={styles.innovationGrid}>
@@ -353,7 +354,7 @@ export default function HomeScreen({ T, navigation }) {
           {quickActions.map(act => (
             <PressableScale key={act.id} onPress={act.go} style={[styles.actionBtn, { borderColor: T.hairlineStrong }]} containerStyle={{ flex: 1 }}>
               <Ionicons name={act.icon} size={18} color={T.ink} />
-              <Text style={[styles.actionText, { color: T.ink }]}>{act.id}</Text>
+              <Text style={[styles.actionText, { color: T.ink }]}>{act.label}</Text>
             </PressableScale>
           ))}
         </Reveal>

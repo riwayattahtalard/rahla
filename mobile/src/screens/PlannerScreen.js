@@ -6,8 +6,10 @@ import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function PlannerScreen({ T, navigation }) {
+  const { t } = useLanguage();
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
@@ -89,7 +91,7 @@ export default function PlannerScreen({ T, navigation }) {
         <Touchable onPress={() => navigation.goBack()}>
           <Ionicons name="arrow-back" size={24} color={T.ink} />
         </Touchable>
-        <Text style={[styles.title, { color: T.ink }]}>Spiritual Planner</Text>
+        <Text style={[styles.title, { color: T.ink }]}>{t('spiritual_planner')}</Text>
         <Touchable onPress={() => setModalVisible(true)}>
           <Ionicons name="add-circle" size={28} color={T.accent} />
         </Touchable>
@@ -106,9 +108,9 @@ export default function PlannerScreen({ T, navigation }) {
           ListEmptyComponent={
             <View style={styles.empty}>
               <Ionicons name="calendar-outline" size={64} color={T.muted} />
-              <Text style={[styles.emptyText, { color: T.muted }]}>No habits set yet.</Text>
+              <Text style={[styles.emptyText, { color: T.muted }]}>{t('no_habits')}</Text>
               <Touchable onPress={() => setModalVisible(true)} style={[styles.createBtn, { backgroundColor: T.accent }]}>
-                <Text style={styles.createBtnText}>Create First Habit</Text>
+                <Text style={styles.createBtnText}>{t('create_first_habit')}</Text>
               </Touchable>
             </View>
           }
@@ -118,10 +120,10 @@ export default function PlannerScreen({ T, navigation }) {
       <Modal visible={modalVisible} animationType="fade" transparent>
         <View style={styles.modalOverlay}>
           <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.surface }]}>
-            <Text style={[styles.modalTitle, { color: T.ink }]}>New Habit</Text>
+            <Text style={[styles.modalTitle, { color: T.ink }]}>{t('new_habit')}</Text>
             
             <TextInput
-              placeholder="Habit Title (e.g. Read Surah Al-Mulk)"
+              placeholder={t('habit_title_ph')}
               placeholderTextColor={T.muted}
               style={[styles.input, { color: T.ink, borderColor: T.hairlineStrong }]}
               value={newHabit.title}
@@ -130,14 +132,14 @@ export default function PlannerScreen({ T, navigation }) {
 
             <View style={styles.row}>
                <TextInput
-                placeholder="Goal"
+                placeholder={t('goal')}
                 keyboardType="numeric"
                 style={[styles.input, { flex: 1, color: T.ink, borderColor: T.hairlineStrong }]}
                 value={newHabit.goal_value}
                 onChangeText={t => setNewHabit(prev => ({ ...prev, goal_value: t }))}
               />
               <TextInput
-                placeholder="Unit (pages, mins...)"
+                placeholder={t('unit_ph')}
                 style={[styles.input, { flex: 2, color: T.ink, borderColor: T.hairlineStrong, marginLeft: 10 }]}
                 value={newHabit.unit}
                 onChangeText={t => setNewHabit(prev => ({ ...prev, unit: t }))}
@@ -146,10 +148,10 @@ export default function PlannerScreen({ T, navigation }) {
 
             <View style={styles.modalActions}>
               <Touchable onPress={() => setModalVisible(false)} style={styles.cancelBtn}>
-                <Text style={{ color: T.muted }}>Cancel</Text>
+                <Text style={{ color: T.muted }}>{t('cancel')}</Text>
               </Touchable>
               <Touchable onPress={handleAddHabit} style={[styles.saveBtn, { backgroundColor: T.accent }]}>
-                <Text style={{ color: '#fff', fontWeight: '700' }}>Save Habit</Text>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>{t('save_habit')}</Text>
               </Touchable>
             </View>
           </Animated.View>

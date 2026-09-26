@@ -6,17 +6,18 @@ import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import * as SecureStore from 'expo-secure-store';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function LoginScreen({ T, navigation, onAuthed }) {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
 
   const handleLogin = async () => {
     if (!email || !password) {
-      Alert.alert('Error', 'Please fill in all fields');
+      Alert.alert(t('error'), t('fill_all_fields'));
       return;
     }
 
@@ -25,22 +26,15 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
       const response = await api.login(email, password);
       
       if (response.access_token) {
-        onAuthed(response.access_token);
+        onAuthed(response.access_token, response.refresh_token);
       } else {
-        Alert.alert('Login Failed', 'Invalid credentials or missing token');
+        Alert.alert(t('login_failed'), t('invalid_credentials'));
       }
     } catch (error) {
-      Alert.alert('Login Failed', error.message || 'Check your internet connection');
+      Alert.alert(t('login_failed'), t('check_connection'));
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSocialLogin = async (provider) => {
-    Alert.alert(
-      'Social Auth',
-      `${provider} login will be available once we configure the Expo Auth Session and client IDs.`
-    );
   };
 
   return (
@@ -48,14 +42,14 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
       <Brand T={T} />
 
       <View style={styles.content}>
-        <Text style={[styles.title, { color: T.ink }]}>Welcome back</Text>
-        <Text style={[styles.subtitle, { color: T.muted }]}>Sign in to continue your journey.</Text>
+        <Text style={[styles.title, { color: T.ink }]}>{t('welcome_back')}</Text>
+        <Text style={[styles.subtitle, { color: T.muted }]}>{t('sign_in_sub')}</Text>
         
         <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
         <Field 
           T={T} 
-          label="Email" 
+          label={t('email')} 
           type="email" 
           placeholder="you@example.com" 
           value={email} 
@@ -64,7 +58,7 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
         />
         <Field 
           T={T} 
-          label="Password" 
+          label={t('password')} 
           type="password" 
           placeholder="••••••••" 
           value={password}
@@ -73,27 +67,16 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
           trailing={
             <Touchable onPress={() => setShowPassword(!showPassword)}>
               <Text style={{ fontSize: 11, color: T.accent, fontWeight: '600' }}>
-                {showPassword ? 'Hide' : 'Show'}
+                {showPassword ? t('hide') : t('show')}
               </Text>
             </Touchable>
           } 
         />
 
         <View style={styles.row}>
-          <Touchable 
-            onPress={() => setRememberMe(!rememberMe)}
-            style={styles.checkboxContainer}
-          >
-             <View style={[
-               styles.checkbox, 
-               { backgroundColor: rememberMe ? T.accent : 'transparent', borderColor: T.hairlineStrong, borderWidth: rememberMe ? 0 : 1 }
-             ]}>
-                {rememberMe && <Ionicons name="checkmark" size={12} color="#fff" />}
-             </View>
-             <Text style={[styles.rememberMe, { color: T.muted }]}>Remember me</Text>
-          </Touchable>
+          <View />
           <Touchable onPress={() => navigation.navigate('ForgotPassword')}>
-            <Text style={[styles.forgotBtn, { color: T.accentDeep }]}>Forgot password?</Text>
+            <Text style={[styles.forgotBtn, { color: T.accentDeep }]}>{t('forgot_password')}</Text>
           </Touchable>
         </View>
 
@@ -105,32 +88,13 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
           {loading ? (
             <ActivityIndicator color={T.page} />
           ) : (
-            <Text style={[styles.mainBtnText, { color: T.page }]}>SIGN IN</Text>
+            <Text style={[styles.mainBtnText, { color: T.page }]}>{t('sign_in_caps')}</Text>
           )}
         </Touchable>
 
-        <View style={styles.dividerRow}>
-          <View style={[styles.divider, { backgroundColor: T.hairlineStrong }]} />
-          <Text style={[styles.dividerText, { color: T.muted }]}>OR CONTINUE WITH</Text>
-          <View style={[styles.divider, { backgroundColor: T.hairlineStrong }]} />
-        </View>
-
-        <View style={styles.socialRow}>
-          {['logo-apple', 'logo-google'].map((p, i) => (
-            <Touchable 
-              key={p} 
-              onPress={() => handleSocialLogin(p.includes('apple') ? 'Apple' : 'Google')}
-              style={[styles.socialBtn, { backgroundColor: T.surface, borderColor: T.hairline }]}
-            >
-              <Ionicons name={p} size={18} color={T.ink} />
-              <Text style={[styles.socialBtnText, { color: T.ink }]}>{p.includes('apple') ? 'Apple' : 'Google'}</Text>
-            </Touchable>
-          ))}
-        </View>
-
         <Touchable onPress={() => navigation.navigate('Register')} style={styles.signupContainer}>
           <Text style={[styles.signupText, { color: T.muted }]}>
-            New to Quran? <Text style={{ color: T.accentDeep, fontWeight: '600' }}>Create an account</Text>
+            {t('new_here')}<Text style={{ color: T.accentDeep, fontWeight: '600' }}>{t('create_account')}</Text>
           </Text>
         </Touchable>
 

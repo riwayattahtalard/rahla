@@ -5,8 +5,10 @@ import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
+  const { t } = useLanguage();
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState('');
   const [token, setToken] = useState('');
@@ -17,17 +19,17 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
 
   const handleRequestToken = async () => {
     if (!email) {
-      Alert.alert('Error', 'Please enter your email address');
+      Alert.alert(t('error'), t('enter_email'));
       return;
     }
     setLoading(true);
     try {
       await api.forgotPassword(email);
       // We still give a general message but we can add a console log for the developer
-      Alert.alert('Success', 'If this account exists, you will receive a 6-digit code.');
+      Alert.alert(t('success'), t('reset_sent'));
       setStep(2);
     } catch (error) {
-      Alert.alert('Error', 'Unable to process request. Please check your connection.');
+      Alert.alert(t('error'), t('request_failed'));
     } finally {
       setLoading(false);
     }
@@ -35,11 +37,11 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
 
   const handleResetPassword = async () => {
     if (!token || !newPassword) {
-      Alert.alert('Error', 'Please fill in all fields');
+      Alert.alert(t('error'), t('fill_all_fields'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      Alert.alert('Error', 'Passwords do not match');
+      Alert.alert(t('error'), t('passwords_mismatch'));
       return;
     }
     setLoading(true);
@@ -47,7 +49,7 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
       await api.resetPassword(token, newPassword);
       setStep(4);
     } catch (error) {
-      Alert.alert('Error', error.message);
+      Alert.alert(t('error'), error.message || t('request_failed'));
     } finally {
       setLoading(false);
     }
@@ -82,36 +84,36 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
 
       {step === 1 && (
         <View style={styles.content}>
-          <Text style={[styles.title, { color: T.ink }]}>Forgot password?</Text>
+          <Text style={[styles.title, { color: T.ink }]}>{t('forgot_password')}</Text>
           <Text style={[styles.subtitle, { color: T.muted }]}>
-            No worries. Enter the email tied to your account and we'll send a reset token.
+            {t('forgot_sub')}
           </Text>
           <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
-          <Field T={T} label="Email" type="email" placeholder="you@example.com" value={email} onChangeText={setEmail} />
+          <Field T={T} label={t('email')} type="email" placeholder="you@example.com" value={email} onChangeText={setEmail} />
 
           <Touchable 
             onPress={handleRequestToken} 
             disabled={loading}
             style={[styles.mainBtn, { backgroundColor: T.ink, opacity: loading ? 0.7 : 1 }]}
           >
-            {loading ? <ActivityIndicator color={T.page} /> : <Text style={[styles.mainBtnText, { color: T.page }]}>SEND RESET TOKEN</Text>}
+            {loading ? <ActivityIndicator color={T.page} /> : <Text style={[styles.mainBtnText, { color: T.page }]}>{t('send_reset_caps')}</Text>}
           </Touchable>
         </View>
       )}
 
       {step === 2 && (
         <View style={styles.content}>
-          <Text style={[styles.title, { color: T.ink }]}>Check your inbox</Text>
+          <Text style={[styles.title, { color: T.ink }]}>{t('check_inbox')}</Text>
           <Text style={[styles.subtitle, { color: T.muted }]}>
-            Paste the reset token you received at <Text style={{ color: T.ink, fontWeight: '600' }}>{email}</Text>
+            {t('paste_code_at')}<Text style={{ color: T.ink, fontWeight: '600' }}>{email}</Text>
           </Text>
           <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
-          <Field T={T} label="Reset Token" placeholder="Enter token" value={token} onChangeText={setToken} />
+          <Field T={T} label={t('reset_code')} placeholder={t('enter_code')} value={token} onChangeText={setToken} />
 
           <Touchable onPress={() => setStep(3)} style={[styles.mainBtn, { backgroundColor: T.ink }]}>
-            <Text style={[styles.mainBtnText, { color: T.page }]}>CONTINUE</Text>
+            <Text style={[styles.mainBtnText, { color: T.page }]}>{t('continue_caps')}</Text>
           </Touchable>
         </View>
       )}
@@ -119,13 +121,13 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
       {step === 3 && (
         <View style={styles.content}>
           <View>
-            <Text style={[styles.title, { color: T.ink }]}>New password</Text>
-            <Text style={[styles.subtitle, { color: T.muted }]}>Choose a strong password you haven't used before.</Text>
+            <Text style={[styles.title, { color: T.ink }]}>{t('new_password')}</Text>
+            <Text style={[styles.subtitle, { color: T.muted }]}>{t('new_password_sub')}</Text>
             <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
             <Field 
               T={T} 
-              label="New Password" 
+              label={t('new_password')} 
               type="password" 
               placeholder="••••••••" 
               value={newPassword} 
@@ -134,14 +136,14 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
               trailing={
                 <Touchable onPress={() => setShowPassword(!showPassword)}>
                   <Text style={{ fontSize: 11, color: T.accent, fontWeight: '600' }}>
-                    {showPassword ? 'Hide' : 'Show'}
+                    {showPassword ? t('hide') : t('show')}
                   </Text>
                 </Touchable>
               }
             />
             <Field 
               T={T} 
-              label="Confirm Password" 
+              label={t('confirm_password_label')} 
               type="password" 
               placeholder="••••••••" 
               value={confirmPassword} 
@@ -155,7 +157,7 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
             disabled={loading}
             style={[styles.mainBtn, { backgroundColor: T.ink, opacity: loading ? 0.7 : 1 }]}
           >
-            {loading ? <ActivityIndicator color={T.page} /> : <Text style={[styles.mainBtnText, { color: T.page }]}>RESET PASSWORD</Text>}
+            {loading ? <ActivityIndicator color={T.page} /> : <Text style={[styles.mainBtnText, { color: T.page }]}>{t('reset_password_caps')}</Text>}
           </Touchable>
         </View>
       )}
@@ -165,15 +167,15 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
           <View style={[styles.successCircle, { backgroundColor: T.accent, shadowColor: T.accent }]}>
              <Ionicons name="checkmark" size={36} color="#fff" />
           </View>
-          <Text style={[styles.title, { color: T.ink, marginTop: 22 }]}>All done</Text>
+          <Text style={[styles.title, { color: T.ink, marginTop: 22 }]}>{t('all_done')}</Text>
           <Ornament color={T.accent} width={80} style={{ marginVertical: 12, alignSelf: 'center', opacity: 0.5 }} />
           <Text style={[styles.subtitle, { color: T.muted }]}>
-             Your password has been reset. You can now sign in with your new password.
+             {t('password_reset_done')}
           </Text>
           <Text style={[styles.arabicText, { color: T.accentDeep }]}>الحَمْدُ لِلَّه</Text>
 
           <Touchable onPress={() => navigation.navigate('Login')} style={[styles.mainBtn, { backgroundColor: T.ink, marginTop: 32 }]}>
-            <Text style={[styles.mainBtnText, { color: T.page }]}>CONTINUE TO SIGN IN</Text>
+            <Text style={[styles.mainBtnText, { color: T.page }]}>{t('continue_sign_in_caps')}</Text>
           </Touchable>
         </View>
       )}
@@ -181,7 +183,7 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
       {step < 4 && (
         <Touchable onPress={() => navigation.navigate('Login')} style={styles.backToLogin}>
            <Text style={[styles.backText, { color: T.muted }]}>
-             Remembered it? <Text style={{ color: T.accentDeep, fontWeight: '600' }}>Back to sign in</Text>
+             {t('remembered_it')}<Text style={{ color: T.accentDeep, fontWeight: '600' }}>{t('back_to_sign_in')}</Text>
            </Text>
         </Touchable>
       )}

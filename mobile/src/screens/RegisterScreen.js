@@ -1,13 +1,17 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Platform, Alert, ActivityIndicator } from 'react-native';
 import { Touchable } from '../components/motion';
+import { useLanguage } from '../context/LanguageContext';
 import { AuthShell, Field, Brand } from '../components/AuthLayout';
 import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '../api';
+import { api, saveTokens } from '../api';
 import * as SecureStore from 'expo-secure-store';
+import * as Location from 'expo-location';
+import { saveReminderPrefs } from '../notificationService';
 
 export default function RegisterScreen({ T, navigation, onAuthed }) {
+  const { t } = useLanguage();
   const [step, setStep] = useState(1);
   const totalSteps = 3;
   
@@ -19,7 +23,8 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
   
   // Step 2 & 3 State
   const [city, setCity] = useState('');
-  const [location, setLocation] = useState(null);
+  const [country, setCountry] = useState('');
+  const [locating, setLocating] = useState(false);
   const [habits, setHabits] = useState({
     morning: true,
     evening: true,
@@ -34,7 +39,7 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
   const handleNext = async () => {
     if (step === 1) {
       if (!fullName || !email || !password) {
-        Alert.alert('Error', 'Please fill in all fields');
+        Alert.alert(t('error'), t('fill_all_fields'));
         return;
       }
       setStep(2);
@@ -45,25 +50,46 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
       setLoading(true);
       try {
         const response = await api.register(email, password, fullName);
-        
+
         if (response.access_token) {
-          onAuthed(response.access_token);
+          // Store the session first so the follow-up calls are authenticated.
+          await saveTokens(response.access_token, response.refresh_token);
+          await saveReminderPrefs(habits);
+          if (city.trim() && country.trim()) {
+            await api.updateLocation(city.trim(), country.trim()).catch(() => {});
+          }
+          onAuthed(response.access_token, response.refresh_token);
         } else {
-          Alert.alert('Registration Failed', 'Account created but missing session token');
+          Alert.alert(t('registration_failed'), response.error || t('check_connection'));
         }
       } catch (error) {
-        Alert.alert('Registration Failed', error.message || 'Check your internet connection');
+        Alert.alert(t('registration_failed'), t('check_connection'));
       } finally {
         setLoading(false);
       }
     }
   };
 
+  // Fill city and country from the phone's location (only the names are kept).
   const handleLocationPress = async () => {
-    Alert.alert(
-      'Location Service',
-      'We need to install expo-location to access your GPS. For now, you can enter your city manually.'
-    );
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(t('location_denied_title'), t('location_denied_body'));
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      const [place] = await Location.reverseGeocodeAsync(pos.coords);
+      if (place) {
+        setCity(place.city || place.subregion || place.region || '');
+        setCountry(place.country || '');
+      }
+    } catch (e) {
+      Alert.alert(t('location_denied_title'), t('location_failed'));
+    } finally {
+      setLocating(false);
+    }
   };
 
   const toggleHabit = (key) => {
@@ -72,18 +98,18 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
 
   const calculatePasswordStrength = (pass) => {
     let score = 0;
-    if (!pass) return { score: 0, label: 'Enter a password', color: T.hairlineStrong };
+    if (!pass) return { score: 0, label: t('enter_password'), color: T.hairlineStrong };
     if (pass.length > 5) score++;
     if (pass.length > 8) score++;
     if (/[0-9]/.test(pass)) score++;
     if (/[!@#$%^&*]/.test(pass)) score++;
 
     const labels = [
-      { l: 'Too short', c: '#ff4d4d' },
-      { l: 'Weak · Add numbers', c: '#ffa500' },
-      { l: 'Fair · Use symbols', c: '#ffd700' },
-      { l: 'Strong password', c: T.accent },
-      { l: 'Excellent · Bismillah', c: T.accentDeep },
+      { l: t('pw_too_short'), c: '#ff4d4d' },
+      { l: t('pw_weak'), c: '#ffa500' },
+      { l: t('pw_fair'), c: '#ffd700' },
+      { l: t('pw_strong'), c: T.accent },
+      { l: t('pw_excellent'), c: T.accentDeep },
     ];
     return { score, ...labels[score] };
   };
@@ -113,19 +139,19 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
       <View style={styles.content}>
         {step === 1 && (
           <View>
-            <Text style={[styles.title, { color: T.ink }]}>Create your account</Text>
-            <Text style={[styles.subtitle, { color: T.muted }]}>Begin a personalized spiritual journey.</Text>
+            <Text style={[styles.title, { color: T.ink }]}>{t('create_your_account')}</Text>
+            <Text style={[styles.subtitle, { color: T.muted }]}>{t('create_account_sub')}</Text>
             <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
-            <Field T={T} label="Full Name" placeholder="Amina Yusuf" value={fullName} onChangeText={setFullName} />
-            <Field T={T} label="Email" type="email" placeholder="you@example.com" value={email} onChangeText={setEmail} />
-            <Field T={T} label="Password" type="password" placeholder="At least 8 characters" 
+            <Field T={T} label={t('full_name')} placeholder="Amina Yusuf" value={fullName} onChangeText={setFullName} />
+            <Field T={T} label={t('email')} type="email" placeholder="you@example.com" value={email} onChangeText={setEmail} />
+            <Field T={T} label={t('password')} type="password" placeholder={t('at_least_8')} 
               value={password} onChangeText={setPassword}
               secureTextEntry={!showPassword}
               trailing={
                 <Touchable onPress={() => setShowPassword(!showPassword)}>
                   <Text style={{ fontSize: 11, color: T.accent, fontWeight: '600' }}>
-                    {showPassword ? 'Hide' : 'Show'}
+                    {showPassword ? t('hide') : t('show')}
                   </Text>
                 </Touchable>
               } />
@@ -151,39 +177,41 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
 
         {step === 2 && (
           <View>
-            <Text style={[styles.title, { color: T.ink }]}>Your location</Text>
-            <Text style={[styles.subtitle, { color: T.muted }]}>We use this for prayer times and Qibla direction.</Text>
+            <Text style={[styles.title, { color: T.ink }]}>{t('your_location')}</Text>
+            <Text style={[styles.subtitle, { color: T.muted }]}>{t('your_location_sub')}</Text>
             <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
             <Touchable 
               onPress={handleLocationPress}
+              disabled={locating}
               style={[styles.locationBtn, { backgroundColor: T.accent }]}
             >
-              <Ionicons name="compass" size={16} color="#fff" />
-              <Text style={styles.locationBtnText}>Use my current location</Text>
+              {locating ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="compass" size={16} color="#fff" />}
+              <Text style={styles.locationBtnText}>{t('use_my_location')}</Text>
             </Touchable>
 
             <View style={styles.orRow}>
               <View style={[styles.divider, { backgroundColor: T.hairlineStrong }]} />
-              <Text style={[styles.orText, { color: T.muted }]}>OR</Text>
+              <Text style={[styles.orText, { color: T.muted }]}>{t('or_caps')}</Text>
               <View style={[styles.divider, { backgroundColor: T.hairlineStrong }]} />
             </View>
 
-            <Field T={T} label="City" placeholder="San Francisco" value={city} onChangeText={setCity} />
+            <Field T={T} label={t('city')} placeholder="Tunis" value={city} onChangeText={setCity} />
+            <Field T={T} label={t('country')} placeholder="Tunisia" value={country} onChangeText={setCountry} />
           </View>
         )}
 
         {step === 3 && (
           <View>
-            <Text style={[styles.title, { color: T.ink }]}>Daily habits</Text>
-            <Text style={[styles.subtitle, { color: T.muted }]}>We'll send gentle reminders for practice.</Text>
+            <Text style={[styles.title, { color: T.ink }]}>{t('daily_habits')}</Text>
+            <Text style={[styles.subtitle, { color: T.muted }]}>{t('daily_habits_sub')}</Text>
             <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
             <View style={styles.habitsList}>
               {[
-                { id: 'morning', l: 'Morning azkar', s: 'After Fajr', on: habits.morning, i: 'sunny' },
-                { id: 'evening', l: 'Evening azkar', s: 'Before Maghrib', on: habits.evening, i: 'moon' },
-                { id: 'adhan', l: 'Adhan reminders', s: 'All 5 prayers', on: habits.adhan, i: 'notifications' },
+                { id: 'morning', l: t('morning_azkar'), s: t('after_fajr'), on: habits.morning, i: 'sunny' },
+                { id: 'evening', l: t('evening_azkar'), s: t('before_maghrib'), on: habits.evening, i: 'moon' },
+                { id: 'adhan', l: t('adhan_reminders'), s: t('all_5_prayers'), on: habits.adhan, i: 'notifications' },
               ].map((o, i) => (
                 <Touchable 
                   key={i} 
@@ -216,15 +244,18 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
             <ActivityIndicator color={T.page} />
           ) : (
             <Text style={[styles.mainBtnText, { color: T.page }]}>
-              {step < totalSteps ? 'CONTINUE' : 'BEGIN · BISMILLAH'}
+              {step < totalSteps ? t('continue_caps') : t('begin_bismillah')}
             </Text>
           )}
         </Touchable>
 
         <Touchable onPress={() => navigation.navigate('Login')} style={styles.signinLink}>
           <Text style={[styles.signinText, { color: T.muted }]}>
-            Already have an account? <Text style={{ color: T.accentDeep, fontWeight: '600' }}>Sign in</Text>
+            {t('have_account')}<Text style={{ color: T.accentDeep, fontWeight: '600' }}>{t('sign_in')}</Text>
           </Text>
+        </Touchable>
+        <Touchable onPress={() => navigation.navigate('Privacy')} style={{ alignItems: 'center', paddingVertical: 6 }}>
+          <Text style={{ color: T.subtle, fontSize: 12, textDecorationLine: 'underline' }}>{t('privacy_policy')}</Text>
         </Touchable>
       </View>
     </AuthShell>

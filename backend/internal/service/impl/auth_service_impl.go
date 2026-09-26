@@ -163,3 +163,38 @@ func (a *authService) UpdateLocation(ctx context.Context, userID uuid.UUID, city
 	user.UpdatedAt = time.Now()
 	return a.repo.Update(ctx, user)
 }
+
+// Refresh exchanges a valid refresh token for a new token pair (rotation).
+// The user must still exist, so a deleted account can't keep a session alive.
+func (a *authService) Refresh(ctx context.Context, refreshToken string) (*domain.TokenResponse, error) {
+	claims, err := authutil.VerifyToken(refreshToken, a.jwtConfig.Secret)
+	if err != nil || !claims.IsRefresh() {
+		return nil, apperror.Unauthorized("invalid or expired refresh token")
+	}
+	if _, err := a.repo.GetByID(ctx, claims.UserID); err != nil {
+		return nil, apperror.Unauthorized("account no longer exists")
+	}
+	access, refresh, err := authutil.GenerateTokens(claims.UserID, a.jwtConfig)
+	if err != nil {
+		return nil, apperror.Internal("failed to generate tokens")
+	}
+	return &domain.TokenResponse{AccessToken: access, RefreshToken: refresh}, nil
+}
+
+// DeleteAccount permanently removes the user and their data. Accounts with a
+// password must confirm it, so a stolen/unlocked phone isn't enough.
+func (a *authService) DeleteAccount(ctx context.Context, userID uuid.UUID, password string) error {
+	user, err := a.repo.GetByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user.Password != "" && !authutil.CheckPasswordHash(password, user.Password) {
+		return apperror.Unauthorized("password is incorrect")
+	}
+	if err := a.repo.Delete(ctx, userID); err != nil {
+		logger.Error().Err(err).Msg("account deletion failed")
+		return apperror.Internal("could not delete account")
+	}
+	logger.Info().Str("user_id", userID.String()).Msg("account deleted")
+	return nil
+}

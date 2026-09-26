@@ -37,7 +37,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
     id: i.id,
     ar: i.text_ar,
     en: i.text_en,
-    ref: i.reference || 'Authentic Remembrance',
+    ref: i.reference || t('authentic_remembrance'),
     count: i.target_count || 1,
     steps: i.steps || []
   })) : (DHIKR_DATA[id] || DHIKR_DATA.morning);
@@ -213,7 +213,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
         </Touchable>
         <View style={styles.headerTitleArea}>
           <Text style={[styles.headerAr, { color: T.ink }]}>{title}</Text>
-          <Text style={[styles.headerEn, { color: T.muted }]}>REMEMBERING ALLAH</Text>
+          <Text style={[styles.headerEn, { color: T.muted }]}>{t('remembering_allah')}</Text>
         </View>
         <View style={styles.headerActions}>
            <Touchable onPress={startAudio} style={styles.iconBtn}>
@@ -266,7 +266,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
           style={[styles.counterBtn, counterStyle]}
         >
           <Text style={[styles.counterLabel, { color: remaining === 0 ? '#fff' : T.muted }]}>
-            {remaining === 0 ? 'COMPLETED' : 'TAP TO COUNT'}
+            {remaining === 0 ? t('completed_caps') : t('tap_to_count')}
           </Text>
           <Animated.Text key={remaining} entering={ZoomIn.duration(170)} style={[styles.counterDisplay, { color: remaining === 0 ? '#fff' : T.ink }]}>
             {remaining === 0 ? '✓' : remaining} / {d.count}
@@ -283,7 +283,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
           style={[styles.navBtn, { borderColor: T.hairlineStrong, opacity: idx === 0 ? 0.3 : 1 }]}
         >
           <Ionicons name="arrow-back" size={14} color={T.ink} />
-          <Text style={[styles.navBtnText, { color: T.ink }]}>Previous</Text>
+          <Text style={[styles.navBtnText, { color: T.ink }]}>{t('previous')}</Text>
         </Touchable>
         <Touchable 
           disabled={remaining > 0}
@@ -299,7 +299,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
           style={[styles.navBtn, { backgroundColor: T.ink, opacity: remaining > 0 ? 0.4 : 1 }]}
         >
           <Text style={[styles.navBtnText, { color: T.page }]}>
-            {idx === list.length - 1 ? 'FINISH' : 'NEXT'}
+            {idx === list.length - 1 ? t('finish_caps') : t('next_caps')}
           </Text>
           <Ionicons 
             name={idx === list.length - 1 ? "checkmark-circle" : "arrow-forward"} 

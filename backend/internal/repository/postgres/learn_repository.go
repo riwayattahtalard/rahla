@@ -9,6 +9,7 @@ import (
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 )
@@ -111,6 +112,7 @@ func (r *learnRepository) SurahAyahCount(surah int) (int, error) {
 }
 
 func (r *learnRepository) SaveAttempts(userID string, lessonID *int, mode string, ayahs []domain.AyahAttempt) error {
+	sessionID := uuid.New()
 	tx, err := r.db.Beginx()
 	if err != nil {
 		return err
@@ -118,14 +120,17 @@ func (r *learnRepository) SaveAttempts(userID string, lessonID *int, mode string
 	defer tx.Rollback()
 
 	for _, a := range ayahs {
+		if a.WordResults == nil {
+			a.WordResults = []domain.WordResult{} // store [] rather than JSON null
+		}
 		words, err := json.Marshal(a.WordResults)
 		if err != nil {
 			return err
 		}
 		if _, err := tx.Exec(`
-			INSERT INTO learn_attempts (user_id, lesson_id, surah_number, ayah_number, mode, score, word_results, transcript)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			userID, lessonID, a.SurahNumber, a.AyahNumber, mode, a.Score, words, a.Transcript); err != nil {
+			INSERT INTO learn_attempts (user_id, lesson_id, surah_number, ayah_number, mode, score, word_results, transcript, session_id)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+			userID, lessonID, a.SurahNumber, a.AyahNumber, mode, a.Score, words, a.Transcript, sessionID); err != nil {
 			return fmt.Errorf("insert attempt: %w", err)
 		}
 	}
@@ -217,10 +222,59 @@ func (r *learnRepository) DueReviews(userID string, now time.Time, limit int) (*
 	if err != nil {
 		return nil, fmt.Errorf("list due reviews: %w", err)
 	}
+	var next sql.NullTime
+	if err := r.db.Get(&next, `SELECT MIN(due_at) FROM learn_ayah_reviews WHERE user_id = $1 AND due_at > $2`, userID, now); err != nil {
+		return nil, fmt.Errorf("next review: %w", err)
+	}
+	if next.Valid {
+		q.NextDueAt = &next.Time
+	}
 	return q, nil
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────
+
+func (r *learnRepository) Stats(now time.Time) (*domain.LearnStats, error) {
+	st := &domain.LearnStats{Lessons: []domain.LessonStat{}, HardestWords: []domain.WordMistakeStat{}}
+	since := now.AddDate(0, 0, -7)
+	if err := r.db.Get(st, `
+		SELECT COUNT(DISTINCT user_id) AS active_learners_7d,
+		       COUNT(DISTINCT COALESCE(session_id::text, user_id::text || date_trunc('minute', created_at)::text)) AS sessions_7d,
+		       COALESCE(AVG(score), 0) AS avg_score_7d,
+		       (SELECT COUNT(*) FROM learn_ayah_reviews WHERE due_at <= $2) AS due_reviews
+		FROM learn_attempts WHERE created_at >= $1`, since, now); err != nil {
+		return nil, fmt.Errorf("learn stats: %w", err)
+	}
+	if err := r.db.Select(&st.Lessons, `
+		SELECT l.id AS lesson_id, l.title, c.title AS course_title,
+		       COUNT(DISTINCT a.user_id) AS learners,
+		       COUNT(a.id) AS attempts,
+		       COALESCE(AVG(a.score), 0) AS avg_score,
+		       (SELECT COUNT(*) FROM learn_lesson_progress p WHERE p.lesson_id = l.id AND p.completed_at IS NOT NULL) AS completions
+		FROM learn_lessons l
+		JOIN learn_courses c ON c.id = l.course_id
+		LEFT JOIN learn_attempts a ON a.lesson_id = l.id
+		GROUP BY l.id, c.id
+		ORDER BY c.order_index, l.order_index`); err != nil {
+		return nil, fmt.Errorf("lesson stats: %w", err)
+	}
+	// Words most often wrong or skipped (at least 3 recitations, to avoid noise).
+	if err := r.db.Select(&st.HardestWords, `
+		SELECT w->>'word' AS word, a.surah_number, a.ayah_number,
+		       COUNT(*) FILTER (WHERE w->>'status' IN ('wrong', 'missing')) AS misses,
+		       COUNT(*) AS seen,
+		       COUNT(*) FILTER (WHERE w->>'status' IN ('wrong', 'missing'))::float / COUNT(*) AS miss_rate
+		FROM learn_attempts a
+		CROSS JOIN LATERAL jsonb_array_elements(
+			CASE WHEN jsonb_typeof(a.word_results) = 'array' THEN a.word_results ELSE '[]'::jsonb END) w
+		GROUP BY 1, 2, 3
+		HAVING COUNT(*) >= 3 AND COUNT(*) FILTER (WHERE w->>'status' IN ('wrong', 'missing')) > 0
+		ORDER BY miss_rate DESC, misses DESC
+		LIMIT 20`); err != nil {
+		return nil, fmt.Errorf("word stats: %w", err)
+	}
+	return st, nil
+}
 
 func (r *learnRepository) CreateCourse(c *domain.LearnCourse) error {
 	return r.db.QueryRow(`

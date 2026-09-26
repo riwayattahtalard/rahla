@@ -5,10 +5,12 @@ import { Page, Typography } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { PieChart } from 'react-native-chart-kit';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width } = Dimensions.get('window');
 
 export default function AudioStatsScreen({ T, navigation }) {
+  const { t } = useLanguage();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -22,7 +24,7 @@ export default function AudioStatsScreen({ T, navigation }) {
         if (isMounted) setStats(data);
       } catch (e) {
         console.log(e);
-        if (isMounted) setError("Failed to load statistics.");
+        if (isMounted) setError(t('stats_failed'));
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -48,9 +50,9 @@ export default function AudioStatsScreen({ T, navigation }) {
       <Page T={T}>
         <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
           <Ionicons name="alert-circle-outline" size={48} color={T.muted} />
-          <Text style={{ color: T.muted, marginTop: 16, fontSize: 16 }}>{error || "No data available."}</Text>
+          <Text style={{ color: T.muted, marginTop: 16, fontSize: 16 }}>{error || t('no_data')}</Text>
           <Touchable onPress={() => navigation.goBack()} style={{ marginTop: 20, padding: 12, backgroundColor: T.surface, borderRadius: 10, borderWidth: 1, borderColor: T.hairline }}>
-            <Text style={{ color: T.ink, fontWeight: '600' }}>Go Back</Text>
+            <Text style={{ color: T.ink, fontWeight: '600' }}>{t('go_back')}</Text>
           </Touchable>
         </View>
       </Page>
@@ -73,8 +75,8 @@ export default function AudioStatsScreen({ T, navigation }) {
            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
              <Ionicons name="arrow-back" size={24} color={T.ink} />
            </Touchable>
-           <Text style={[styles.headerTitle, { color: T.ink }]}>Auditory Journey</Text>
-           <Text style={[styles.headerSub, { color: T.muted }]}>Your listening legacy and favorite voices</Text>
+           <Text style={[styles.headerTitle, { color: T.ink }]}>{t('auditory_journey')}</Text>
+           <Text style={[styles.headerSub, { color: T.muted }]}>{t('auditory_journey_sub')}</Text>
         </View>
 
         {/* Hero Card */}
@@ -82,14 +84,14 @@ export default function AudioStatsScreen({ T, navigation }) {
            <View style={[styles.heroCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <Ionicons name="time" size={32} color={T.accent} />
               <Text style={[styles.heroVal, { color: T.ink }]}>{stats.total_listening_time || 0}m</Text>
-              <Text style={[styles.heroLabel, { color: T.muted }]}>TOTAL LISTENING TIME</Text>
+              <Text style={[styles.heroLabel, { color: T.muted }]}>{t('total_listening_caps')}</Text>
            </View>
         </Reveal>
 
         {/* Reciters Chart */}
         {stats.top_reciters?.length > 0 && (
           <Reveal index={1} delay={70} style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: T.ink }]}>FAVORITE RECITERS</Text>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('favorite_reciters_caps')}</Text>
             <PieChart
               data={chartData}
               width={width - 44}
@@ -105,7 +107,7 @@ export default function AudioStatsScreen({ T, navigation }) {
 
         {/* Top Surahs */}
         <Reveal index={2} delay={70} style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: T.ink }]}>MOST LISTENED SURAHS</Text>
+          <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('most_listened_caps')}</Text>
           <View style={styles.list}>
              {(stats.top_surahs || []).map((s, i) => (
                <View key={i} style={[styles.listItem, { borderBottomColor: T.hairline }]}>
@@ -122,7 +124,7 @@ export default function AudioStatsScreen({ T, navigation }) {
         <View style={styles.footer}>
            <Ionicons name="musical-notes" size={40} color={T.accent} style={{ opacity: 0.2 }} />
            <Text style={[styles.footerText, { color: T.muted }]}>
-             "The best among you are those who learn the Quran and teach it."
+             {t('hadith_learn_teach')}
            </Text>
         </View>
 

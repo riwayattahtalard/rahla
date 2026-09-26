@@ -13,13 +13,66 @@ const getHeaders = async () => {
   return headers;
 };
 
+// ── Session renewal ──────────────────────────────────────────────────────────
+// Access tokens last 24h. On a 401 we exchange the stored refresh token for a
+// new pair once (concurrent 401s share the same refresh) and replay the call.
+// If that fails the session is really over: AuthContext is told to log out.
+
+let onSessionExpired = null;
+export const setOnSessionExpired = (cb) => { onSessionExpired = cb; };
+
+export const saveTokens = async (access, refresh) => {
+  await SecureStore.setItemAsync('userToken', access);
+  if (refresh) await SecureStore.setItemAsync('refreshToken', refresh);
+};
+
+export const clearTokens = async () => {
+  await SecureStore.deleteItemAsync('userToken');
+  await SecureStore.deleteItemAsync('refreshToken');
+};
+
+let refreshing = null;
+const refreshSession = () => {
+  if (!refreshing) {
+    refreshing = (async () => {
+      const refreshToken = await SecureStore.getItemAsync('refreshToken');
+      if (!refreshToken) return null;
+      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      await saveTokens(data.access_token, data.refresh_token);
+      return data.access_token;
+    })()
+      .catch(() => null)
+      .finally(() => { setTimeout(() => { refreshing = null; }, 0); });
+  }
+  return refreshing;
+};
+
+const apiFetch = async (url, options = {}) => {
+  const response = await fetch(url, options);
+  if (response.status !== 401 || url.includes('/auth/')) return response;
+
+  const token = await refreshSession();
+  if (!token) {
+    await clearTokens();
+    onSessionExpired?.();
+    return response;
+  }
+  return fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+};
+
 const handleResponse = async (response) => {
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
   if (response.status === 401) {
     return { error: 'Session Expired', authError: true };
   }
   if (!response.ok) {
-    return { error: data.error || 'Request failed' };
+    return { error: data.message || data.error || 'Request failed' };
   }
   return data;
 };
@@ -27,7 +80,7 @@ const handleResponse = async (response) => {
 export const api = {
   getAzkar: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/azkar`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/azkar`, { headers: await getHeaders() });
       return await handleResponse(response);
     } catch (error) {
       console.error('Error fetching azkar:', error);
@@ -37,7 +90,7 @@ export const api = {
 
   completeAzkar: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/azkar/complete`, {
+      const response = await apiFetch(`${BASE_URL}/azkar/complete`, {
         method: 'POST',
         headers: await getHeaders(),
       });
@@ -49,7 +102,7 @@ export const api = {
   },
   toggleFavorite: async (azkarId) => {
     try {
-      const response = await fetch(`${BASE_URL}/azkar/favorite`, {
+      const response = await apiFetch(`${BASE_URL}/azkar/favorite`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ azkar_id: azkarId }),
@@ -63,7 +116,7 @@ export const api = {
 
   getFavorites: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/azkar/favorites`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/azkar/favorites`, { headers: await getHeaders() });
       return await handleResponse(response);
     } catch (error) {
       console.error('Error fetching favorites:', error);
@@ -73,7 +126,7 @@ export const api = {
 
   updateProgress: async (azkarId, index) => {
     try {
-      await fetch(`${BASE_URL}/azkar/progress`, {
+      await apiFetch(`${BASE_URL}/azkar/progress`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ azkar_id: azkarId, index })
@@ -85,7 +138,7 @@ export const api = {
 
   getProfile: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/auth/profile`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/auth/profile`, { headers: await getHeaders() });
       return await handleResponse(response);
     } catch (error) {
       console.error('Error fetching profile:', error);
@@ -95,7 +148,7 @@ export const api = {
 
   updateLocation: async (city, country) => {
     try {
-      const response = await fetch(`${BASE_URL}/auth/location`, {
+      const response = await apiFetch(`${BASE_URL}/auth/location`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ city, country })
@@ -109,7 +162,7 @@ export const api = {
 
   getSurahs: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/surahs`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/quran/surahs`, { headers: await getHeaders() });
       const data = await handleResponse(response);
       return Array.isArray(data) ? data : [];
     } catch (error) {
@@ -120,7 +173,7 @@ export const api = {
   
   getAyahs: async (number, lang = 'en', reciterId = 1) => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/surahs/${number}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/quran/surahs/${number}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
       const data = await handleResponse(response);
       return Array.isArray(data) ? data : [];
     } catch (error) {
@@ -131,7 +184,7 @@ export const api = {
 
   getJuzList: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/juz`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/quran/juz`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching juz list:', error);
@@ -141,7 +194,7 @@ export const api = {
 
   getJuzContent: async (number, lang = 'en', reciterId = 1) => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/juz/${number}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/quran/juz/${number}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
       const data = await handleResponse(response);
       return Array.isArray(data) ? data : [];
     } catch (error) {
@@ -153,7 +206,7 @@ export const api = {
 
   toggleBookmark: async (type, id) => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/bookmark`, {
+      const response = await apiFetch(`${BASE_URL}/quran/bookmark`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ type, id })
@@ -167,7 +220,7 @@ export const api = {
 
   getBookmarks: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/bookmarks`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/quran/bookmarks`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching bookmarks:', error);
@@ -177,7 +230,7 @@ export const api = {
   
   getQuranProgress: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/quran/progress`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/quran/progress`, { headers: await getHeaders() });
       return await handleResponse(response);
     } catch (error) {
       console.error('Error fetching quran progress:', error);
@@ -187,7 +240,7 @@ export const api = {
 
   updateQuranProgress: async (surahNum, ayahNum, juzNum = 0, audioPos = 0) => {
     try {
-      await fetch(`${BASE_URL}/quran/progress`, {
+      await apiFetch(`${BASE_URL}/quran/progress`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ 
@@ -208,7 +261,7 @@ export const api = {
       if (reciterId > 0) {
         url += `?reciter_id=${reciterId}`;
       }
-      const response = await fetch(url, { headers: await getHeaders() });
+      const response = await apiFetch(url, { headers: await getHeaders() });
       if (!response.ok) return null;
       const data = await response.json();
       // Prefix the FileURL with the BASE_URL if it's a relative path
@@ -224,7 +277,7 @@ export const api = {
 
   getReciters: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/audio/reciters`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/audio/reciters`, { headers: await getHeaders() });
       const data = await handleResponse(response);
       return Array.isArray(data) ? data : [];
     } catch (error) {
@@ -235,7 +288,7 @@ export const api = {
 
   getHealth: async () => {
     try {
-      const response = await fetch(`${BACKEND_BASE}/health`, { headers: { 'ngrok-skip-browser-warning': 'true' } });
+      const response = await apiFetch(`${BACKEND_BASE}/health`, { headers: { 'ngrok-skip-browser-warning': 'true' } });
       return await response.json();
     } catch (error) {
       return { status: 'unreachable' };
@@ -244,7 +297,7 @@ export const api = {
 
   // Auth Methods
   login: async (email, password) => {
-    const response = await fetch(`${BASE_URL}/auth/login`, {
+    const response = await apiFetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
       headers: await getHeaders(),
       body: JSON.stringify({ email, password }),
@@ -255,7 +308,7 @@ export const api = {
   },
 
   register: async (email, password, fullName) => {
-    const response = await fetch(`${BASE_URL}/auth/register`, {
+    const response = await apiFetch(`${BASE_URL}/auth/register`, {
       method: 'POST',
       headers: await getHeaders(),
       body: JSON.stringify({ email, password, full_name: fullName }),
@@ -266,7 +319,7 @@ export const api = {
   },
 
   socialAuth: async (provider, idToken) => {
-    const response = await fetch(`${BASE_URL}/auth/social`, {
+    const response = await apiFetch(`${BASE_URL}/auth/social`, {
       method: 'POST',
       headers: await getHeaders(),
       body: JSON.stringify({ provider, id_token: idToken }),
@@ -277,7 +330,7 @@ export const api = {
   },
 
   forgotPassword: async (email) => {
-    const response = await fetch(`${BASE_URL}/auth/forgot-password`, {
+    const response = await apiFetch(`${BASE_URL}/auth/forgot-password`, {
       method: 'POST',
       headers: await getHeaders(),
       body: JSON.stringify({ email }),
@@ -290,7 +343,7 @@ export const api = {
   },
 
   resetPassword: async (token, newPassword) => {
-    const response = await fetch(`${BASE_URL}/auth/reset-password`, {
+    const response = await apiFetch(`${BASE_URL}/auth/reset-password`, {
       method: 'POST',
       headers: await getHeaders(),
       body: JSON.stringify({ token, new_password: newPassword }),
@@ -302,7 +355,7 @@ export const api = {
 
   logEvent: async (eventType, entityType, entityID, metadata = {}) => {
     try {
-      await fetch(`${BASE_URL}/analytics/log`, {
+      await apiFetch(`${BASE_URL}/analytics/log`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({
@@ -320,7 +373,7 @@ export const api = {
   
   getUserJourney: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/analytics/journey`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/analytics/journey`, { headers: await getHeaders() });
       if (!response.ok) return null;
       return await response.json();
     } catch (error) {
@@ -331,7 +384,7 @@ export const api = {
 
   getPublicJourney: async (userID) => {
     try {
-      const response = await fetch(`${BASE_URL}/analytics/journey/${userID}`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/analytics/journey/${userID}`, { headers: await getHeaders() });
       if (!response.ok) return null;
       return await response.json();
     } catch (error) {
@@ -342,7 +395,7 @@ export const api = {
 
   updatePrivacy: async (isPublic) => {
     try {
-      await fetch(`${BASE_URL}/analytics/privacy`, {
+      await apiFetch(`${BASE_URL}/analytics/privacy`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ public: isPublic })
@@ -354,7 +407,7 @@ export const api = {
 
   getMonthlyRecap: async (month) => {
     try {
-      const response = await fetch(`${BASE_URL}/analytics/recap/${month}`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/analytics/recap/${month}`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching monthly recap:', error);
@@ -364,7 +417,7 @@ export const api = {
 
   getAudioStats: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/analytics/audio`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/analytics/audio`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching audio stats:', error);
@@ -374,7 +427,7 @@ export const api = {
 
   getGoals: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/goals`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/goals`, { headers: await getHeaders() });
       const data = await response.json();
       return Array.isArray(data) ? data : [];
     } catch (error) {
@@ -385,7 +438,7 @@ export const api = {
 
   setGoal: async (type, target, freq) => {
     try {
-      await fetch(`${BASE_URL}/goals`, {
+      await apiFetch(`${BASE_URL}/goals`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ goal_type: type, target_value: target, frequency: freq })
@@ -402,7 +455,7 @@ export const api = {
   globalSearch: async (query) => {
 
     try {
-      const response = await fetch(`${BASE_URL}/search?q=${encodeURIComponent(query)}`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/search?q=${encodeURIComponent(query)}`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Search error:', error);
@@ -413,7 +466,7 @@ export const api = {
   // Circle Methods
   getCircles: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/circles`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/circles`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching circles:', error);
@@ -423,7 +476,7 @@ export const api = {
 
   createCircle: async (name, description) => {
     try {
-      const response = await fetch(`${BASE_URL}/circles`, {
+      const response = await apiFetch(`${BASE_URL}/circles`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ name, description })
@@ -437,7 +490,7 @@ export const api = {
 
   joinCircle: async (inviteCode) => {
     try {
-      const response = await fetch(`${BASE_URL}/circles/join`, {
+      const response = await apiFetch(`${BASE_URL}/circles/join`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ invite_code: inviteCode })
@@ -455,7 +508,7 @@ export const api = {
 
   getCircleDetails: async (id) => {
     try {
-      const response = await fetch(`${BASE_URL}/circles/${id}`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/circles/${id}`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching circle details:', error);
@@ -465,7 +518,7 @@ export const api = {
 
   getCircleAnalytics: async (id) => {
     try {
-      const response = await fetch(`${BASE_URL}/circles/${id}/analytics`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/circles/${id}/analytics`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching circle analytics:', error);
@@ -475,7 +528,7 @@ export const api = {
 
   getCircleActivities: async (id) => {
     try {
-      const response = await fetch(`${BASE_URL}/circles/${id}/activities`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/circles/${id}/activities`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching circle activities:', error);
@@ -499,7 +552,7 @@ export const api = {
   
   getCircleGoals: async (id) => {
     try {
-      const response = await fetch(`${BASE_URL}/circles/${id}/goals`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/circles/${id}/goals`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching circle goals:', error);
@@ -509,7 +562,7 @@ export const api = {
 
   setCircleGoal: async (circleID, goalType, target, frequency) => {
     try {
-      await fetch(`${BASE_URL}/circles/${circleID}/goals`, {
+      await apiFetch(`${BASE_URL}/circles/${circleID}/goals`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ goal_type: goalType, target_value: target, frequency })
@@ -523,7 +576,7 @@ export const api = {
 
   getCircleReflections: async (id) => {
     try {
-      const response = await fetch(`${BASE_URL}/circles/${id}/reflections`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/circles/${id}/reflections`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching reflections:', error);
@@ -533,7 +586,7 @@ export const api = {
 
   addCircleReflection: async (id, content) => {
     try {
-      await fetch(`${BASE_URL}/circles/${id}/reflections`, {
+      await apiFetch(`${BASE_URL}/circles/${id}/reflections`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ content })
@@ -547,7 +600,7 @@ export const api = {
 
   setCircleTheme: async (id, theme) => {
     try {
-      await fetch(`${BASE_URL}/circles/${id}/theme`, {
+      await apiFetch(`${BASE_URL}/circles/${id}/theme`, {
         method: 'PUT',
         headers: await getHeaders(),
         body: JSON.stringify({ theme })
@@ -562,7 +615,7 @@ export const api = {
   // Innovation Phase 8
   getGardenState: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/garden`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/garden`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching garden state:', error);
@@ -572,7 +625,7 @@ export const api = {
 
   getCompassGuidance: async (mood) => {
     try {
-      const response = await fetch(`${BASE_URL}/compass`, {
+      const response = await apiFetch(`${BASE_URL}/compass`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ mood })
@@ -586,7 +639,7 @@ export const api = {
 
   postPulse: async (country) => {
     try {
-      await fetch(`${BASE_URL}/pulse`, {
+      await apiFetch(`${BASE_URL}/pulse`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ country })
@@ -599,7 +652,7 @@ export const api = {
   // Phase 9: Transcendence Methods
   getHabits: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/transcendence/habits`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/transcendence/habits`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching habits:', error);
@@ -609,7 +662,7 @@ export const api = {
 
   addHabit: async (habit) => {
     try {
-      const response = await fetch(`${BASE_URL}/transcendence/habits`, {
+      const response = await apiFetch(`${BASE_URL}/transcendence/habits`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify(habit)
@@ -623,7 +676,7 @@ export const api = {
 
   logHabit: async (habitId, value = 1) => {
     try {
-      await fetch(`${BASE_URL}/transcendence/habits/log`, {
+      await apiFetch(`${BASE_URL}/transcendence/habits/log`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ habit_id: habitId, value })
@@ -633,19 +686,20 @@ export const api = {
     }
   },
 
-  getTafsir: async (surah, ayah) => {
+  getTafsir: async (surah, ayah, lang = 'en') => {
     try {
-      const response = await fetch(`${BASE_URL}/transcendence/tafsir/${surah}/${ayah}`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/transcendence/tafsir/${surah}/${ayah}?lang=${lang}`, { headers: await getHeaders() });
+      if (!response.ok) return { error: true };
       return await response.json();
     } catch (error) {
       console.error('Error fetching tafsir:', error);
-      return { insight: 'Reflection currently unavailable. Please try again later.' };
+      return { error: true };
     }
   },
 
   getPulseStats: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/transcendence/pulse`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/transcendence/pulse`, { headers: await getHeaders() });
       return await response.json();
     } catch (error) {
       console.error('Error fetching pulse stats:', error);
@@ -655,7 +709,7 @@ export const api = {
 
   triggerPulse: async (type, value = 1, country = 'Unknown') => {
     try {
-      await fetch(`${BASE_URL}/transcendence/pulse`, {
+      await apiFetch(`${BASE_URL}/transcendence/pulse`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ type, value, country })
@@ -668,7 +722,7 @@ export const api = {
   // Alphabet Learning
   getAlphabetLessons: async () => {
     try {
-      const response = await fetch(`${BASE_URL}/alphabet/lessons`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/alphabet/lessons`, { headers: await getHeaders() });
       const data = await handleResponse(response);
       return Array.isArray(data) ? data : [];
     } catch (error) {
@@ -679,7 +733,7 @@ export const api = {
 
   getAlphabetExercises: async (lessonId) => {
     try {
-      const response = await fetch(`${BASE_URL}/alphabet/lessons/${lessonId}/exercises`, { headers: await getHeaders() });
+      const response = await apiFetch(`${BASE_URL}/alphabet/lessons/${lessonId}/exercises`, { headers: await getHeaders() });
       const data = await handleResponse(response);
       return Array.isArray(data) ? data : [];
     } catch (error) {
@@ -690,7 +744,7 @@ export const api = {
 
   submitAlphabetAttempt: async (exerciseId, isCorrect, timeSpentMs, score = 0) => {
     try {
-      await fetch(`${BASE_URL}/alphabet/exercises/${exerciseId}/attempt`, {
+      await apiFetch(`${BASE_URL}/alphabet/exercises/${exerciseId}/attempt`, {
         method: 'POST',
         headers: await getHeaders(),
         body: JSON.stringify({ is_correct: isCorrect, score, time_spent_ms: timeSpentMs }),
@@ -700,27 +754,37 @@ export const api = {
     }
   },
 
+  deleteAccount: async (password) => {
+    const response = await apiFetch(`${BASE_URL}/auth/account`, {
+      method: 'DELETE',
+      headers: await getHeaders(),
+      body: JSON.stringify({ password }),
+    });
+    if (response.status === 204) return { ok: true };
+    return handleResponse(response);
+  },
+
   // ── Quran learning ──────────────────────────────────────────────
   getLearnCourses: async () => {
-    const response = await fetch(`${BASE_URL}/learn/courses`, { headers: await getHeaders() });
+    const response = await apiFetch(`${BASE_URL}/learn/courses`, { headers: await getHeaders() });
     const data = await handleResponse(response);
     return Array.isArray(data) ? data : [];
   },
 
   getLearnLessons: async (courseId) => {
-    const response = await fetch(`${BASE_URL}/learn/courses/${courseId}/lessons`, { headers: await getHeaders() });
+    const response = await apiFetch(`${BASE_URL}/learn/courses/${courseId}/lessons`, { headers: await getHeaders() });
     const data = await handleResponse(response);
     return Array.isArray(data) ? data : [];
   },
 
   getReviewQueue: async (limit = 20) => {
-    const response = await fetch(`${BASE_URL}/learn/review?limit=${limit}`, { headers: await getHeaders() });
+    const response = await apiFetch(`${BASE_URL}/learn/review?limit=${limit}`, { headers: await getHeaders() });
     return handleResponse(response);
   },
 
   // session: { lesson_id?, mode, ayahs: [{ surah_number, ayah_number, score, word_results, transcript }] }
   submitLearnSession: async (session) => {
-    const response = await fetch(`${BASE_URL}/learn/sessions`, {
+    const response = await apiFetch(`${BASE_URL}/learn/sessions`, {
       method: 'POST',
       headers: await getHeaders(),
       body: JSON.stringify(session),

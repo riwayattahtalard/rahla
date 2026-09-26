@@ -18,14 +18,22 @@ import (
 	apphttp "github.com/SafraouOussema/quarn-backend/internal/delivery/http"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/email"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/tafsir"
 	"github.com/SafraouOussema/quarn-backend/internal/repository/postgres"
 	"github.com/SafraouOussema/quarn-backend/internal/service/impl"
+	"github.com/SafraouOussema/quarn-backend/migrations"
 )
 
 func main() {
 	godotenv.Load()
 	logger.InitLogger()
 	database.Connect()
+	// Bring the schema up to date before serving (set SKIP_MIGRATIONS=true to opt out).
+	if os.Getenv("SKIP_MIGRATIONS") != "true" {
+		if err := database.Migrate(database.DB, migrations.FS); err != nil {
+			logger.Fatal().Err(err).Msg("database migration failed — refusing to start")
+		}
+	}
 
 	// Behind a reverse proxy/tunnel (ngrok on the Pi) every request arrives from the
 	// proxy's address, so rate limits would be shared by all users. When PROXY_HEADER
@@ -148,11 +156,6 @@ func main() {
 	adminGroup := apiGroup.Group("/admin", apphttp.JWTMiddleware(jwtConfig.Secret), apphttp.AdminMiddleware(authRepo))
 	apphttp.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleSvc, alphabetSvc, audioSvc)
 
-	learnRepo := postgres.NewLearnRepository(database.DB)
-	learnSvc := impl.NewLearnService(learnRepo)
-	apphttp.NewLearnHandler(protected, learnSvc)
-	apphttp.NewLearnAdminHandler(adminGroup, learnSvc)
-
 	apphttp.NewAnalyticsHandler(protected, analyticsSvc)
 	apphttp.NewCircleHandler(protected, circleSvc)
 	apphttp.NewGoalHandler(protected, goalSvc)
@@ -165,8 +168,13 @@ func main() {
 	innovationSvc := impl.NewInnovationService(innovationRepo)
 	apphttp.NewInnovationHandler(protected, innovationSvc)
 
+	learnRepo := postgres.NewLearnRepository(database.DB)
+	learnSvc := impl.NewLearnService(learnRepo, analyticsRepo, azkarRepo, innovationSvc)
+	apphttp.NewLearnHandler(protected, learnSvc)
+	apphttp.NewLearnAdminHandler(adminGroup, learnSvc)
+
 	transcendenceRepo := postgres.NewTranscendenceRepository(database.DB)
-	transcendenceSvc := impl.NewTranscendenceService(transcendenceRepo)
+	transcendenceSvc := impl.NewTranscendenceService(transcendenceRepo, tafsir.NewClient())
 	apphttp.NewTranscendenceHandler(protected, transcendenceSvc)
 
 	port := os.Getenv("PORT")

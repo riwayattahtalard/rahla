@@ -29,8 +29,14 @@ export const LanguageProvider = ({ children }) => {
     }
   };
 
-  const t = (key) => {
-    return translations[lang][key] || key;
+  // t('key') or t('key', { count: 3 }) — replaces {count} in the text.
+  // Falls back to English, then to the key itself.
+  const t = (key, vars) => {
+    let text = translations[lang]?.[key] ?? translations.en[key] ?? key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) text = text.split(`{${k}}`).join(String(v));
+    }
+    return text;
   };
 
   const isRTL = lang === 'ar';

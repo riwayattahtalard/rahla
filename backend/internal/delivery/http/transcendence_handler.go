@@ -21,7 +21,7 @@ func NewTranscendenceHandler(router fiber.Router, service service.TranscendenceS
 	group.Post("/habits", handler.AddHabit)
 	group.Post("/habits/log", handler.TrackHabit)
 
-	// AI Tafsir
+	// Tafsir (Quran.com commentary)
 	group.Get("/tafsir/:surah/:ayah", handler.GetTafsir)
 
 	// Pulse
@@ -80,9 +80,9 @@ func (h *TranscendenceHandler) GetTafsir(c *fiber.Ctx) error {
 	surah, _ := c.ParamsInt("surah")
 	ayah, _ := c.ParamsInt("ayah")
 
-	insight, err := h.service.GetTafsirInsight(c.Context(), userID, surah, ayah)
+	insight, err := h.service.GetTafsirInsight(c.Context(), userID, surah, ayah, c.Query("lang", "en"))
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(insight)
 }

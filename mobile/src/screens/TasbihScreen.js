@@ -10,12 +10,15 @@ import { Page } from '../theme';
 import { IslamicPattern } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line } from 'react-native-svg';
+import { useLanguage } from '../context/LanguageContext';
+import { fmt } from '../learn/format';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const R = 112;
 const CIRCUM = 2 * Math.PI * R;
 
 export default function TasbihScreen({ T, navigation }) {
+  const { t } = useLanguage();
   const presets = [
     { ar: 'سُبْحَانَ ٱللَّٰهِ', tr: 'Subhanallah', target: 33 },
     { ar: 'ٱلْحَمْدُ لِلَّٰهِ', tr: 'Alhamdulillah', target: 33 },
@@ -151,9 +154,9 @@ export default function TasbihScreen({ T, navigation }) {
           ]}>
             <IslamicPattern color={T.accent} opacity={0.05} size={32} />
             <View style={styles.centerText}>
-              <Text style={[styles.label, { color: T.muted }]}>COUNT</Text>
+              <Text style={[styles.label, { color: T.muted }]}>{t('count_caps')}</Text>
               <Animated.Text key={count} entering={ZoomIn.duration(160)} style={[styles.countNum, { color: T.ink }]}>{count}</Animated.Text>
-              <Text style={[styles.targetText, { color: T.muted }]}>OF {p.target}</Text>
+              <Text style={[styles.targetText, { color: T.muted }]}>{fmt(t('of_n'), { n: p.target })}</Text>
             </View>
           </Animated.View>
         </Touchable>
@@ -162,12 +165,12 @@ export default function TasbihScreen({ T, navigation }) {
       {/* Stats */}
       <View style={styles.statsRow}>
         <View style={styles.statBox}>
-          <Text style={[styles.statLabel, { color: T.muted }]}>ROUNDS</Text>
+          <Text style={[styles.statLabel, { color: T.muted }]}>{t('rounds_caps')}</Text>
           <Animated.Text key={rounds} entering={ZoomIn.springify().damping(10)} style={[styles.statVal, { color: T.ink }]}>{rounds}</Animated.Text>
         </View>
         <View style={[styles.statDivider, { backgroundColor: T.hairlineStrong }]} />
         <View style={styles.statBox}>
-          <Text style={[styles.statLabel, { color: T.muted }]}>TOTAL</Text>
+          <Text style={[styles.statLabel, { color: T.muted }]}>{t('total_caps')}</Text>
           <Text style={[styles.statVal, { color: T.ink }]}>{rounds * p.target + count}</Text>
         </View>
       </View>

@@ -9,6 +9,7 @@ import { Touchable, Reveal, ProgressBar, Skeleton, Pulse, CountUp } from '../../
 import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../api';
 import { fmt, LEVEL_COLORS } from '../../learn/format';
+import { syncReviewReminder } from '../../learn/reminders';
 
 export default function LearnHomeScreen({ T, navigation }) {
   const { t, lang } = useLanguage();
@@ -21,13 +22,16 @@ export default function LearnHomeScreen({ T, navigation }) {
     try {
       const [c, r] = await Promise.all([api.getLearnCourses(), api.getReviewQueue(30)]);
       setCourses(c);
-      if (r && !r.error) setReview(r);
+      if (r && !r.error) {
+        setReview(r);
+        syncReviewReminder(lang, r);
+      }
       setError(false);
     } catch (e) {
       setError(true);
       setCourses([]);
     }
-  }, []);
+  }, [lang]);
 
   // Refresh when coming back from a lesson so progress and due reviews update.
   useFocusEffect(useCallback(() => { load(); }, [load]));

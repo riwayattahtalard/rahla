@@ -8,13 +8,21 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
 import { NotificationService } from '../notificationService';
+import { useLanguage } from '../context/LanguageContext';
+import { getReminderPrefs, saveReminderPrefs } from '../notificationService';
+
+// The notification service expects { name, ar, time }; this screen's rows also
+// include Sunrise, which isn't a prayer to be called to.
+const toSchedule = (list) => list.filter(p => !p.nonFard).map(p => ({ name: p.en, ar: p.ar, time: p.t }));
 
 export default function PrayerTimesScreen({ T }) {
+  const { t, lang } = useLanguage();
   const [user, setUser] = useState(null);
   const [prayers, setPrayers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [hijri, setHijri] = useState('');
   const [remindersEnabled, setRemindersEnabled] = useState(true);
+  useEffect(() => { getReminderPrefs().then(p => setRemindersEnabled(p.adhan)); }, []);
 
   const toggleReminders = async () => {
     Haptics.selectionAsync();
@@ -24,17 +32,20 @@ export default function PrayerTimesScreen({ T }) {
     if (newState) {
       const granted = await NotificationService.requestPermissions();
       if (!granted) {
-        Alert.alert("Permission Required", "Please enable notifications in settings to receive Adhan reminders.");
+        Alert.alert(t('permission_required'), t('enable_notifications'));
         return;
       }
       setRemindersEnabled(true);
+      await saveReminderPrefs({ ...(await getReminderPrefs()), adhan: true });
       if (prayers.length > 0) {
-        await NotificationService.schedulePrayerNotifications(prayers);
+        await NotificationService.schedulePrayerNotifications(toSchedule(prayers), lang);
       }
-      Alert.alert("Adhan Reminders", "Notifications enabled for all 5 prayers.");
+      Alert.alert(t('adhan_reminders'), t('adhan_enabled'));
     } else {
       setRemindersEnabled(false);
-      await NotificationService.cancelAll();
+      // Only the prayer reminders: review and azkar reminders stay scheduled.
+      await saveReminderPrefs({ ...(await getReminderPrefs()), adhan: false });
+      await NotificationService.schedulePrayerNotifications([], lang);
     }
   };
 
@@ -55,7 +66,7 @@ export default function PrayerTimesScreen({ T }) {
         
         const list = [
           { en: 'Fajr', ar: 'الفجر', t: timings.Fajr, icon: 'sunny-outline' },
-          { en: 'Sunrise', ar: 'الشروق', t: timings.Sunrise, icon: 'sunny', nonFard: true },
+          { en: 'Sunrise', label: t('sunrise'), ar: 'الشروق', t: timings.Sunrise, icon: 'sunny', nonFard: true },
           { en: 'Dhuhr', ar: 'الظهر', t: timings.Dhuhr, icon: 'sunny' },
           { en: 'Asr', ar: 'العصر', t: timings.Asr, icon: 'sunny' },
           { en: 'Maghrib', ar: 'المغرب', t: timings.Maghrib, icon: 'sunny' },
@@ -64,9 +75,8 @@ export default function PrayerTimesScreen({ T }) {
         setPrayers(list);
         
         // Auto-schedule if enabled
-        if (remindersEnabled) {
-          NotificationService.schedulePrayerNotifications(list);
-        }
+        // The service itself skips this when adhan reminders are turned off.
+        NotificationService.schedulePrayerNotifications(toSchedule(list), lang);
       }
     } catch (e) {
       console.log('Error fetching prayer times:', e);
@@ -106,7 +116,7 @@ export default function PrayerTimesScreen({ T }) {
     <Page T={T} pad={false}>
       <View style={styles.topBar}>
         <View>
-          <Text style={[styles.topTitle, { color: T.ink }]}>Prayer Times</Text>
+          <Text style={[styles.topTitle, { color: T.ink }]}>{t('prayer_times')}</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>مواقيت الصلاة</Text>
         </View>
       </View>
@@ -131,7 +141,7 @@ export default function PrayerTimesScreen({ T }) {
           <Text style={[styles.hijriText, { color: T.muted }]}>{hijri}</Text>
         </View>
         <Touchable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); fetchData(); }} style={[styles.todayBtn, { borderColor: T.hairlineStrong }]}>
-          <Text style={[styles.todayText, { color: T.ink }]}>Refresh</Text>
+          <Text style={[styles.todayText, { color: T.ink }]}>{t('refresh')}</Text>
         </Touchable>
       </View>
 
@@ -151,7 +161,7 @@ export default function PrayerTimesScreen({ T }) {
               </View>
               <View style={{ flex: 1 }}>
                 <View style={styles.nameArRow}>
-                  <Text style={[styles.nameEn, { color: T.ink, fontWeight: '500' }]}>{p.en}</Text>
+                  <Text style={[styles.nameEn, { color: T.ink, fontWeight: '500' }]}>{p.label || p.en}</Text>
                   <Text style={[styles.nameAr, { color: T.muted }]}>{p.ar}</Text>
                 </View>
               </View>
@@ -174,10 +184,10 @@ export default function PrayerTimesScreen({ T }) {
         >
           <Ionicons name={remindersEnabled ? "notifications-outline" : "notifications-off-outline"} size={16} color={T.ink} />
           <Text style={[styles.reminderText, { color: T.ink }]}>
-            {remindersEnabled ? 'Adhan reminders enabled' : 'Adhan reminders disabled'}
+            {remindersEnabled ? t('adhan_on') : t('adhan_off')}
           </Text>
           <Text style={[styles.onLabel, { color: remindersEnabled ? T.accent : T.muted }]}>
-            {remindersEnabled ? 'ON' : 'OFF'}
+            {remindersEnabled ? t('on_caps') : t('off_caps')}
           </Text>
         </Touchable>
       </View>

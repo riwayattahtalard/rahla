@@ -6,10 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import SpiritualHeatmap from '../components/SpiritualHeatmap';
 import SpiritualAnalytics from '../components/SpiritualAnalytics';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width } = Dimensions.get('window');
 
 export default function PublicJourneyScreen({ T, route, navigation }) {
+  const { t } = useLanguage();
   const { userID } = route.params;
   const [journey, setJourney] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -28,7 +30,7 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
         setJourney(data);
       }
     } catch (e) {
-      setError("Failed to fetch journey data.");
+      setError(t('journey_failed'));
     } finally {
       setLoading(false);
     }
@@ -51,7 +53,7 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
            <Ionicons name="lock-closed" size={64} color={T.muted} />
            <Text style={[styles.errorText, { color: T.ink }]}>{error}</Text>
            <Touchable onPress={() => navigation.goBack()} style={[styles.backBtn, { backgroundColor: T.accent }]}>
-              <Text style={{ color: '#fff', fontWeight: '700' }}>GO BACK</Text>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>{t('go_back_caps')}</Text>
            </Touchable>
         </View>
       </Page>
@@ -66,8 +68,8 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
           <Touchable onPress={() => navigation.goBack()} style={styles.headerBack}>
             <Ionicons name="arrow-back" size={24} color={T.ink} />
           </Touchable>
-          <Text style={[styles.title, { color: T.ink }]}>Spiritual Journey</Text>
-          <Text style={[styles.subtitle, { color: T.muted }]}>Viewing community member's progress</Text>
+          <Text style={[styles.title, { color: T.ink }]}>{t('spiritual_journey')}</Text>
+          <Text style={[styles.subtitle, { color: T.muted }]}>{t('viewing_member')}</Text>
         </View>
 
         {/* Streak Hero */}
@@ -75,7 +77,7 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
           <View style={[styles.streakCard, { backgroundColor: T.accent, shadowColor: T.accent }]}>
              <Ionicons name="flame" size={48} color="#fff" />
              <Text style={styles.streakVal}>{journey?.current_streak || 0}</Text>
-             <Text style={styles.streakLabel}>DAY STREAK</Text>
+             <Text style={styles.streakLabel}>{t('day_streak_caps')}</Text>
           </View>
         </View>
 
@@ -84,7 +86,7 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
           <View style={[styles.statBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
             <Ionicons name="book" size={20} color={T.accent} />
             <Text style={[styles.statBoxVal, { color: T.ink }]}>{Math.round(journey?.completion_pct || 0)}%</Text>
-            <Text style={[styles.statBoxLabel, { color: T.muted }]}>Quran Completion</Text>
+            <Text style={[styles.statBoxLabel, { color: T.muted }]}>{t('quran_completion')}</Text>
           </View>
         </Reveal>
 
@@ -100,7 +102,7 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
 
         {/* Badges */}
         <Reveal index={3} delay={70} style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: T.ink }]}>EARNED MILESTONES</Text>
+          <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('earned_milestones_caps')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.badgesRow}>
             {journey?.badges?.map((badge, i) => (
               <View key={i} style={[styles.badgeCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>

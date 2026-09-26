@@ -4,10 +4,12 @@ import { Touchable } from '../components/motion';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Magnetometer } from 'expo-sensors';
 import { Ionicons } from '@expo/vector-icons';
+import { useLanguage } from '../context/LanguageContext';
 
 const { width, height } = Dimensions.get('window');
 
 export default function ARQiblaScreen({ navigation, T }) {
+  const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
   const [magnetometer, setMagnetometer] = useState(0);
 
@@ -31,7 +33,7 @@ export default function ARQiblaScreen({ navigation, T }) {
   const isAligned = diff < 10 || diff > 350;
 
   if (!permission) return <View />;
-  if (!permission.granted) return <Text style={{ color: '#fff', textAlign: 'center', marginTop: 100 }}>No access to camera</Text>;
+  if (!permission.granted) return <Text style={{ color: '#fff', textAlign: 'center', marginTop: 100 }}>{t('no_camera')}</Text>;
 
   return (
     <View style={styles.container}>
@@ -42,7 +44,7 @@ export default function ARQiblaScreen({ navigation, T }) {
             <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
                 <Ionicons name="arrow-back" size={24} color="#fff" />
             </Touchable>
-            <Text style={styles.headerTitle}>AR Kaaba Vision</Text>
+            <Text style={styles.headerTitle}>{t('ar_kaaba')}</Text>
           </View>
 
           {/* AR Target */}
@@ -56,15 +58,15 @@ export default function ARQiblaScreen({ navigation, T }) {
                     <View style={styles.kaabaGoldLine} />
                     <Ionicons name="location" size={40} color={isAligned ? '#FFD700' : '#fff'} style={{ marginTop: 20 }} />
                 </View>
-                <Text style={styles.distanceText}>Holy Kaaba</Text>
-                <Text style={styles.cityText}>Makkah, Saudi Arabia</Text>
+                <Text style={styles.distanceText}>{t('holy_kaaba')}</Text>
+                <Text style={styles.cityText}>{t('makkah')}</Text>
             </Animated.View>
           </View>
 
           {/* Alignment Indicator */}
           <View style={[styles.indicator, { backgroundColor: isAligned ? '#4CAF50' : '#F44336' }]}>
             <Text style={styles.indicatorText}>
-                {isAligned ? 'ALIGNED WITH QIBLA' : 'ROTATE TOWARDS KAABA'}
+                {isAligned ? t('aligned_caps') : t('rotate_caps')}
             </Text>
           </View>
         </View>

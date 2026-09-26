@@ -90,12 +90,11 @@ We have created a specific `docker-compose.pi.yml` file to run on a Raspberry Pi
    docker compose -f docker-compose.pi.yml logs -f
    ```
    _(Press `Ctrl+C` to exit the logs)._
-5. **Admin access** — `/api/admin/*` and the admin dashboard only accept users with `is_admin = true`. On an existing database, add the column once and promote your account:
+5. **Database migrations are automatic.** On start, the backend applies any new file from `backend/migrations/` (in order, once each, tracked in the `schema_migrations` table) and refuses to start if one fails — check the logs for `migration applied`. The older top-level `*.sql` scripts are one-off seeds and are not re-run.
+6. **Admin access** — `/api/admin/*` and the admin dashboard only accept users with `is_admin = true`. Promote your account once:
    ```bash
-   docker exec -i quarn_db psql -U quarn_user -d quarn_db < migrations_admin_role.sql
    docker exec -i quarn_db psql -U quarn_user -d quarn_db -c "UPDATE users SET is_admin = true WHERE email = 'you@example.com';"
    ```
-   (Fresh databases get the column from `init.sql`; you still need the `UPDATE`.)
 
 ---
 

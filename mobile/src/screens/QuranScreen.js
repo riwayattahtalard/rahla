@@ -8,6 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
+import { fmt } from '../learn/format';
 
 export default function QuranScreen({ T, navigation }) {
   const { t } = useLanguage();
@@ -99,13 +100,13 @@ export default function QuranScreen({ T, navigation }) {
         <View style={[styles.lastReadCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
           <IslamicPattern color={T.accent} opacity={0.1} size={44} />
           <View style={styles.lastReadContent}>
-            <Text style={[styles.label, { color: T.muted }]}>CONTINUE READING</Text>
+            <Text style={[styles.label, { color: T.muted }]}>{t('continue_reading_caps')}</Text>
             <View style={styles.surahRow}>
               <Text style={[styles.surahEn, { color: T.ink }]}>{lastReadSurah?.name_en || 'Quran'}</Text>
               <Text style={[styles.surahAr, { color: T.accentDeep }]}>{lastReadSurah?.name_ar || ''}</Text>
             </View>
             <Text style={[styles.verseInfo, { color: T.muted }]}>
-              {progress ? `Verse ${progress.ayah_number} · Juz ${progress.juz_number}` : 'Start your spiritual journey'}
+              {progress ? fmt(t('verse_juz'), { a: progress.ayah_number, j: progress.juz_number }) : t('start_journey')}
             </Text>
             <ProgressBar progress={percent / 100} color={T.accent} track={T.hairline} style={styles.progressBar} />
           </View>
@@ -114,7 +115,7 @@ export default function QuranScreen({ T, navigation }) {
 
       {/* Tabs */}
       <View style={[styles.tabs, { borderBottomColor: T.hairline }]}>
-        {[['surah', 'Surah'], ['juz', 'Juz'], ['bookmark', 'Saved']].map(([id, label]) => (
+        {[['surah', t('tab_surah')], ['juz', t('tab_juz')], ['bookmark', t('saved')]].map(([id, label]) => (
           <Touchable 
             key={id} 
             onPress={() => setTab(id)}
@@ -182,7 +183,7 @@ export default function QuranScreen({ T, navigation }) {
               >
                 <Ionicons name="bookmark" size={20} color={T.accent} />
                 <View style={styles.surahDetails}>
-                  <Text style={[styles.enName, { color: T.ink }]}>{b.entity_type === 'surah' ? 'Surah' : 'Ayah'} Bookmark</Text>
+                  <Text style={[styles.enName, { color: T.ink }]}>{fmt(t('bookmark_label'), { k: b.entity_type === 'surah' ? t('surah') : t('ayah') })}</Text>
                   <Text style={[styles.subName, { color: T.muted }]}>Location: {b.entity_id}</Text>
                 </View>
                 <Ionicons name="chevron-forward" size={16} color={T.muted} />

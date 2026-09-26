@@ -25,10 +25,12 @@ func NewAuthHandler(router fiber.Router, service service.AuthService, jwtSecret 
 	auth.Post("/login", rateLimiter, handler.Login)
 	auth.Post("/forgot-password", rateLimiter, handler.ForgotPassword)
 	auth.Post("/reset-password", rateLimiter, handler.ResetPassword)
+	auth.Post("/refresh", rateLimiter, handler.Refresh)
 
 	protected := auth.Group("/", JWTMiddleware(jwtSecret))
 	protected.Get("/profile", handler.GetProfile)
 	protected.Post("/location", handler.UpdateLocation)
+	protected.Delete("/account", rateLimiter, handler.DeleteAccount)
 }
 
 type registerRequest struct {
@@ -200,4 +202,43 @@ func (h *AuthHandler) UpdateLocation(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"message": "location updated successfully"})
+}
+
+// POST /api/auth/refresh  { "refresh_token": "..." }
+func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := c.BodyParser(&req); err != nil || req.RefreshToken == "" {
+		return apperror.BadRequest("refresh_token is required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	res, err := h.service.Refresh(ctx, req.RefreshToken)
+	if err != nil {
+		return err
+	}
+	return c.JSON(res)
+}
+
+// DELETE /api/auth/account  { "password": "..." }
+func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
+	userIDStr, err := GetUserID(c)
+	if err != nil {
+		return apperror.Unauthorized("unauthorized")
+	}
+	userID, err := uuid.Parse(userIDStr)
+	if err != nil {
+		return apperror.Unauthorized("invalid user id")
+	}
+	var req struct {
+		Password string `json:"password"`
+	}
+	_ = c.BodyParser(&req)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := h.service.DeleteAccount(ctx, userID, req.Password); err != nil {
+		return err
+	}
+	return c.SendStatus(fiber.StatusNoContent)
 }
