@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FONTS } from './fonts';
 
 export const THEMES = {
   rose: {
@@ -92,7 +93,7 @@ export function Page({ T, children, pad = true, scroll = true }) {
 export function Typography({ children, style, variant = 'body', T }) {
   const baseStyle = {
     color: T.ink,
-    fontFamily: Platform.OS === 'ios' ? 'Inter' : 'sans-serif',
+    
   };
 
   const variants = {
@@ -100,7 +101,7 @@ export function Typography({ children, style, variant = 'body', T }) {
     heading: { fontSize: 22, fontWeight: '500' },
     body: { fontSize: 16 },
     caption: { fontSize: 12, color: T.muted },
-    arabic: { fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif', fontSize: 24, textAlign: 'right' },
+    arabic: { fontFamily: FONTS.arabic, fontSize: 24, textAlign: 'right' },
   };
 
   return <Text style={[baseStyle, variants[variant], style]}>{children}</Text>;

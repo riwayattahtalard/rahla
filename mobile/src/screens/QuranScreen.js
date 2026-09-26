@@ -9,6 +9,7 @@ import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 import { fmt } from '../learn/format';
+import { FONTS } from '../fonts';
 
 export default function QuranScreen({ T, navigation }) {
   const { t } = useLanguage();
@@ -82,9 +83,17 @@ export default function QuranScreen({ T, navigation }) {
           <Text style={[styles.topTitle, { color: T.ink }]}>Al-Qur'an</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>القرآن الكريم</Text>
         </View>
-        <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Search')}>
-          <Ionicons name="search" size={20} color={T.ink} />
-        </Touchable>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Khatm')}>
+            <Ionicons name="calendar-outline" size={20} color={T.ink} />
+          </Touchable>
+          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Mushaf')}>
+            <Ionicons name="book-outline" size={20} color={T.ink} />
+          </Touchable>
+          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Search')}>
+            <Ionicons name="search" size={20} color={T.ink} />
+          </Touchable>
+        </View>
       </View>
 
       {/* Last Read Card */}
@@ -210,12 +219,11 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     fontSize: 28,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   topArabic: {
     fontSize: 14,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
     marginTop: -4,
   },
   searchBtn: {
@@ -248,13 +256,12 @@ const styles = StyleSheet.create({
   },
   surahEn: {
     fontSize: 26,
-    fontStyle: 'italic',
     fontWeight: '500',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   surahAr: {
     fontSize: 20,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   verseInfo: {
     fontSize: 12,
@@ -283,8 +290,7 @@ const styles = StyleSheet.create({
   },
   tabText: {
     fontSize: 16,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   list: {
     paddingTop: 4,
@@ -308,9 +314,8 @@ const styles = StyleSheet.create({
   },
   number: {
     fontSize: 14,
-    fontStyle: 'italic',
     fontWeight: '500',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   surahDetails: {
     flex: 1,
@@ -318,7 +323,7 @@ const styles = StyleSheet.create({
   enName: {
     fontSize: 17,
     fontWeight: '500',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serif,
   },
   subName: {
     fontSize: 11,
@@ -326,6 +331,6 @@ const styles = StyleSheet.create({
   },
   arName: {
     fontSize: 22,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   }
 });

@@ -6,6 +6,7 @@ import { Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
   const { t } = useLanguage();
@@ -222,8 +223,7 @@ const styles = StyleSheet.create({
   title: {
     textAlign: 'center',
     fontSize: 26,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   subtitle: {
     textAlign: 'center',
@@ -245,8 +245,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     fontSize: 30,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   timerText: {
     textAlign: 'center',
@@ -289,6 +288,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginTop: 20,
     opacity: 0.85,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   }
 });

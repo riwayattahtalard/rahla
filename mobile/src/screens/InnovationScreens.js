@@ -7,6 +7,7 @@ import { Page, Typography } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 const { width } = Dimensions.get('window');
 
@@ -204,8 +205,8 @@ const StatCard = ({ label, val, icon, color, T }) => (
 const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { paddingHorizontal: 22, paddingTop: 64, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { fontSize: 28, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
-  titleAr: { fontSize: 16, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif', marginTop: -4 },
+  title: { fontSize: 28, fontFamily: FONTS.serifItalic },
+  titleAr: { fontSize: 16, fontFamily: FONTS.arabic, marginTop: -4 },
   heroWrapper: { paddingHorizontal: 22, marginTop: 24 },
   gardenContainer: { height: 320, borderRadius: 32, overflow: 'hidden', padding: 20, justifyContent: 'space-between' },
   gardenArt: { flex: 1, justifyContent: 'flex-end', alignItems: 'center' },
@@ -218,12 +219,12 @@ const styles = StyleSheet.create({
   statsGrid: { flexDirection: 'row', paddingHorizontal: 22, gap: 10, marginTop: 20 },
   statCard: { flex: 1, padding: 16, borderRadius: 24, alignItems: 'center' },
   statIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
-  statVal: { fontSize: 18, fontWeight: '700', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  statVal: { fontSize: 18, fontWeight: '700', fontFamily: FONTS.serif },
   statLabel: { fontSize: 10, letterSpacing: 1, textTransform: 'uppercase', marginTop: 2 },
   content: { paddingHorizontal: 22, marginTop: 24 },
   tipCard: { padding: 20, borderRadius: 24, flexDirection: 'row', alignItems: 'center' },
   tipIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  tipTitle: { fontSize: 16, fontWeight: '700', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  tipTitle: { fontSize: 16, fontWeight: '700', fontFamily: FONTS.serif },
   tipDesc: { fontSize: 13, lineHeight: 20, marginTop: 4 },
   sectionLabel: { fontSize: 10, letterSpacing: 1.5, fontWeight: '700', marginBottom: 16 },
   moodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
   guidanceItem: { padding: 24, borderRadius: 32, marginBottom: 16 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginBottom: 16 },
   badgeText: { fontSize: 9, fontWeight: '800', letterSpacing: 1 },
-  guidanceBody: { fontSize: 20, lineHeight: 32, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  guidanceBody: { fontSize: 20, lineHeight: 32, fontFamily: FONTS.serifItalic },
   guidanceFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 20 },
   guidanceRef: { fontSize: 11, opacity: 0.6 },
   emptyState: { alignItems: 'center', marginTop: 60, paddingHorizontal: 40 },

@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 export default function FavoritesScreen({ T, navigation }) {
   const { t } = useLanguage();
@@ -91,12 +92,11 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     fontSize: 28,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   topArabic: {
     fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
     marginTop: -4,
   },
   introText: {
@@ -135,15 +135,14 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontStyle: 'italic',
     fontWeight: '500',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
     marginTop: 2,
   },
   detail: {
     fontSize: 14,
     marginTop: 2,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   emptyState: {
     flex: 1,

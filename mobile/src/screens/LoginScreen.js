@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import * as SecureStore from 'expo-secure-store';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 export default function LoginScreen({ T, navigation, onAuthed }) {
   const { t } = useLanguage();
@@ -111,8 +112,7 @@ const styles = StyleSheet.create({
   title: {
     textAlign: 'center',
     fontSize: 26,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   subtitle: {
     textAlign: 'center',
@@ -201,6 +201,6 @@ const styles = StyleSheet.create({
     marginTop: 24,
     fontSize: 14,
     opacity: 0.7,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   }
 });

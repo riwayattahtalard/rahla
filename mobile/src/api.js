@@ -764,6 +764,33 @@ export const api = {
     return handleResponse(response);
   },
 
+  // ── Mushaf pages & khatm ────────────────────────────────────────
+  getPage: async (page, lang = 'en', reciterId = 1) => {
+    const response = await apiFetch(`${BASE_URL}/quran/pages/${page}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
+    const data = await handleResponse(response);
+    return Array.isArray(data) ? data : [];
+  },
+
+  getKhatm: async () => {
+    const response = await apiFetch(`${BASE_URL}/khatm`, { headers: await getHeaders() });
+    return handleResponse(response);
+  },
+
+  startKhatm: async (days) => {
+    const response = await apiFetch(`${BASE_URL}/khatm`, { method: 'POST', headers: await getHeaders(), body: JSON.stringify({ days }) });
+    return handleResponse(response);
+  },
+
+  markKhatmDay: async (day, done = true) => {
+    const response = await apiFetch(`${BASE_URL}/khatm/days/${day}`, { method: done ? 'POST' : 'DELETE', headers: await getHeaders() });
+    return handleResponse(response);
+  },
+
+  abandonKhatm: async () => {
+    const response = await apiFetch(`${BASE_URL}/khatm`, { method: 'DELETE', headers: await getHeaders() });
+    return response.status === 204 ? { ok: true } : handleResponse(response);
+  },
+
   // ── Quran learning ──────────────────────────────────────────────
   getLearnCourses: async () => {
     const response = await apiFetch(`${BASE_URL}/learn/courses`, { headers: await getHeaders() });

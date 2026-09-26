@@ -7,6 +7,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { LineChart } from 'react-native-chart-kit';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 const { width } = Dimensions.get('window');
 
@@ -161,7 +162,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 22, paddingTop: 60, marginBottom: 30 },
   backBtn: { marginBottom: 12 },
-  headerTitle: { fontSize: 32, fontWeight: '700', fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  headerTitle: { fontSize: 32, fontWeight: '700', fontFamily: FONTS.serifItalic },
   headerSub: { fontSize: 14, marginTop: 4 },
   heroRow: { flexDirection: 'row', paddingHorizontal: 22, gap: 12 },
   heroCard: { flex: 1, padding: 25, borderRadius: 25, alignItems: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.1, shadowRadius: 20 },

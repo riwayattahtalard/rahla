@@ -9,6 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 const DHIKR_DATA = {
   morning: [
@@ -334,7 +335,7 @@ const styles = StyleSheet.create({
   },
   headerAr: {
     fontSize: 18,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   headerEn: {
     fontSize: 11,
@@ -389,7 +390,7 @@ const styles = StyleSheet.create({
     fontSize: 26,
     lineHeight: 52,
     textAlign: 'right',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   englishText: {
     fontSize: 14,
@@ -416,8 +417,7 @@ const styles = StyleSheet.create({
   counterDisplay: {
     fontSize: 28,
     fontWeight: '500',
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   navIcons: {
     flexDirection: 'row',

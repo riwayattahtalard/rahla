@@ -4,6 +4,7 @@ import { Touchable } from '../components/motion';
 import Svg, { G, Path, Circle } from 'react-native-svg';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 export default function SplashScreen({ T, onDone }) {
   const { t } = useLanguage();
@@ -189,13 +190,12 @@ const styles = StyleSheet.create({
   arabicTitle: {
     fontSize: 44,
     fontWeight: '700',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   englishTitle: {
     fontSize: 44,
     fontWeight: '500',
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
     marginTop: 2,
   },
   subtitle: {
@@ -221,6 +221,6 @@ const styles = StyleSheet.create({
   },
   bismillah: {
     fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   }
 });

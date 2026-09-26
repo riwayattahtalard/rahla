@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Ornament } from './IslamicDesign';
 import { useLanguage } from '../context/LanguageContext';
 import { fmt } from '../learn/format';
+import { FONTS } from '../fonts';
 
 // Established commentary for one ayah (Tafsir al-Muyassar in Arabic, Ibn
 // Kathir abridged otherwise), fetched from Quran.com by the backend.
@@ -44,7 +45,7 @@ export default function TafsirModal({ visible, onClose, insight, loading, T, aya
                   style={[
                     styles.insight,
                     { color: T.ink },
-                    arabic && { textAlign: 'right', writingDirection: 'rtl', fontSize: 20, lineHeight: 36, fontStyle: 'normal', fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
+                    arabic && { textAlign: 'right', writingDirection: 'rtl', fontSize: 20, lineHeight: 36, fontStyle: 'normal', fontFamily: FONTS.arabic },
                   ]}
                 >
                   {insight.insight}

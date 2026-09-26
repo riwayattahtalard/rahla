@@ -9,6 +9,7 @@ import { api, saveTokens } from '../api';
 import * as SecureStore from 'expo-secure-store';
 import * as Location from 'expo-location';
 import { saveReminderPrefs } from '../notificationService';
+import { FONTS } from '../fonts';
 
 export default function RegisterScreen({ T, navigation, onAuthed }) {
   const { t } = useLanguage();
@@ -293,8 +294,7 @@ const styles = StyleSheet.create({
   title: {
     textAlign: 'center',
     fontSize: 26,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   subtitle: {
     textAlign: 'center',

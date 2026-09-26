@@ -10,6 +10,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 // Theme & Screens
 import { THEMES } from './src/theme';
+import { useFonts } from 'expo-font';
+import { FONT_FILES } from './src/fonts';
 import SplashScreen from './src/screens/SplashScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import RegisterScreen from './src/screens/RegisterScreen';
@@ -41,6 +43,8 @@ import LearnHomeScreen from './src/screens/learn/LearnHomeScreen';
 import CourseScreen from './src/screens/learn/CourseScreen';
 import RecitationScreen from './src/screens/learn/RecitationScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
+import MushafScreen from './src/screens/MushafScreen';
+import KhatmScreen from './src/screens/KhatmScreen';
 
 
 
@@ -263,6 +267,12 @@ function NavigationRoot() {
                   <Stack.Screen name="AlphabetExercise" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}>
                     {(props) => <AlphabetExerciseScreen {...props} T={T} />}
                   </Stack.Screen>
+                  <Stack.Screen name="Mushaf">
+                    {(props) => <MushafScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Khatm">
+                    {(props) => <KhatmScreen {...props} T={T} />}
+                  </Stack.Screen>
                   <Stack.Screen name="LearnHome">
                     {(props) => <LearnHomeScreen {...props} T={T} />}
                   </Stack.Screen>
@@ -284,6 +294,11 @@ function NavigationRoot() {
 }
 
 export default function App() {
+  // Bundled typefaces (Amiri Quran, Amiri, Cormorant). Render nothing but the
+  // theme background for the split second they take to load.
+  const [fontsLoaded] = useFonts(FONT_FILES);
+  if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: THEMES.emerald.page }} />;
+
   return (
     <LanguageProvider>
       <AuthProvider>

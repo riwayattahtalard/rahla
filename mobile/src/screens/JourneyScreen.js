@@ -15,6 +15,7 @@ import { useLanguage } from '../context/LanguageContext';
 import SpiritualAnalytics from '../components/SpiritualAnalytics';
 import { useAuth } from '../context/AuthContext';
 import { fmt } from '../learn/format';
+import { FONTS } from '../fonts';
 
 
 const { width } = Dimensions.get('window');
@@ -415,8 +416,7 @@ const styles = StyleSheet.create({
 
   title: {
     fontSize: 28,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   subtitle: {
     fontSize: 13,

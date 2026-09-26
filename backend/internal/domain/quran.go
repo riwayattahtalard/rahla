@@ -19,6 +19,10 @@ type Ayah struct {
 	AudioTimestampStart *int        `json:"audio_timestamp_start" db:"audio_timestamp_start"`
 	AudioTimestampEnd   *int        `json:"audio_timestamp_end" db:"audio_timestamp_end"`
 	WordTimings         interface{} `json:"word_timings" db:"word_timings"`
+	// Set by page queries (mushaf mode) only.
+	PageNumber  int    `json:"page_number,omitempty" db:"page_number"`
+	SurahNameAr string `json:"surah_name_ar,omitempty" db:"surah_name_ar"`
+	SurahNameEn string `json:"surah_name_en,omitempty" db:"surah_name_en"`
 }
 
 type Juz struct {
@@ -53,6 +57,7 @@ type QuranRepository interface {
 	GetSurahs() ([]Surah, error)
 	GetAyahsBySurah(surahNumber int, lang string, reciterID int) ([]Ayah, error)
 	GetAyahsByJuz(juzNumber int, lang string, reciterID int) ([]Ayah, error)
+	GetAyahsByPage(page int, lang string, reciterID int) ([]Ayah, error)
 	GetJuzList() ([]Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]Bookmark, error)

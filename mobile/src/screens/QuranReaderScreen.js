@@ -16,6 +16,7 @@ import { CacheManager } from '../utils/CacheManager';
 import * as SecureStore from 'expo-secure-store';
 import TafsirModal from '../components/TafsirModal';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 
 export default function QuranReaderScreen({ T, navigation, route }) {
@@ -382,7 +383,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                     textAlign: isRTL ? 'right' : 'left',
                     paddingLeft: isRTL ? 0 : 40,
                     paddingRight: isRTL ? 40 : 0,
-                    fontFamily: isRTL ? (Platform.OS === 'ios' ? 'Amiri' : 'serif') : (Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif'),
+                    fontFamily: isRTL ? FONTS.arabic : FONTS.serifItalic,
                   },
                   isActive && T.dark && { textShadowColor: T.accent, textShadowRadius: 8 }
                 ]}
@@ -476,9 +477,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontStyle: 'italic',
     fontWeight: '500',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   subtitle: {
     fontSize: 11,
@@ -504,7 +504,7 @@ const styles = StyleSheet.create({
   arabicSurah: {
     fontSize: 34,
     fontWeight: '700',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.quran,
   },
   metaText: {
     fontSize: 10,
@@ -545,7 +545,7 @@ const styles = StyleSheet.create({
   verseNum: {
     fontSize: 11,
     fontWeight: '700',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   arabicVerseContainer: {
     flex: 1,
@@ -557,15 +557,14 @@ const styles = StyleSheet.create({
     fontSize: 26,
     lineHeight: 52,
     textAlign: 'right',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.quran,
   },
   englishVerse: {
     marginTop: 12,
     fontSize: 16,
-    fontStyle: 'italic',
     lineHeight: 24,
     paddingLeft: 40,
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   basmalaBox: {
     marginTop: 30,
@@ -576,7 +575,7 @@ const styles = StyleSheet.create({
   },
   basmalaText: {
     fontSize: 28,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.quran,
     textAlign: 'center',
   },
   verseActions: {
@@ -606,7 +605,7 @@ const styles = StyleSheet.create({
   },
   introText: {
     fontSize: 22,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.quran,
     textAlign: 'center',
     lineHeight: 38,
   }

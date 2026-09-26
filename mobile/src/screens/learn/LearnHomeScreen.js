@@ -10,6 +10,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../api';
 import { fmt, LEVEL_COLORS } from '../../learn/format';
 import { syncReviewReminder } from '../../learn/reminders';
+import { FONTS } from '../../fonts';
 
 export default function LearnHomeScreen({ T, navigation }) {
   const { t, lang } = useLanguage();
@@ -164,14 +165,14 @@ export default function LearnHomeScreen({ T, navigation }) {
   );
 }
 
-const serif = Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif';
-const arabic = Platform.OS === 'ios' ? 'Amiri' : 'serif';
+const serif = FONTS.serifItalic;
+const arabic = FONTS.arabic;
 
 const styles = StyleSheet.create({
   topBar: { paddingHorizontal: 22, paddingTop: 12 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   header: { paddingHorizontal: 22, marginTop: 14 },
-  title: { fontSize: 34, fontStyle: 'italic', fontFamily: serif },
+  title: { fontSize: 34, fontFamily: serif },
   titleAr: { fontSize: 22, fontFamily: arabic, marginTop: 2 },
   subtitle: { fontSize: 14, marginTop: 6 },
   block: { paddingHorizontal: 22, marginTop: 18 },
@@ -182,7 +183,7 @@ const styles = StyleSheet.create({
   reviewText: { color: '#fff', fontSize: 15, fontWeight: '600' },
   reviewNone: { fontSize: 16, fontWeight: '600', marginTop: 6 },
   reviewPlay: { width: 46, height: 46, borderRadius: 23, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
-  sectionTitle: { fontSize: 22, fontStyle: 'italic', fontFamily: serif },
+  sectionTitle: { fontSize: 22, fontFamily: serif },
   empty: { paddingHorizontal: 22, marginTop: 20, fontSize: 14 },
   courseCard: { borderRadius: 20, borderWidth: 1, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 },
   courseBadge: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

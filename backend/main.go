@@ -173,6 +173,9 @@ func main() {
 	apphttp.NewLearnHandler(protected, learnSvc)
 	apphttp.NewLearnAdminHandler(adminGroup, learnSvc)
 
+	khatmSvc := impl.NewKhatmService(postgres.NewKhatmRepository(database.DB), azkarRepo, innovationSvc)
+	apphttp.NewKhatmHandler(protected, khatmSvc)
+
 	transcendenceRepo := postgres.NewTranscendenceRepository(database.DB)
 	transcendenceSvc := impl.NewTranscendenceService(transcendenceRepo, tafsir.NewClient())
 	apphttp.NewTranscendenceHandler(protected, transcendenceSvc)

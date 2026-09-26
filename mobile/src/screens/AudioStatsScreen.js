@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { PieChart } from 'react-native-chart-kit';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 const { width } = Dimensions.get('window');
 
@@ -138,7 +139,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 22, paddingTop: 60, marginBottom: 30 },
   backBtn: { marginBottom: 12 },
-  headerTitle: { fontSize: 32, fontWeight: '700', fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  headerTitle: { fontSize: 32, fontWeight: '700', fontFamily: FONTS.serifItalic },
   headerSub: { fontSize: 14, marginTop: 4 },
   hero: { paddingHorizontal: 22 },
   heroCard: { padding: 30, borderRadius: 30, borderWidth: 1, alignItems: 'center', backgroundColor: '#fff' },

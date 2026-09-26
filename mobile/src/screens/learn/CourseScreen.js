@@ -8,6 +8,7 @@ import { Touchable, Reveal, ProgressBar, Skeleton, Pulse } from '../../component
 import { useLanguage } from '../../context/LanguageContext';
 import { api } from '../../api';
 import { fmt, LEVEL_COLORS, PATH_STEPS } from '../../learn/format';
+import { FONTS } from '../../fonts';
 
 const MODES = [
   { id: 'path', icon: 'trail-sign', steps: PATH_STEPS },
@@ -171,8 +172,8 @@ export default function CourseScreen({ T, navigation, route }) {
   );
 }
 
-const serif = Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif';
-const arabic = Platform.OS === 'ios' ? 'Amiri' : 'serif';
+const serif = FONTS.serifItalic;
+const arabic = FONTS.arabic;
 
 const styles = StyleSheet.create({
   topBar: { paddingHorizontal: 22, paddingTop: 12 },
@@ -180,7 +181,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 22, marginTop: 14 },
   levelPill: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   levelText: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6 },
-  title: { fontSize: 30, fontStyle: 'italic', fontFamily: serif, marginTop: 10 },
+  title: { fontSize: 30, fontFamily: serif, marginTop: 10 },
   titleAr: { fontSize: 20, fontFamily: arabic, marginTop: 2 },
   desc: { fontSize: 14, marginTop: 8, lineHeight: 20 },
   meta: { fontSize: 12, fontWeight: '700', marginTop: 16 },

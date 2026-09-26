@@ -9,6 +9,7 @@ import { Magnetometer } from 'expo-sensors';
 import * as Location from 'expo-location';
 import * as Haptics from 'expo-haptics';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 
 export default function QiblaScreen({ T }) {
@@ -194,12 +195,11 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     fontSize: 28,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   topArabic: {
     fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
     marginTop: -4,
   },
   introText: {
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   kaabaAr: {
     fontSize: 20,
     fontWeight: '700',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   kaabaEn: {
     fontSize: 9,
@@ -278,8 +278,7 @@ const styles = StyleSheet.create({
   statVal: {
     fontSize: 18,
     fontWeight: '500',
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
     marginTop: 4,
   },
   statusBox: {

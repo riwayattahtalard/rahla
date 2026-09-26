@@ -75,6 +75,44 @@ func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string, reciterI
 	return ayahs, nil
 }
 
+// GetAyahsByPage returns the ayahs printed on one page of the Madani mushaf
+// (1-604), with their surah names for the page headers.
+func (r *quranRepository) GetAyahsByPage(page int, lang string, reciterID int) ([]domain.Ayah, error) {
+	if lang == "" {
+		lang = "en"
+	}
+	rows, err := r.db.Query(`
+		SELECT a.id, a.surah_number, a.number_in_surah, a.text_ar, a.text_en,
+		       COALESCE(t.translation_text, a.text_en) AS translation,
+		       a.juz_number, s.timestamp_start, s.timestamp_end, s.word_timings,
+		       a.page_number, su.name_ar, su.name_en
+		FROM ayahs a
+		JOIN surahs su ON su.number = a.surah_number
+		LEFT JOIN translations t ON t.ayah_id = a.id AND t.language_code = $2
+		LEFT JOIN ayah_audio_sync s ON s.ayah_id = a.id AND s.reciter_id = $3
+		WHERE a.page_number = $1
+		ORDER BY a.surah_number, a.number_in_surah`, page, lang, reciterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	ayahs := []domain.Ayah{}
+	for rows.Next() {
+		var a domain.Ayah
+		var timingsJSON []byte
+		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.Translation, &a.JuzNumber,
+			&a.AudioTimestampStart, &a.AudioTimestampEnd, &timingsJSON, &a.PageNumber, &a.SurahNameAr, &a.SurahNameEn); err != nil {
+			return nil, err
+		}
+		if timingsJSON != nil && json.Unmarshal(timingsJSON, &a.WordTimings) != nil {
+			a.WordTimings = []interface{}{}
+		}
+		ayahs = append(ayahs, a)
+	}
+	return ayahs, rows.Err()
+}
+
 func (r *quranRepository) GetAyahsByJuz(juzNumber int, lang string, reciterID int) ([]domain.Ayah, error) {
 	if lang == "" {
 		lang = "en"

@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { useLanguage } from '../context/LanguageContext';
 import { fmt } from '../learn/format';
+import { FONTS } from '../fonts';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 const R = 112;
@@ -195,13 +196,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 20,
-    fontStyle: 'italic',
     fontWeight: '500',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   subtitle: {
     fontSize: 14,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
     marginTop: -2,
   },
   presetWrapper: {
@@ -229,13 +229,12 @@ const styles = StyleSheet.create({
   arabicText: {
     fontSize: 32,
     textAlign: 'center',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   translitText: {
     fontSize: 16,
-    fontStyle: 'italic',
     marginTop: 8,
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   ringArea: {
     alignItems: 'center',
@@ -282,8 +281,7 @@ const styles = StyleSheet.create({
   countNum: {
     fontSize: 88,
     fontWeight: '500',
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
     lineHeight: 88,
     marginTop: 4,
   },
@@ -309,8 +307,7 @@ const styles = StyleSheet.create({
   statVal: {
     fontSize: 24,
     fontWeight: '500',
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
     marginTop: 2,
   },
   statDivider: {

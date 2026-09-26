@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
@@ -15,6 +16,13 @@ func NewQuranService(repo domain.QuranRepository) service.QuranService {
 
 func (u *quranService) GetAllSurahs() ([]domain.Surah, error) {
 	return u.repo.GetSurahs()
+}
+
+func (u *quranService) GetPageContent(page int, lang string, reciterID int) ([]domain.Ayah, error) {
+	if page < 1 || page > domain.TotalMushafPages {
+		return nil, apperror.BadRequest("page must be between 1 and 604")
+	}
+	return u.repo.GetAyahsByPage(page, lang, reciterID)
 }
 
 func (u *quranService) GetSurahContent(number int, lang string, reciterID int) ([]domain.Ayah, error) {

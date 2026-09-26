@@ -7,6 +7,7 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 export default function ProfileScreen({ T, navigation }) {
   const { t, lang } = useLanguage();
   const { logoutWithAlert } = useAuth();
@@ -126,17 +127,17 @@ const styles = StyleSheet.create({
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   header: { paddingHorizontal: 22, paddingTop: 64, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   backBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  headerTitle: { fontSize: 18, fontWeight: '700', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  headerTitle: { fontSize: 18, fontWeight: '700', fontFamily: FONTS.serif },
   hero: { alignItems: 'center', marginTop: 32 },
   avatarWrapper: { width: 100, height: 100, borderRadius: 50, borderWidth: 2, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 10, elevation: 4 },
   avatarText: { fontSize: 40, fontWeight: '700' },
-  userName: { fontSize: 24, fontWeight: '700', marginTop: 16, fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  userName: { fontSize: 24, fontWeight: '700', marginTop: 16, fontFamily: FONTS.serif },
   userEmail: { fontSize: 14, opacity: 0.7, marginTop: 4 },
   locationBadge: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, marginTop: 12 },
   locationText: { fontSize: 11, fontWeight: '700' },
   statsRow: { flexDirection: 'row', paddingHorizontal: 22, gap: 10, marginTop: 32 },
   statItem: { flex: 1, padding: 16, borderRadius: 24, alignItems: 'center' },
-  statValue: { fontSize: 18, fontWeight: '700', marginTop: 8, fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  statValue: { fontSize: 18, fontWeight: '700', marginTop: 8, fontFamily: FONTS.serif },
   statLabel: { fontSize: 9, letterSpacing: 1, textTransform: 'uppercase', marginTop: 2 },
   content: { paddingHorizontal: 22, marginTop: 32 },
   sectionTitle: { fontSize: 10, letterSpacing: 1.5, fontWeight: '800', marginBottom: 16 },

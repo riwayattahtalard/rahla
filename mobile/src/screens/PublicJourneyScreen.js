@@ -7,6 +7,7 @@ import { api } from '../api';
 import SpiritualHeatmap from '../components/SpiritualHeatmap';
 import SpiritualAnalytics from '../components/SpiritualAnalytics';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 const { width } = Dimensions.get('window');
 
@@ -125,7 +126,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { paddingHorizontal: 22, paddingTop: 56, marginBottom: 20 },
   headerBack: { marginBottom: 10 },
-  title: { fontSize: 28, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  title: { fontSize: 28, fontFamily: FONTS.serifItalic },
   subtitle: { fontSize: 13, marginTop: 4 },
   errorContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 40 },
   errorText: { fontSize: 16, textAlign: 'center', marginVertical: 20, fontWeight: '500' },

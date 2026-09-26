@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Page } from '../theme';
 import { Touchable, Reveal } from '../components/motion';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 // ⚠️ Fill in before publishing: the address users write to about their data.
 // The stores require a reachable contact in the privacy policy.
@@ -85,7 +86,7 @@ export default function PrivacyScreen({ T, navigation }) {
 const styles = StyleSheet.create({
   body: { padding: 22, paddingBottom: 60 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 30, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif', marginTop: 8 },
+  title: { fontSize: 30, fontFamily: FONTS.serifItalic, marginTop: 8 },
   note: { fontSize: 13, marginTop: 6 },
   intro: { fontSize: 15, lineHeight: 22, marginTop: 10, marginBottom: 8 },
   card: { borderRadius: 18, borderWidth: 1, padding: 16, marginTop: 12 },

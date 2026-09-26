@@ -14,6 +14,7 @@ import { getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { computePrayerTimes, METHODS, DEFAULT_SETTINGS } from '../prayer/times';
 import { getPlace, getPrayerSettings, savePrayerSettings, placeFromGPS } from '../prayer/settings';
 import { toHijri, formatHijri } from '../prayer/hijri';
+import { FONTS } from '../fonts';
 
 // The notification service expects { name, ar, time }; this screen's rows also
 // include Sunrise, which isn't a prayer to be called to.
@@ -269,12 +270,11 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     fontSize: 28,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   topArabic: {
     fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
     marginTop: -4,
   },
   locationWrapper: {
@@ -304,8 +304,7 @@ const styles = StyleSheet.create({
   },
   dateText: {
     fontSize: 22,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   hijriText: {
     fontSize: 12,
@@ -346,17 +345,15 @@ const styles = StyleSheet.create({
   },
   nameEn: {
     fontSize: 20,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   nameAr: {
     fontSize: 15,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   timeText: {
     fontSize: 22,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   reminderWrapper: {
     paddingHorizontal: 22,

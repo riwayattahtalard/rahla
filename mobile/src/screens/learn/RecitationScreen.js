@@ -14,6 +14,7 @@ import { getRecitationEngine } from '../../learn/engine';
 import { resolveSurahAudioUrl, reciterOffset, playSegment } from '../../learn/audio';
 import { fmt, formatDue, WORD_COLORS } from '../../learn/format';
 import { syncReviewReminder } from '../../learn/reminders';
+import { FONTS } from '../../fonts';
 
 const MAX_RECORDING_MS = 90000;
 
@@ -581,7 +582,7 @@ function SessionSummary({ T, t, summary, mode, lesson, hasNextStep, onNextStep, 
   );
 }
 
-const arabic = Platform.OS === 'ios' ? 'Amiri' : 'serif';
+const arabic = FONTS.quran;
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 30 },

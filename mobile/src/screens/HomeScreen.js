@@ -14,6 +14,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { UmmahPulse } from '../components/UmmahPulse';
 import { computePrayerTimes } from '../prayer/times';
 import { getPlace, getPrayerSettings, placeFromCity } from '../prayer/settings';
+import { FONTS } from '../fonts';
 
 const { width } = Dimensions.get('window');
 
@@ -161,6 +162,8 @@ export default function HomeScreen({ T, navigation }) {
 
   const innovations = [
     { label: t('learn_title'), icon: 'mic', color: '#00897B', route: 'LearnHome' },
+    { label: t('khatm'), icon: 'calendar', color: '#8D6E63', route: 'Khatm' },
+    { label: t('mushaf'), icon: 'book-outline', color: '#5C6BC0', route: 'Mushaf' },
     { label: t('alphabet'), icon: 'book', color: '#E91E63', route: 'Alphabet' },
     { label: t('garden'), icon: 'leaf', color: '#4CAF50', route: 'Garden' },
     { label: t('compass'), icon: 'compass', color: '#2196F3', route: 'Compass' },
@@ -408,7 +411,7 @@ const styles = StyleSheet.create({
   nowDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' },
   headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dateText: { fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', fontWeight: '600' },
-  greeting: { fontSize: 32, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif', marginTop: 4 },
+  greeting: { fontSize: 32, fontFamily: FONTS.serifItalic, marginTop: 4 },
   subtitle: { fontSize: 14, marginTop: 2 },
   heroWrapper: { paddingHorizontal: 22, marginTop: 22 },
   heroCard: { borderRadius: 22, borderWidth: 1, padding: 22, position: 'relative', overflow: 'hidden' },
@@ -417,8 +420,8 @@ const styles = StyleSheet.create({
   label: { fontSize: 11, letterSpacing: 1.6, fontWeight: '600' },
   inTime: { fontSize: 11, fontWeight: '600' },
   heroNameRow: { flexDirection: 'row', alignItems: 'baseline', gap: 14, marginTop: 10 },
-  heroPrayerName: { fontSize: 44, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif', lineHeight: 48 },
-  heroPrayerAr: { fontSize: 26, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
+  heroPrayerName: { fontSize: 44, fontFamily: FONTS.serifItalic, lineHeight: 48 },
+  heroPrayerAr: { fontSize: 26, fontFamily: FONTS.arabic },
   heroSub: { fontSize: 13, letterSpacing: 0.4, marginTop: 6 },
   journeyCard: {
     borderRadius: 22,
@@ -447,7 +450,7 @@ const styles = StyleSheet.create({
   learnIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   learnTitle: { fontSize: 16, fontWeight: '700' },
   learnSub: { fontSize: 12, marginTop: 2 },
-  learnAr: { fontSize: 20, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
+  learnAr: { fontSize: 20, fontFamily: FONTS.arabic },
   stripWrapper: { marginTop: 18 },
 
   stripContent: { paddingHorizontal: 22, gap: 8 },
@@ -457,18 +460,18 @@ const styles = StyleSheet.create({
   checkIcon: { marginTop: 4 },
   gridSection: { paddingHorizontal: 22, marginTop: 26 },
   gridHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 },
-  gridTitle: { fontSize: 22, fontStyle: 'italic', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
-  gridTitleAr: { fontSize: 18, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
+  gridTitle: { fontSize: 22, fontFamily: FONTS.serifItalic },
+  gridTitleAr: { fontSize: 18, fontFamily: FONTS.arabic },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   gridCard: { width: (width - 54) / 2, minHeight: 112, borderRadius: 18, borderWidth: 1, padding: 16 },
   gridIconBox: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  gridName: { fontSize: 18, fontWeight: '500', fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif', marginTop: 16 },
-  gridAr: { fontSize: 14, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif', marginTop: 2, textAlign: 'left' },
+  gridName: { fontSize: 18, fontWeight: '500', fontFamily: FONTS.serif, marginTop: 16 },
+  gridAr: { fontSize: 14, fontFamily: FONTS.arabic, marginTop: 2, textAlign: 'left' },
   gridCount: { position: 'absolute', bottom: 12, right: 14, fontSize: 11, fontWeight: '600' },
   verseWrapper: { paddingHorizontal: 22, marginTop: 26 },
   verseCard: { borderRadius: 20, borderWidth: 1, padding: 22, overflow: 'hidden' },
-  verseAr: { fontSize: 24, lineHeight: 46, textAlign: 'center', marginTop: 14, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
-  verseEn: { fontSize: 15, fontStyle: 'italic', textAlign: 'center', marginTop: 10, lineHeight: 22, fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif' },
+  verseAr: { fontSize: 24, lineHeight: 46, textAlign: 'center', marginTop: 14, fontFamily: FONTS.quran },
+  verseEn: { fontSize: 15, textAlign: 'center', marginTop: 10, lineHeight: 22, fontFamily: FONTS.serifItalic },
   innovationGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   innovCard: { width: (width - 54) / 2, padding: 16, borderRadius: 18, borderWidth: 1, alignItems: 'center' },
   innovIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },

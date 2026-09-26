@@ -27,10 +27,14 @@
     },
     "plugins": [
       "expo-secure-store",
-      ["expo-speech-recognition", {
-        "microphonePermission": "Allow Quran to use the microphone for Arabic pronunciation exercises.",
-        "speechRecognitionPermission": "Allow Quran to recognize your speech for Arabic letter learning."
-      }]
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Quran to use the microphone for Arabic pronunciation exercises.",
+          "speechRecognitionPermission": "Allow Quran to recognize your speech for Arabic letter learning."
+        }
+      ],
+      "expo-font"
     ]
   }
 }

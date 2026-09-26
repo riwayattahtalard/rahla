@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import * as Haptics from 'expo-haptics';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 const { width } = Dimensions.get('window');
 
@@ -283,12 +284,11 @@ const styles = StyleSheet.create({
   },
   topTitle: {
     fontSize: 28,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
   },
   topArabic: {
     fontSize: 16,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
     marginTop: -4,
   },
   achievementBadge: {
@@ -398,13 +398,13 @@ const styles = StyleSheet.create({
   itemEn: {
     fontSize: 18,
     fontWeight: '500',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serif,
   },
   itemAr: {
     fontSize: 14,
     marginTop: 2,
     textAlign: 'left',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   emptyState: {
     alignItems: 'center',

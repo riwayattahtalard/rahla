@@ -1,6 +1,7 @@
 package http
 
 import (
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"strconv"
 	"github.com/gofiber/fiber/v2"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
@@ -17,6 +18,7 @@ func NewQuranHandler(router fiber.Router, service service.QuranService) {
 	quran := router.Group("/quran")
 	quran.Get("/surahs", handler.GetSurahs)
 	quran.Get("/surahs/:number", handler.GetSurahContent)
+	quran.Get("/pages/:page", handler.GetPageContent)
 	quran.Get("/juz", handler.GetJuzList)
 	quran.Get("/juz/:number", handler.GetJuzContent)
 	quran.Post("/bookmark", handler.ToggleBookmark)
@@ -62,6 +64,19 @@ func (h *QuranHandler) GetSurahs(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(surahs)
+}
+
+// GET /api/quran/pages/:page?lang=en&reciter_id=1 — one mushaf page (1-604).
+func (h *QuranHandler) GetPageContent(c *fiber.Ctx) error {
+	page, err := c.ParamsInt("page")
+	if err != nil {
+		return apperror.BadRequest("invalid page")
+	}
+	ayahs, err := h.service.GetPageContent(page, c.Query("lang", "en"), c.QueryInt("reciter_id", 1))
+	if err != nil {
+		return err
+	}
+	return c.JSON(ayahs)
 }
 
 func (h *QuranHandler) GetSurahContent(c *fiber.Ctx) error {

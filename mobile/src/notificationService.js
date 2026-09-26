@@ -125,7 +125,9 @@ export const NotificationService = {
         content: {
           title: copy.title(pName, pAr),
           body: copy.body(pName),
-          sound: Platform.OS === 'ios' ? 'adhan.caf' : 'adhan', // Placeholder for custom sounds
+          // No adhan recording is bundled yet: use the system sound so the
+          // reminder is never silent. (Add a licensed adhan file to use it here.)
+          sound: 'default',
           data: { prayer: pName },
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: hours, minute: minutes, channelId: 'adhan' },
@@ -169,6 +171,25 @@ export const NotificationService = {
         seconds: 60 * 60 * 24 * 3,
         repeats: true,
       },
+    });
+  },
+
+  /** Daily evening reminder while a khatm plan is active and unfinished. */
+  scheduleKhatmReminder: async (status, lang = 'en') => {
+    await Notifications.cancelScheduledNotificationAsync('khatm-daily').catch(() => {});
+    if (!status?.plan || status.plan.completed_at) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const left = status.plan.days - (status.done_count || 0);
+    const copy = {
+      en: ['Your khatm portion 📖', `${left} portion${left > 1 ? 's' : ''} left. A few pages today keep you on track.`],
+      fr: ['Votre part du khatm 📖', `Encore ${left} part${left > 1 ? 's' : ''}. Quelques pages aujourd'hui suffisent.`],
+      ar: ['وِردك من الختمة 📖', `بقي ${left} من الأوراد. صفحات قليلة اليوم تكفي.`],
+    }[lang] || null;
+    const [title, body] = copy || ['Your khatm portion 📖', `${left} portions left.`];
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'khatm-daily',
+      content: { title, body, data: { type: 'khatm' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 20, minute: 30 },
     });
   },
 

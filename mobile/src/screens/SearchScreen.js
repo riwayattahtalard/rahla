@@ -5,6 +5,7 @@ import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { FONTS } from '../fonts';
 
 export default function SearchScreen({ T, navigation }) {
   const { t } = useLanguage();
@@ -157,7 +158,7 @@ const styles = StyleSheet.create({
   },
   titleAr: {
     fontSize: 13,
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
   },
   snippet: {
     fontSize: 12,

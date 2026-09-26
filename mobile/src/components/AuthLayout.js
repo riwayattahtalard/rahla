@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { IslamicPattern, Ornament } from './IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path, Circle, G } from 'react-native-svg';
+import { FONTS } from '../fonts';
 
 export function AuthShell({ T, children }) {
   return (
@@ -134,13 +135,12 @@ const styles = StyleSheet.create({
   brandArabic: {
     fontSize: 30,
     fontWeight: '700',
-    fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif',
+    fontFamily: FONTS.arabic,
     marginTop: 10,
   },
   brandEnglish: {
     fontSize: 30,
-    fontStyle: 'italic',
-    fontFamily: Platform.OS === 'ios' ? 'Cormorant Garamond' : 'serif',
+    fontFamily: FONTS.serifItalic,
     marginTop: -4,
   }
 });
