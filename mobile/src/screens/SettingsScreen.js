@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Platform, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList, Switch } from 'react-native';
 import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
+import { placeFromCity } from '../prayer/settings';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
@@ -90,6 +91,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     const res = await api.updateLocation(city, country);
     setSaving(false);
     if (!res.error) {
+      // Prayer times are computed on the phone: turn the city into coordinates too.
+      placeFromCity(city, country).catch(() => {});
       Alert.alert(t('success'), t('location_updated'));
     } else if (res.authError) {
       Alert.alert(t('session_expired'), t('relogin_to_update'));

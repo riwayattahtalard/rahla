@@ -7,13 +7,14 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "node --test src/learn/__tests__/*.test.mjs"
+    "test": "node --test src/learn/__tests__/*.test.mjs src/prayer/__tests__/*.test.mjs"
   },
   "dependencies": {
     "@react-navigation/bottom-tabs": "^7.15.9",
     "@react-navigation/native": "^7.2.2",
     "@react-navigation/native-stack": "^7.14.11",
     "@react-navigation/stack": "^7.8.10",
+    "adhan": "^4.4.6",
     "expo": "~54.0.0",
     "expo-application": "~7.0.8",
     "expo-asset": "~12.0.13",

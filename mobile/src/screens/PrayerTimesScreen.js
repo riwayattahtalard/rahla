@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, Platform, ScrollView, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, StyleSheet, Platform, ScrollView, ActivityIndicator, Alert, Modal } from 'react-native';
+import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import * as Haptics from 'expo-haptics';
 import { Page } from '../theme';
@@ -10,6 +11,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
 import { getReminderPrefs, saveReminderPrefs } from '../notificationService';
+import { computePrayerTimes, METHODS, DEFAULT_SETTINGS } from '../prayer/times';
+import { getPlace, getPrayerSettings, savePrayerSettings, placeFromGPS } from '../prayer/settings';
+import { toHijri, formatHijri } from '../prayer/hijri';
 
 // The notification service expects { name, ar, time }; this screen's rows also
 // include Sunrise, which isn't a prayer to be called to.
@@ -17,18 +21,18 @@ const toSchedule = (list) => list.filter(p => !p.nonFard).map(p => ({ name: p.en
 
 export default function PrayerTimesScreen({ T }) {
   const { t, lang } = useLanguage();
-  const [user, setUser] = useState(null);
+  const [place, setPlace] = useState(null);
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [prayers, setPrayers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [hijri, setHijri] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   useEffect(() => { getReminderPrefs().then(p => setRemindersEnabled(p.adhan)); }, []);
 
   const toggleReminders = async () => {
     Haptics.selectionAsync();
     const newState = !remindersEnabled;
-
-    
     if (newState) {
       const granted = await NotificationService.requestPermissions();
       if (!granted) {
@@ -49,37 +53,21 @@ export default function PrayerTimesScreen({ T }) {
     }
   };
 
+  // Computed on the phone with adhan-js — works offline, no third-party API.
+  const recompute = (where, s) => {
+    const list = computePrayerTimes(where, s).map(p => ({ ...p, label: p.nonFard ? t('sunrise') : undefined }));
+    setPrayers(list);
+    NotificationService.schedulePrayerNotifications(toSchedule(list), lang);
+  };
+
   const fetchData = async () => {
     try {
-      const profile = await api.getProfile();
-      setUser(profile);
-
-      const city = profile?.city || 'Tunis';
-      const country = profile?.country || 'Tunisia';
-
-      const response = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${city}&country=${country}&method=3`);
-      const json = await response.json();
-      
-      if (json.data) {
-        const timings = json.data.timings;
-        setHijri(`${json.data.date.hijri.day} ${json.data.date.hijri.month.en} ${json.data.date.hijri.year}`);
-        
-        const list = [
-          { en: 'Fajr', ar: 'الفجر', t: timings.Fajr, icon: 'sunny-outline' },
-          { en: 'Sunrise', label: t('sunrise'), ar: 'الشروق', t: timings.Sunrise, icon: 'sunny', nonFard: true },
-          { en: 'Dhuhr', ar: 'الظهر', t: timings.Dhuhr, icon: 'sunny' },
-          { en: 'Asr', ar: 'العصر', t: timings.Asr, icon: 'sunny' },
-          { en: 'Maghrib', ar: 'المغرب', t: timings.Maghrib, icon: 'sunny' },
-          { en: 'Isha', ar: 'العشاء', t: timings.Isha, icon: 'moon' },
-        ];
-        setPrayers(list);
-        
-        // Auto-schedule if enabled
-        // The service itself skips this when adhan reminders are turned off.
-        NotificationService.schedulePrayerNotifications(toSchedule(list), lang);
-      }
+      const [where, s] = await Promise.all([getPlace(), getPrayerSettings()]);
+      setPlace(where);
+      setSettings(s);
+      recompute(where, s);
     } catch (e) {
-      console.log('Error fetching prayer times:', e);
+      console.log('Error computing prayer times:', e);
     } finally {
       setLoading(false);
     }
@@ -91,16 +79,35 @@ export default function PrayerTimesScreen({ T }) {
     }, [])
   );
 
-  const calculateNow = (pTime) => {
-    const now = new Date();
-    const [h, m] = pTime.split(':').map(Number);
-    const pMins = h * 60 + m;
-    const nowMins = now.getHours() * 60 + now.getMinutes();
-    
-    // This is a simplified "is now" logic for the UI indicator
-    // In a real app we'd find the interval between current and next
-    return false; // Will be handled by matching nextPrayer logic if needed
+  const updateSettings = async (patch) => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    await savePrayerSettings(next);
+    if (place) recompute(place, next);
+    Haptics.selectionAsync().catch(() => {});
   };
+
+  const useGPS = async () => {
+    setLocating(true);
+    try {
+      const where = await placeFromGPS();
+      if (!where) {
+        Alert.alert(t('location_denied_title'), t('location_denied_body'));
+        return;
+      }
+      setPlace(where);
+      recompute(where, settings);
+      // Keep the profile in sync for Circles / the pulse map.
+      if (where.city && where.country) api.updateLocation(where.city, where.country).catch(() => {});
+    } catch (e) {
+      Alert.alert(t('location_denied_title'), t('location_failed'));
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const hijri = formatHijri(toHijri(new Date(), settings.hijriAdjust || 0), lang);
+  const nowMins = new Date().getHours() * 60 + new Date().getMinutes();
 
   if (loading) {
     return (
@@ -121,39 +128,43 @@ export default function PrayerTimesScreen({ T }) {
         </View>
       </View>
 
-      {/* Location */}
+      {/* Location + method */}
       <View style={styles.locationWrapper}>
-        <View style={[styles.locationBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-          <Ionicons name="globe-outline" size={15} color={T.ink} />
-          <Text style={[styles.locationText, { color: T.ink }]}>
-            {user?.city || 'Tunis'}, {user?.country || 'Tunisia'}
+        <Touchable onPress={() => setShowSettings(true)} style={[styles.locationBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+          <Ionicons name={place?.isDefault ? 'location-outline' : 'location'} size={15} color={T.ink} />
+          <Text style={[styles.locationText, { color: T.ink }]} numberOfLines={1}>
+            {place?.city || t('unknown_place')}{place?.country ? `, ${place.country}` : ''}
           </Text>
-          <Text style={[styles.methodText, { color: T.muted }]}>MWL</Text>
-        </View>
+          <Text style={[styles.methodText, { color: T.muted }]} numberOfLines={1}>{METHODS[settings.method]}</Text>
+          <Ionicons name="options-outline" size={15} color={T.accentDeep} />
+        </Touchable>
+        {place?.isDefault && (
+          <Touchable onPress={useGPS} style={styles.gpsHint}>
+            <Text style={{ color: T.accentDeep, fontSize: 12, fontWeight: '600' }}>{t('set_my_location')}</Text>
+          </Touchable>
+        )}
       </View>
 
       {/* Date */}
       <View style={styles.dateRow}>
         <View>
           <Text style={[styles.dateText, { color: T.ink }]}>
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            {new Date().toLocaleDateString(lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr-FR' : 'en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </Text>
           <Text style={[styles.hijriText, { color: T.muted }]}>{hijri}</Text>
         </View>
-        <Touchable onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); fetchData(); }} style={[styles.todayBtn, { borderColor: T.hairlineStrong }]}>
-          <Text style={[styles.todayText, { color: T.ink }]}>{t('refresh')}</Text>
+        <Touchable onPress={useGPS} disabled={locating} style={[styles.todayBtn, { borderColor: T.hairlineStrong }]}>
+          {locating
+            ? <ActivityIndicator size="small" color={T.accent} />
+            : <Text style={[styles.todayText, { color: T.ink }]}>{t('my_location')}</Text>}
         </Touchable>
       </View>
-
-
 
       {/* Times List */}
       <ScrollView style={styles.list} showsVerticalScrollIndicator={false}>
         {prayers.map((p, i) => {
-          const now = new Date();
           const [h, m] = p.t.split(':').map(Number);
-          const isPast = (now.getHours() * 60 + now.getMinutes()) > (h * 60 + m);
-          
+          const isPast = nowMins > (h * 60 + m);
           return (
             <Reveal key={p.en} index={i} delay={60} style={[styles.item, i < prayers.length - 1 && { borderBottomColor: T.hairline }, p.nonFard && { opacity: 0.6 }]}>
               <View style={[styles.iconBox, { backgroundColor: (T.dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)') }]}>
@@ -177,7 +188,7 @@ export default function PrayerTimesScreen({ T }) {
 
       {/* Reminder Bar */}
       <View style={styles.reminderWrapper}>
-        <Touchable 
+        <Touchable
           onPress={toggleReminders}
           activeOpacity={0.8}
           style={[styles.reminderBox, { backgroundColor: T.surface, borderColor: T.hairline }]}
@@ -191,11 +202,66 @@ export default function PrayerTimesScreen({ T }) {
           </Text>
         </Touchable>
       </View>
+
+      {/* Calculation settings */}
+      <Modal visible={showSettings} transparent animationType="fade" onRequestClose={() => setShowSettings(false)}>
+        <Touchable activeOpacity={1} style={styles.overlay} onPress={() => setShowSettings(false)}>
+          <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.sheet, { backgroundColor: T.page }]}>
+            <Touchable activeOpacity={1} onPress={() => {}}>
+              <Text style={[styles.sheetTitle, { color: T.ink }]}>{t('calculation_settings')}</Text>
+
+              <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('asr_madhab')}</Text>
+              <View style={styles.segment}>
+                {[['shafi', t('madhab_shafi')], ['hanafi', t('madhab_hanafi')]].map(([k, label]) => (
+                  <Touchable key={k} onPress={() => updateSettings({ madhab: k })}
+                    style={[styles.segmentBtn, { borderColor: T.hairlineStrong }, settings.madhab === k && { backgroundColor: T.accent, borderColor: T.accent }]}>
+                    <Text style={{ color: settings.madhab === k ? '#fff' : T.ink, fontWeight: '600', fontSize: 13 }}>{label}</Text>
+                  </Touchable>
+                ))}
+              </View>
+
+              <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('hijri_adjust')}</Text>
+              <View style={styles.stepper}>
+                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.max(-2, (settings.hijriAdjust || 0) - 1) })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]}>
+                  <Ionicons name="remove" size={18} color={T.ink} />
+                </Touchable>
+                <Text style={{ color: T.ink, fontWeight: '700', minWidth: 48, textAlign: 'center' }}>
+                  {(settings.hijriAdjust || 0) > 0 ? '+' : ''}{settings.hijriAdjust || 0}
+                </Text>
+                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.min(2, (settings.hijriAdjust || 0) + 1) })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]}>
+                  <Ionicons name="add" size={18} color={T.ink} />
+                </Touchable>
+                <Text style={{ color: T.muted, fontSize: 12, flex: 1, marginLeft: 10 }}>{hijri}</Text>
+              </View>
+
+              <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('calculation_method')}</Text>
+              <ScrollView style={{ maxHeight: 260 }}>
+                {Object.entries(METHODS).map(([k, label]) => (
+                  <Touchable key={k} onPress={() => updateSettings({ method: k })} style={[styles.methodRow, { borderBottomColor: T.hairline }]}>
+                    <Text style={{ color: T.ink, flex: 1 }}>{label}</Text>
+                    {settings.method === k && <Ionicons name="checkmark-circle" size={18} color={T.accent} />}
+                  </Touchable>
+                ))}
+              </ScrollView>
+            </Touchable>
+          </Animated.View>
+        </Touchable>
+      </Modal>
     </Page>
   );
 }
 
 const styles = StyleSheet.create({
+  gpsHint: { paddingTop: 8, paddingLeft: 4 },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, padding: 22, paddingBottom: 36 },
+  sheetTitle: { fontSize: 20, fontWeight: '700', marginBottom: 6 },
+  sheetLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase', marginTop: 18, marginBottom: 8 },
+  segment: { flexDirection: 'row', gap: 10 },
+  segmentBtn: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
+  stepper: { flexDirection: 'row', alignItems: 'center' },
+  stepBtn: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  methodRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1 },
   topBar: {
     paddingHorizontal: 22,
     paddingTop: 56,

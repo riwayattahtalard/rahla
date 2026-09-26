@@ -12,6 +12,8 @@ import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
 
 import { UmmahPulse } from '../components/UmmahPulse';
+import { computePrayerTimes } from '../prayer/times';
+import { getPlace, getPrayerSettings, placeFromCity } from '../prayer/settings';
 
 const { width } = Dimensions.get('window');
 
@@ -85,52 +87,46 @@ export default function HomeScreen({ T, navigation }) {
     return () => clearTimeout(id);
   }, [nextIdx]);
 
+  const [place, setPlace] = useState(null);
+
+  // Prayer times are computed on the phone (adhan-js): no network needed.
   const fetchData = async () => {
     try {
-      const profile = await api.getProfile();
-      setUser(profile);
+      let [where, settings] = await Promise.all([getPlace(), getPrayerSettings()]);
+      const profile = await api.getProfile().catch(() => null);
+      if (profile && !profile.error) setUser(profile);
 
-      const city = profile?.city || 'Tunis';
-      const country = profile?.country || 'Tunisia';
-
-      const response = await fetch(`https://api.aladhan.com/v1/timingsByCity?city=${city}&country=${country}&method=3`);
-      const json = await response.json();
-      
-      if (json.data) {
-        const timings = json.data.timings;
-        const list = [
-          { name: 'Fajr', time: timings.Fajr, ar: 'الفجر' },
-          { name: 'Dhuhr', time: timings.Dhuhr, ar: 'الظهر' },
-          { name: 'Asr', time: timings.Asr, ar: 'العصر' },
-          { name: 'Maghrib', time: timings.Maghrib, ar: 'المغرب' },
-          { name: 'Isha', time: timings.Isha, ar: 'العشاء' },
-        ];
-
-        // NEW: Schedule Localized Notifications
-        const hasPermission = await NotificationService.requestPermissions();
-        if (hasPermission) {
-          NotificationService.schedulePrayerNotifications(list, lang);
-          NotificationService.scheduleHabitReminders(lang);
-        }
-
-        setPrayers(list);
-        setNow(new Date());
+      // First run: turn the city saved on the profile into coordinates once.
+      if (where.isDefault && profile?.city && profile?.country) {
+        where = (await placeFromCity(profile.city, profile.country).catch(() => null)) || where;
       }
+      setPlace(where);
+
+      const list = computePrayerTimes(where, settings)
+        .filter(p => !p.nonFard)
+        .map(p => ({ name: p.en, time: p.t, ar: p.ar }));
+
+      const hasPermission = await NotificationService.requestPermissions();
+      if (hasPermission) {
+        NotificationService.schedulePrayerNotifications(list, lang);
+        NotificationService.scheduleHabitReminders(lang);
+      }
+
+      setPrayers(list);
+      setNow(new Date());
     } catch (e) {
-      console.log('Error fetching prayer times:', e);
+      console.log('Error computing prayer times:', e);
     } finally {
       // Also fetch journey for streak info
       api.getUserJourney().then(data => {
         setJourney(data);
-        if (data) {
+        if (data && !data.error) {
           NotificationService.scheduleSmartReminders(data, lang);
         }
       }).catch(console.log);
       setLoading(false);
     }
   };
-
-
 
   useFocusEffect(
     useCallback(() => {
@@ -219,7 +215,7 @@ export default function HomeScreen({ T, navigation }) {
                 <Text style={[styles.heroPrayerAr, { color: T.accent }]}>{PRAYER_NAMES[nextPrayer?.name]?.ar || ''}</Text>
               </View>
               <Text style={[styles.heroSub, { color: T.muted }]}>
-                {nextPrayer?.time || '--:--'} · {user?.city || 'Tunis'}, {user?.country || 'Tunisia'}
+                {nextPrayer?.time || '--:--'} · {place?.city || user?.city || 'Tunis'}{(place?.country || user?.country) ? `, ${place?.country || user?.country}` : ''}
               </Text>
               <ProgressBar progress={nextPrayer?.progress} color={T.accent} track={T.hairlineStrong} style={{ marginTop: 16 }} />
               <Ornament color={T.accent} width={80} style={{ marginTop: 14, opacity: 0.7 }} />
