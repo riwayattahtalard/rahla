@@ -19,6 +19,7 @@ func NewQuranHandler(router fiber.Router, service service.QuranService) {
 	quran.Get("/surahs", handler.GetSurahs)
 	quran.Get("/surahs/:number", handler.GetSurahContent)
 	quran.Get("/pages/:page", handler.GetPageContent)
+	quran.Get("/words/:surah/:ayah", handler.GetWords)
 	quran.Get("/juz", handler.GetJuzList)
 	quran.Get("/juz/:number", handler.GetJuzContent)
 	quran.Post("/bookmark", handler.ToggleBookmark)
@@ -64,6 +65,20 @@ func (h *QuranHandler) GetSurahs(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(surahs)
+}
+
+// GET /api/quran/words/:surah/:ayah — word-by-word meanings of one ayah.
+func (h *QuranHandler) GetWords(c *fiber.Ctx) error {
+	surah, err1 := c.ParamsInt("surah")
+	ayah, err2 := c.ParamsInt("ayah")
+	if err1 != nil || err2 != nil {
+		return apperror.BadRequest("invalid ayah reference")
+	}
+	words, err := h.service.GetWords(surah, ayah)
+	if err != nil {
+		return err
+	}
+	return c.JSON(words)
 }
 
 // GET /api/quran/pages/:page?lang=en&reciter_id=1 — one mushaf page (1-604).

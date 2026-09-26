@@ -8,6 +8,7 @@ type QuranService interface {
 	GetAllSurahs() ([]domain.Surah, error)
 	GetSurahContent(number int, lang string, reciterID int) ([]domain.Ayah, error)
 	GetPageContent(page int, lang string, reciterID int) ([]domain.Ayah, error)
+	GetWords(surah, ayah int) ([]domain.QuranWord, error)
 	GetJuzContent(number int, lang string, reciterID int) ([]domain.Ayah, error)
 	GetJuzList() ([]domain.Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)

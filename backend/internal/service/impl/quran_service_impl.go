@@ -18,6 +18,13 @@ func (u *quranService) GetAllSurahs() ([]domain.Surah, error) {
 	return u.repo.GetSurahs()
 }
 
+func (u *quranService) GetWords(surah, ayah int) ([]domain.QuranWord, error) {
+	if surah < 1 || surah > 114 || ayah < 1 {
+		return nil, apperror.BadRequest("invalid ayah reference")
+	}
+	return u.repo.GetWords(surah, ayah)
+}
+
 func (u *quranService) GetPageContent(page int, lang string, reciterID int) ([]domain.Ayah, error) {
 	if page < 1 || page > domain.TotalMushafPages {
 		return nil, apperror.BadRequest("page must be between 1 and 604")

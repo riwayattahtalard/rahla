@@ -764,6 +764,12 @@ export const api = {
     return handleResponse(response);
   },
 
+  getWords: async (surah, ayah) => {
+    const response = await apiFetch(`${BASE_URL}/quran/words/${surah}/${ayah}`, { headers: await getHeaders() });
+    const data = await handleResponse(response);
+    return Array.isArray(data) ? data : [];
+  },
+
   // ── Circle assignments (teacher mode) ───────────────────────────
   getAssignments: async (circleId) => {
     const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments`, { headers: await getHeaders() });

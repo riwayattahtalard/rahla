@@ -17,6 +17,9 @@ import * as SecureStore from 'expo-secure-store';
 import TafsirModal from '../components/TafsirModal';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import WordSheet from '../components/WordSheet';
+import { normalizeWord } from '../learn/alignment';
+import { resolveSurahAudioUrl, reciterOffset, playSegment } from '../learn/audio';
 
 
 export default function QuranReaderScreen({ T, navigation, route }) {
@@ -34,6 +37,25 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const [selectedLanguage, setSelectedLanguage] = useState('en');
   const isRTL = selectedLanguage === 'ar' || selectedLanguage === 'ur';
   const { lang: appLang, t } = useLanguage();
+
+  // Word-by-word: tapping a word shows its meaning and can play it alone.
+  const [wordTarget, setWordTarget] = useState(null);
+  const wordAudio = React.useRef(null);
+  const openWord = (v, words, wIdx) => {
+    // Word positions count real words only (pause/waqf marks are separate tokens here).
+    const position = words.slice(0, wIdx + 1).filter(w => normalizeWord(w)).length;
+    const surah = v.surah_number || Number(n);
+    const seg = (v.word_timings || []).find(s => s[0] === wIdx + 1);
+    const onPlay = seg ? async () => {
+      wordAudio.current?.stop();
+      if (isPlaying) stopPlayback();
+      const offset = reciterOffset(surah, selectedReciter);
+      const url = await resolveSurahAudioUrl(surah, selectedReciter);
+      wordAudio.current = await playSegment(url, seg[1] + offset, seg[2] + offset).catch(() => null);
+    } : undefined;
+    if (normalizeWord(words[wIdx])) setWordTarget({ surah, ayah: v.number_in_surah, position, text: words[wIdx], onPlay });
+  };
+  React.useEffect(() => () => wordAudio.current?.stop(), []);
 
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
@@ -368,7 +390,8 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                      // word_timings use 1-based indexing for words
                      const isWordActive = activeWordKey === (wIdx + 1);
                      return (
-                       <KaraokeWord key={wIdx} word={word} active={isWordActive} verseActive={isActive} T={T} />
+                       <KaraokeWord key={wIdx} word={word} active={isWordActive} verseActive={isActive} T={T}
+                         onPress={() => openWord(v, words, wIdx)} />
                      );
                    })}
                 </View>
@@ -442,6 +465,8 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         onSelect={handleLanguageSelect}
         T={T}
       />
+
+      <WordSheet target={wordTarget} T={T} onClose={() => setWordTarget(null)} />
 
       <TafsirModal
         visible={showTafsir}
@@ -626,7 +651,7 @@ function VerseCard({ active, T, index, children }) {
 
 // One recited word: color + soft highlight pill cross-fade instead of resizing,
 // so lines don't reflow on every word.
-function KaraokeWord({ word, active, verseActive, T }) {
+function KaraokeWord({ word, active, verseActive, T, onPress }) {
   const p = useSharedValue(active ? 1 : 0);
   React.useEffect(() => {
     p.value = withTiming(active ? 1 : 0, { duration: active ? 120 : 260 });
@@ -637,7 +662,7 @@ function KaraokeWord({ word, active, verseActive, T }) {
     backgroundColor: interpolateColor(p.value, [0, 1], [T.accent + '00', T.accent + '26']),
   }), [base]);
   return (
-    <Animated.Text style={[styles.arabicVerse, styles.wordPill, { fontWeight: verseActive ? '600' : '400' }, style]}>
+    <Animated.Text onPress={onPress} suppressHighlighting style={[styles.arabicVerse, styles.wordPill, { fontWeight: verseActive ? '600' : '400' }, style]}>
       {word}{' '}
     </Animated.Text>
   );

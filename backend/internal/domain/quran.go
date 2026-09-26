@@ -25,6 +25,14 @@ type Ayah struct {
 	SurahNameEn string `json:"surah_name_en,omitempty" db:"surah_name_en"`
 }
 
+// QuranWord is one word of an ayah with its meaning (word-by-word mode).
+type QuranWord struct {
+	Position        int    `json:"position" db:"position"`
+	Text            string `json:"text" db:"text_uthmani"`
+	Translation     string `json:"translation" db:"translation_en"`
+	Transliteration string `json:"transliteration" db:"transliteration"`
+}
+
 type Juz struct {
 	Number      int    `json:"number"`
 	StartSurah  string `json:"start_surah"`
@@ -58,6 +66,7 @@ type QuranRepository interface {
 	GetAyahsBySurah(surahNumber int, lang string, reciterID int) ([]Ayah, error)
 	GetAyahsByJuz(juzNumber int, lang string, reciterID int) ([]Ayah, error)
 	GetAyahsByPage(page int, lang string, reciterID int) ([]Ayah, error)
+	GetWords(surah, ayah int) ([]QuranWord, error)
 	GetJuzList() ([]Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]Bookmark, error)

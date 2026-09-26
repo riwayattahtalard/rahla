@@ -75,6 +75,14 @@ func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string, reciterI
 	return ayahs, nil
 }
 
+// GetWords returns the words of one ayah with their English meaning.
+func (r *quranRepository) GetWords(surah, ayah int) ([]domain.QuranWord, error) {
+	words := []domain.QuranWord{}
+	err := r.db.Select(&words, `SELECT position, text_uthmani, translation_en, transliteration
+		FROM quran_words WHERE surah_number = $1 AND ayah_number = $2 ORDER BY position`, surah, ayah)
+	return words, err
+}
+
 // GetAyahsByPage returns the ayahs printed on one page of the Madani mushaf
 // (1-604), with their surah names for the page headers.
 func (r *quranRepository) GetAyahsByPage(page int, lang string, reciterID int) ([]domain.Ayah, error) {
