@@ -699,6 +699,34 @@ export const api = {
       console.error('Error submitting alphabet attempt:', error);
     }
   },
+
+  // ── Quran learning ──────────────────────────────────────────────
+  getLearnCourses: async () => {
+    const response = await fetch(`${BASE_URL}/learn/courses`, { headers: await getHeaders() });
+    const data = await handleResponse(response);
+    return Array.isArray(data) ? data : [];
+  },
+
+  getLearnLessons: async (courseId) => {
+    const response = await fetch(`${BASE_URL}/learn/courses/${courseId}/lessons`, { headers: await getHeaders() });
+    const data = await handleResponse(response);
+    return Array.isArray(data) ? data : [];
+  },
+
+  getReviewQueue: async (limit = 20) => {
+    const response = await fetch(`${BASE_URL}/learn/review?limit=${limit}`, { headers: await getHeaders() });
+    return handleResponse(response);
+  },
+
+  // session: { lesson_id?, mode, ayahs: [{ surah_number, ayah_number, score, word_results, transcript }] }
+  submitLearnSession: async (session) => {
+    const response = await fetch(`${BASE_URL}/learn/sessions`, {
+      method: 'POST',
+      headers: await getHeaders(),
+      body: JSON.stringify(session),
+    });
+    return handleResponse(response);
+  },
 };
 
 

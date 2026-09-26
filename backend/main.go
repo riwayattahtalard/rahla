@@ -148,6 +148,11 @@ func main() {
 	adminGroup := apiGroup.Group("/admin", apphttp.JWTMiddleware(jwtConfig.Secret), apphttp.AdminMiddleware(authRepo))
 	apphttp.NewAdminHandler(adminGroup, audioRepo, quranRepo, azkarRepo, circleSvc, alphabetSvc, audioSvc)
 
+	learnRepo := postgres.NewLearnRepository(database.DB)
+	learnSvc := impl.NewLearnService(learnRepo)
+	apphttp.NewLearnHandler(protected, learnSvc)
+	apphttp.NewLearnAdminHandler(adminGroup, learnSvc)
+
 	apphttp.NewAnalyticsHandler(protected, analyticsSvc)
 	apphttp.NewCircleHandler(protected, circleSvc)
 	apphttp.NewGoalHandler(protected, goalSvc)

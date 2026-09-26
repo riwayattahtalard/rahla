@@ -1,0 +1,286 @@
+package postgres
+
+import (
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
+	"github.com/lib/pq"
+)
+
+type learnRepository struct {
+	db *sqlx.DB
+}
+
+func NewLearnRepository(db *sqlx.DB) domain.LearnRepository {
+	return &learnRepository{db: db}
+}
+
+// ── Student side ─────────────────────────────────────────────────────────────
+
+func (r *learnRepository) ListCourses(userID string, publishedOnly bool) ([]domain.LearnCourse, error) {
+	courses := []domain.LearnCourse{}
+	err := r.db.Select(&courses, `
+		SELECT c.id, c.title, c.title_ar, c.description, c.level, c.order_index, c.is_published,
+		       COUNT(l.id) AS lesson_count,
+		       COUNT(p.completed_at) AS completed_lessons
+		FROM learn_courses c
+		LEFT JOIN learn_lessons l ON l.course_id = c.id
+		LEFT JOIN learn_lesson_progress p ON p.lesson_id = l.id AND p.user_id = NULLIF($1, '')::uuid
+		WHERE ($2 = false OR c.is_published)
+		GROUP BY c.id
+		ORDER BY c.order_index, c.id`, userID, publishedOnly)
+	if err != nil {
+		return nil, fmt.Errorf("list courses: %w", err)
+	}
+	return courses, nil
+}
+
+const lessonSelect = `
+	SELECT l.id, l.course_id, l.title, l.surah_number, l.ayah_start, l.ayah_end,
+	       l.order_index, l.pass_score,
+	       COALESCE(s.name_ar, '') AS surah_name_ar, COALESCE(s.name_en, '') AS surah_name_en,
+	       COALESCE(p.best_score, 0), COALESCE(p.attempts, 0),
+	       COALESCE(p.modes_done, '{}'), p.completed_at
+	FROM learn_lessons l
+	LEFT JOIN surahs s ON s.number = l.surah_number
+	LEFT JOIN learn_lesson_progress p ON p.lesson_id = l.id AND p.user_id = NULLIF($1, '')::uuid`
+
+func scanLesson(rows interface{ Scan(...any) error }) (domain.LearnLesson, error) {
+	var l domain.LearnLesson
+	var completed sql.NullTime
+	var modes pq.StringArray
+	err := rows.Scan(&l.ID, &l.CourseID, &l.Title, &l.SurahNumber, &l.AyahStart, &l.AyahEnd,
+		&l.OrderIndex, &l.PassScore, &l.SurahNameAr, &l.SurahNameEn,
+		&l.BestScore, &l.Attempts, &modes, &completed)
+	if err != nil {
+		return l, err
+	}
+	l.ModesDone = []string(modes)
+	if completed.Valid {
+		t := completed.Time
+		l.CompletedAt = &t
+	}
+	return l, nil
+}
+
+func (r *learnRepository) ListLessons(userID string, courseID int) ([]domain.LearnLesson, error) {
+	rows, err := r.db.Query(lessonSelect+` WHERE l.course_id = $2 ORDER BY l.order_index, l.id`, userID, courseID)
+	if err != nil {
+		return nil, fmt.Errorf("list lessons: %w", err)
+	}
+	defer rows.Close()
+
+	lessons := []domain.LearnLesson{}
+	for rows.Next() {
+		l, err := scanLesson(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan lesson: %w", err)
+		}
+		lessons = append(lessons, l)
+	}
+	return lessons, rows.Err()
+}
+
+func (r *learnRepository) GetLesson(userID string, lessonID int) (*domain.LearnLesson, error) {
+	l, err := scanLesson(r.db.QueryRow(lessonSelect+` WHERE l.id = $2`, userID, lessonID))
+	if err == sql.ErrNoRows {
+		return nil, apperror.NotFound("lesson not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get lesson: %w", err)
+	}
+	return &l, nil
+}
+
+func (r *learnRepository) SurahAyahCount(surah int) (int, error) {
+	var n sql.NullInt64
+	err := r.db.Get(&n, `SELECT ayahs_count FROM surahs WHERE number = $1`, surah)
+	if err == sql.ErrNoRows {
+		return 0, apperror.Validation(fmt.Sprintf("surah %d does not exist", surah))
+	}
+	if err != nil {
+		return 0, fmt.Errorf("surah ayah count: %w", err)
+	}
+	return int(n.Int64), nil
+}
+
+func (r *learnRepository) SaveAttempts(userID string, lessonID *int, mode string, ayahs []domain.AyahAttempt) error {
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for _, a := range ayahs {
+		words, err := json.Marshal(a.WordResults)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`
+			INSERT INTO learn_attempts (user_id, lesson_id, surah_number, ayah_number, mode, score, word_results, transcript)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+			userID, lessonID, a.SurahNumber, a.AyahNumber, mode, a.Score, words, a.Transcript); err != nil {
+			return fmt.Errorf("insert attempt: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
+func (r *learnRepository) UpsertLessonProgress(userID string, lessonID int, mode string, score float64, completed bool) error {
+	_, err := r.db.Exec(`
+		INSERT INTO learn_lesson_progress (user_id, lesson_id, best_score, attempts, modes_done, completed_at, updated_at)
+		VALUES ($1, $2, $3, 1, ARRAY[$4]::text[], CASE WHEN $5 THEN NOW() END, NOW())
+		ON CONFLICT (user_id, lesson_id) DO UPDATE SET
+			best_score   = GREATEST(learn_lesson_progress.best_score, EXCLUDED.best_score),
+			attempts     = learn_lesson_progress.attempts + 1,
+			modes_done   = CASE WHEN $4 = ANY(learn_lesson_progress.modes_done)
+			                    THEN learn_lesson_progress.modes_done
+			                    ELSE array_append(learn_lesson_progress.modes_done, $4) END,
+			completed_at = COALESCE(learn_lesson_progress.completed_at, EXCLUDED.completed_at),
+			updated_at   = NOW()`,
+		userID, lessonID, score, mode, completed)
+	if err != nil {
+		return fmt.Errorf("upsert lesson progress: %w", err)
+	}
+	return nil
+}
+
+func (r *learnRepository) GetReviews(userID string, keys [][2]int) (map[[2]int]domain.AyahReview, error) {
+	out := map[[2]int]domain.AyahReview{}
+	if len(keys) == 0 {
+		return out, nil
+	}
+	// (surah, ayah) IN ((..),(..)) built from integers only — no user strings interpolated.
+	pairs := make([]string, len(keys))
+	for i, k := range keys {
+		pairs[i] = fmt.Sprintf("(%d,%d)", k[0], k[1])
+	}
+	rows := []domain.AyahReview{}
+	err := r.db.Select(&rows, `
+		SELECT surah_number, ayah_number, ease, interval_days, repetitions, lapses, last_score, due_at
+		FROM learn_ayah_reviews
+		WHERE user_id = $1 AND (surah_number, ayah_number) IN (`+strings.Join(pairs, ",")+`)`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("get reviews: %w", err)
+	}
+	for _, rv := range rows {
+		out[[2]int{rv.SurahNumber, rv.AyahNumber}] = rv
+	}
+	return out, nil
+}
+
+func (r *learnRepository) SaveReviews(userID string, reviews []domain.AyahReview) error {
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	for _, rv := range reviews {
+		if _, err := tx.Exec(`
+			INSERT INTO learn_ayah_reviews
+				(user_id, surah_number, ayah_number, ease, interval_days, repetitions, lapses, last_score, due_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW())
+			ON CONFLICT (user_id, surah_number, ayah_number) DO UPDATE SET
+				ease = EXCLUDED.ease, interval_days = EXCLUDED.interval_days,
+				repetitions = EXCLUDED.repetitions, lapses = EXCLUDED.lapses,
+				last_score = EXCLUDED.last_score, due_at = EXCLUDED.due_at, updated_at = NOW()`,
+			userID, rv.SurahNumber, rv.AyahNumber, rv.Ease, rv.IntervalDays, rv.Repetitions,
+			rv.Lapses, rv.LastScore, rv.DueAt); err != nil {
+			return fmt.Errorf("save review: %w", err)
+		}
+	}
+	return tx.Commit()
+}
+
+func (r *learnRepository) DueReviews(userID string, now time.Time, limit int) (*domain.ReviewQueue, error) {
+	q := &domain.ReviewQueue{Items: []domain.AyahReview{}}
+	if err := r.db.Get(&q.DueCount,
+		`SELECT COUNT(*) FROM learn_ayah_reviews WHERE user_id = $1 AND due_at <= $2`, userID, now); err != nil {
+		return nil, fmt.Errorf("count due reviews: %w", err)
+	}
+	err := r.db.Select(&q.Items, `
+		SELECT r.surah_number, r.ayah_number, r.ease, r.interval_days, r.repetitions, r.lapses,
+		       r.last_score, r.due_at,
+		       COALESCE(s.name_ar, '') AS surah_name_ar, COALESCE(s.name_en, '') AS surah_name_en
+		FROM learn_ayah_reviews r
+		LEFT JOIN surahs s ON s.number = r.surah_number
+		WHERE r.user_id = $1 AND r.due_at <= $2
+		ORDER BY r.due_at, r.surah_number, r.ayah_number
+		LIMIT $3`, userID, now, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list due reviews: %w", err)
+	}
+	return q, nil
+}
+
+// ── Admin ────────────────────────────────────────────────────────────────────
+
+func (r *learnRepository) CreateCourse(c *domain.LearnCourse) error {
+	return r.db.QueryRow(`
+		INSERT INTO learn_courses (title, title_ar, description, level, order_index, is_published)
+		VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+		c.Title, c.TitleAr, c.Description, c.Level, c.OrderIndex, c.IsPublished).Scan(&c.ID)
+}
+
+func (r *learnRepository) UpdateCourse(c *domain.LearnCourse) error {
+	return expectOne("course")(r.db.Exec(`
+		UPDATE learn_courses SET title = $2, title_ar = $3, description = $4, level = $5,
+		       order_index = $6, is_published = $7
+		WHERE id = $1`,
+		c.ID, c.Title, c.TitleAr, c.Description, c.Level, c.OrderIndex, c.IsPublished))
+}
+
+func (r *learnRepository) DeleteCourse(id int) error {
+	return expectOne("course")(r.db.Exec(`DELETE FROM learn_courses WHERE id = $1`, id))
+}
+
+func (r *learnRepository) CreateLesson(l *domain.LearnLesson) error {
+	err := r.db.QueryRow(`
+		INSERT INTO learn_lessons (course_id, title, surah_number, ayah_start, ayah_end, order_index, pass_score)
+		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+		l.CourseID, l.Title, l.SurahNumber, l.AyahStart, l.AyahEnd, l.OrderIndex, l.PassScore).Scan(&l.ID)
+	if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23503" {
+		return apperror.Validation("course or surah does not exist")
+	}
+	return err
+}
+
+func (r *learnRepository) UpdateLesson(l *domain.LearnLesson) error {
+	return expectOne("lesson")(r.db.Exec(`
+		UPDATE learn_lessons SET course_id = $2, title = $3, surah_number = $4, ayah_start = $5,
+		       ayah_end = $6, order_index = $7, pass_score = $8
+		WHERE id = $1`,
+		l.ID, l.CourseID, l.Title, l.SurahNumber, l.AyahStart, l.AyahEnd, l.OrderIndex, l.PassScore))
+}
+
+func (r *learnRepository) DeleteLesson(id int) error {
+	return expectOne("lesson")(r.db.Exec(`DELETE FROM learn_lessons WHERE id = $1`, id))
+}
+
+// expectOne turns "0 rows affected" into a 404 for update/delete by id.
+// Usage: expectOne("course")(db.Exec(...)).
+func expectOne(what string) func(sql.Result, error) error {
+	return func(res sql.Result, err error) error {
+		return checkOne(res, err, what)
+	}
+}
+
+func checkOne(res sql.Result, err error, what string) error {
+	if err != nil {
+		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23503" {
+			return apperror.Validation("referenced course or surah does not exist")
+		}
+		return fmt.Errorf("%s: %w", what, err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return apperror.NotFound(what + " not found")
+	}
+	return nil
+}

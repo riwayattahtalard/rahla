@@ -163,6 +163,7 @@ export default function HomeScreen({ T, navigation }) {
   ];
 
   const innovations = [
+    { label: t('learn_title'), icon: 'mic', color: '#00897B', route: 'LearnHome' },
     { label: 'Alphabet', icon: 'book', color: '#E91E63', route: 'Alphabet' },
     { label: 'Garden', icon: 'leaf', color: '#4CAF50', route: 'Garden' },
     { label: 'Compass', icon: 'compass', color: '#2196F3', route: 'Compass' },
@@ -246,6 +247,23 @@ export default function HomeScreen({ T, navigation }) {
               </Pulse>
               <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.6)" />
             </LinearGradient>
+          </PressableScale>
+        </Reveal>
+
+        {/* Learn Quran entry */}
+        <Reveal index={3} style={[styles.heroWrapper, { marginTop: 12 }]}>
+          <PressableScale onPress={() => navigation.navigate('LearnHome')}>
+            <View style={[styles.learnCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+              <View style={[styles.learnIcon, { backgroundColor: T.accent + '22' }]}>
+                <Ionicons name="mic" size={22} color={T.accentDeep} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.learnTitle, { color: T.ink }]}>{t('learn_title')}</Text>
+                <Text style={[styles.learnSub, { color: T.muted }]}>{t('learn_subtitle')}</Text>
+              </View>
+              <Text style={[styles.learnAr, { color: T.accent }]}>تعلّم</Text>
+              <Ionicons name="chevron-forward" size={18} color={T.muted} />
+            </View>
           </PressableScale>
         </Reveal>
 
@@ -428,6 +446,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginTop: 4,
   },
+  learnCard: { borderRadius: 22, borderWidth: 1, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  learnIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  learnTitle: { fontSize: 16, fontWeight: '700' },
+  learnSub: { fontSize: 12, marginTop: 2 },
+  learnAr: { fontSize: 20, fontFamily: Platform.OS === 'ios' ? 'Amiri' : 'serif' },
   stripWrapper: { marginTop: 18 },
 
   stripContent: { paddingHorizontal: 22, gap: 8 },

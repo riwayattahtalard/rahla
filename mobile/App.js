@@ -37,6 +37,9 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
 import AlphabetScreen from './src/screens/AlphabetScreen';
 import AlphabetExerciseScreen from './src/screens/AlphabetExerciseScreen';
+import LearnHomeScreen from './src/screens/learn/LearnHomeScreen';
+import CourseScreen from './src/screens/learn/CourseScreen';
+import RecitationScreen from './src/screens/learn/RecitationScreen';
 
 
 
@@ -252,6 +255,15 @@ function NavigationRoot() {
                   </Stack.Screen>
                   <Stack.Screen name="AlphabetExercise" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}>
                     {(props) => <AlphabetExerciseScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="LearnHome">
+                    {(props) => <LearnHomeScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="LearnCourse">
+                    {(props) => <CourseScreen {...props} T={T} />}
+                  </Stack.Screen>
+                  <Stack.Screen name="Recitation" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical', gestureEnabled: false }}>
+                    {(props) => <RecitationScreen {...props} T={T} />}
                   </Stack.Screen>
                 </Stack.Navigator>
                 <AudioPlayerBar T={T} />

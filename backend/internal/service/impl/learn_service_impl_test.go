@@ -1,0 +1,192 @@
+package impl
+
+import (
+	"testing"
+	"time"
+
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
+)
+
+// fakeLearnRepo keeps everything in memory; only what the service uses is implemented.
+type fakeLearnRepo struct {
+	domain.LearnRepository
+	lessons   map[int]*domain.LearnLesson
+	reviews   map[[2]int]domain.AyahReview
+	attempts  int
+	progress  map[int]struct{ mode string; completed bool }
+	ayahCount map[int]int
+}
+
+func newFakeRepo() *fakeLearnRepo {
+	return &fakeLearnRepo{
+		lessons: map[int]*domain.LearnLesson{
+			1: {ID: 1, SurahNumber: 112, AyahStart: 1, AyahEnd: 4, PassScore: 0.8},
+		},
+		reviews:   map[[2]int]domain.AyahReview{},
+		progress:  map[int]struct{ mode string; completed bool }{},
+		ayahCount: map[int]int{112: 4},
+	}
+}
+
+func (f *fakeLearnRepo) GetLesson(_ string, id int) (*domain.LearnLesson, error) {
+	l, ok := f.lessons[id]
+	if !ok {
+		return nil, apperror.NotFound("lesson not found")
+	}
+	cp := *l
+	return &cp, nil
+}
+func (f *fakeLearnRepo) SaveAttempts(_ string, _ *int, _ string, a []domain.AyahAttempt) error {
+	f.attempts += len(a)
+	return nil
+}
+func (f *fakeLearnRepo) UpsertLessonProgress(_ string, id int, mode string, _ float64, completed bool) error {
+	f.progress[id] = struct{ mode string; completed bool }{mode, completed}
+	if completed {
+		now := time.Now()
+		f.lessons[id].CompletedAt = &now
+	}
+	return nil
+}
+func (f *fakeLearnRepo) GetReviews(_ string, keys [][2]int) (map[[2]int]domain.AyahReview, error) {
+	out := map[[2]int]domain.AyahReview{}
+	for _, k := range keys {
+		if r, ok := f.reviews[k]; ok {
+			out[k] = r
+		}
+	}
+	return out, nil
+}
+func (f *fakeLearnRepo) SaveReviews(_ string, rs []domain.AyahReview) error {
+	for _, r := range rs {
+		f.reviews[[2]int{r.SurahNumber, r.AyahNumber}] = r
+	}
+	return nil
+}
+func (f *fakeLearnRepo) SurahAyahCount(s int) (int, error) {
+	n, ok := f.ayahCount[s]
+	if !ok {
+		return 0, apperror.Validation("surah does not exist")
+	}
+	return n, nil
+}
+func (f *fakeLearnRepo) CreateLesson(l *domain.LearnLesson) error { l.ID = 99; return nil }
+
+func intp(i int) *int { return &i }
+
+func ayahs(scores ...float64) []domain.AyahAttempt {
+	out := []domain.AyahAttempt{}
+	for i, s := range scores {
+		out = append(out, domain.AyahAttempt{SurahNumber: 112, AyahNumber: i + 1, Score: s})
+	}
+	return out
+}
+
+func isValidation(err error) bool {
+	ae, ok := apperror.As(err)
+	return ok && ae.Status == 400
+}
+
+func TestSubmitSessionValidation(t *testing.T) {
+	svc := NewLearnService(newFakeRepo())
+	cases := map[string]domain.LearnSession{
+		"bad mode":          {LessonID: intp(1), Mode: "sing", Ayahs: ayahs(1)},
+		"no ayahs":          {LessonID: intp(1), Mode: "read"},
+		"lesson missing":    {Mode: "read", Ayahs: ayahs(1)},
+		"score > 1":         {LessonID: intp(1), Mode: "read", Ayahs: ayahs(1.5)},
+		"ayah out of range": {LessonID: intp(1), Mode: "read", Ayahs: []domain.AyahAttempt{{SurahNumber: 112, AyahNumber: 9, Score: 1}}},
+		"wrong surah":       {LessonID: intp(1), Mode: "read", Ayahs: []domain.AyahAttempt{{SurahNumber: 113, AyahNumber: 1, Score: 1}}},
+	}
+	for name, sess := range cases {
+		if _, err := svc.SubmitSession("u", sess); !isValidation(err) {
+			t.Errorf("%s: expected validation error, got %v", name, err)
+		}
+	}
+}
+
+func TestReadingDoesNotCompleteOrSchedule(t *testing.T) {
+	repo := newFakeRepo()
+	svc := NewLearnService(repo)
+	res, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "read", Ayahs: ayahs(1, 1, 1, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.Passed || res.LessonDone {
+		t.Fatalf("read at 100%%: passed=%v done=%v, want passed but not mastered", res.Passed, res.LessonDone)
+	}
+	if len(repo.reviews) != 0 || len(res.NextReviews) != 0 {
+		t.Fatalf("reading must not schedule reviews")
+	}
+	if repo.attempts != 4 {
+		t.Fatalf("attempts stored = %d, want 4", repo.attempts)
+	}
+}
+
+func TestMemoryPassCompletesAndSchedules(t *testing.T) {
+	repo := newFakeRepo()
+	svc := NewLearnService(repo)
+	res, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "memory", Ayahs: ayahs(1, 0.9, 0.8, 0.7)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Score < 0.84 || res.Score > 0.86 {
+		t.Fatalf("score = %.3f, want 0.85", res.Score)
+	}
+	if !res.Passed || !res.LessonDone || !repo.progress[1].completed {
+		t.Fatalf("memory at 85%% should master the lesson: %+v", res)
+	}
+	if len(repo.reviews) != 4 || len(res.NextReviews) != 4 {
+		t.Fatalf("expected 4 scheduled ayahs, got %d", len(repo.reviews))
+	}
+}
+
+func TestMemoryFailDoesNotComplete(t *testing.T) {
+	repo := newFakeRepo()
+	svc := NewLearnService(repo)
+	res, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "memory", Ayahs: ayahs(0.5, 0.5, 0.5, 0.5)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Passed || res.LessonDone {
+		t.Fatalf("50%% must not pass: %+v", res)
+	}
+	if r := repo.reviews[[2]int{112, 1}]; r.Lapses != 1 {
+		t.Fatalf("failed ayah should be a lapse, got %+v", r)
+	}
+}
+
+func TestReviewSessionWithoutLessonLastResultWins(t *testing.T) {
+	repo := newFakeRepo()
+	svc := NewLearnService(repo)
+	sess := domain.LearnSession{Mode: "review", Ayahs: []domain.AyahAttempt{
+		{SurahNumber: 2, AyahNumber: 255, Score: 0.3},
+		{SurahNumber: 2, AyahNumber: 255, Score: 1},
+	}}
+	res, err := svc.SubmitSession("u", sess)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.NextReviews) != 1 {
+		t.Fatalf("same ayah twice should yield one review, got %d", len(res.NextReviews))
+	}
+	r := repo.reviews[[2]int{2, 255}]
+	if r.Lapses != 1 || r.Repetitions != 1 {
+		t.Fatalf("fail then pass: lapses=%d reps=%d, want 1/1", r.Lapses, r.Repetitions)
+	}
+}
+
+func TestLessonRangeValidatedAgainstSurah(t *testing.T) {
+	svc := NewLearnService(newFakeRepo())
+	err := svc.CreateLesson(&domain.LearnLesson{Title: "x", CourseID: 1, SurahNumber: 112, AyahStart: 1, AyahEnd: 9})
+	if !isValidation(err) {
+		t.Fatalf("112 has 4 ayahs, expected validation error, got %v", err)
+	}
+	l := &domain.LearnLesson{Title: " Al-Ikhlas ", CourseID: 1, SurahNumber: 112, AyahStart: 1, AyahEnd: 4}
+	if err := svc.CreateLesson(l); err != nil {
+		t.Fatal(err)
+	}
+	if l.PassScore != 0.8 || l.Title != "Al-Ikhlas" {
+		t.Fatalf("defaults not applied: %+v", l)
+	}
+}

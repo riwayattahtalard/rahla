@@ -51,3 +51,6 @@ database_backup*.sql
 !**/backend/static/audio/*/
 !**/backend/static/audio/alphabet/**
 !**/backend/static/audio/azkar/**
+
+# Admin build output
+**/admin/dist

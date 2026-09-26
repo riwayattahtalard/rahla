@@ -123,8 +123,11 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
   });
 
   async function handleSpeakingComplete(text) {
-    const isCorrect = evaluatePronunciation(text, exercise.expected_text);
-    const score = isCorrect ? 100 : 0;
+    // evaluatePronunciation returns { score, isCorrect, feedback } — using the
+    // object itself as a boolean marked every attempt (even silence) correct.
+    const evaluation = evaluatePronunciation(exercise.expected_text, text);
+    const isCorrect = evaluation.isCorrect;
+    const score = Math.round(evaluation.score * 100);
     setConfirmed(true);
     setSpeakingResult({ isCorrect, transcript: text });
     
