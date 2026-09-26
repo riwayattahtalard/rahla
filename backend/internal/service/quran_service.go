@@ -17,6 +17,7 @@ type QuranService interface {
 	UpdateProgress(p *domain.QuranProgress) error
 
 	// Admin CRUD
+	GetLanguageStats() ([]domain.LanguageStat, error)
 	AddSurah(s *domain.Surah) error
 	UpdateSurah(s *domain.Surah) error
 	DeleteSurah(number int) error

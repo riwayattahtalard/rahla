@@ -1,10 +1,9 @@
 package http
 
 import (
-	"github.com/gofiber/fiber/v2"
-	"github.com/google/uuid"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
+	"github.com/gofiber/fiber/v2"
 )
 
 type TranscendenceHandler struct {
@@ -15,7 +14,7 @@ func NewTranscendenceHandler(router fiber.Router, service service.TranscendenceS
 	handler := &TranscendenceHandler{service: service}
 
 	group := router.Group("/transcendence")
-	
+
 	// Habits
 	group.Get("/habits", handler.GetHabits)
 	group.Post("/habits", handler.AddHabit)
@@ -30,19 +29,23 @@ func NewTranscendenceHandler(router fiber.Router, service service.TranscendenceS
 }
 
 func (h *TranscendenceHandler) GetHabits(c *fiber.Ctx) error {
-	userIDStr, _ := GetUserID(c)
-	userID, _ := uuid.Parse(userIDStr)
+	userID, uerr := currentUserUUID(c)
+	if uerr != nil {
+		return uerr
+	}
 
 	habits, err := h.service.GetHabits(c.Context(), userID)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(habits)
 }
 
 func (h *TranscendenceHandler) AddHabit(c *fiber.Ctx) error {
-	userIDStr, _ := GetUserID(c)
-	userID, _ := uuid.Parse(userIDStr)
+	userID, uerr := currentUserUUID(c)
+	if uerr != nil {
+		return uerr
+	}
 
 	habit := new(domain.Habit)
 	if err := c.BodyParser(habit); err != nil {
@@ -50,14 +53,16 @@ func (h *TranscendenceHandler) AddHabit(c *fiber.Ctx) error {
 	}
 
 	if err := h.service.AddHabit(c.Context(), userID, habit); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.Status(201).JSON(habit)
 }
 
 func (h *TranscendenceHandler) TrackHabit(c *fiber.Ctx) error {
-	userIDStr, _ := GetUserID(c)
-	userID, _ := uuid.Parse(userIDStr)
+	userID, uerr := currentUserUUID(c)
+	if uerr != nil {
+		return uerr
+	}
 
 	var req struct {
 		HabitID uint `json:"habit_id"`
@@ -68,17 +73,25 @@ func (h *TranscendenceHandler) TrackHabit(c *fiber.Ctx) error {
 	}
 
 	if err := h.service.TrackHabit(c.Context(), userID, req.HabitID, req.Value); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.SendStatus(200)
 }
 
 func (h *TranscendenceHandler) GetTafsir(c *fiber.Ctx) error {
-	userIDStr, _ := GetUserID(c)
-	userID, _ := uuid.Parse(userIDStr)
+	userID, uerr := currentUserUUID(c)
+	if uerr != nil {
+		return uerr
+	}
 
-	surah, _ := c.ParamsInt("surah")
-	ayah, _ := c.ParamsInt("ayah")
+	surah, perr := paramInt(c, "surah")
+	if perr != nil {
+		return perr
+	}
+	ayah, perr := paramInt(c, "ayah")
+	if perr != nil {
+		return perr
+	}
 
 	insight, err := h.service.GetTafsirInsight(c.Context(), userID, surah, ayah, c.Query("lang", "en"))
 	if err != nil {
@@ -90,7 +103,7 @@ func (h *TranscendenceHandler) GetTafsir(c *fiber.Ctx) error {
 func (h *TranscendenceHandler) GetPulseStats(c *fiber.Ctx) error {
 	stats, err := h.service.GetPulseStats(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(stats)
 }
@@ -106,7 +119,7 @@ func (h *TranscendenceHandler) TriggerPulse(c *fiber.Ctx) error {
 	}
 
 	if err := h.service.TriggerPulse(c.Context(), req.Type, req.Value, req.Country); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.SendStatus(200)
 }

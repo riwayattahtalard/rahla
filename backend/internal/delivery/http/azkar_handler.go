@@ -1,8 +1,9 @@
 package http
 
 import (
-	"github.com/gofiber/fiber/v2"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
+	"github.com/gofiber/fiber/v2"
 )
 
 type AzkarHandler struct {
@@ -21,8 +22,11 @@ func NewAzkarHandler(router fiber.Router, service service.AzkarService) {
 }
 
 func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
-	userID, _ := GetUserID(c)
-	
+	userID, uerr := currentUser(c)
+	if uerr != nil {
+		return uerr
+	}
+
 	categories, streak, err := h.service.GetAzkar(userID)
 	if err != nil {
 		return err
@@ -35,9 +39,23 @@ func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) CompleteAzkar(c *fiber.Ctx) error {
-	userID, _ := GetUserID(c)
+	userID, uerr := currentUser(c)
+	if uerr != nil {
+		return uerr
+	}
 
-	streak, err := h.service.CompleteAzkar(userID)
+	var body struct {
+		CategoryID string `json:"category_id"`
+	}
+	if len(c.Body()) > 0 {
+		if err := c.BodyParser(&body); err != nil {
+			return apperror.BadRequest("invalid request body")
+		}
+	}
+	if len(body.CategoryID) > 100 {
+		return apperror.BadRequest("invalid category_id")
+	}
+	streak, err := h.service.CompleteAzkar(userID, body.CategoryID)
 	if err != nil {
 		return err
 	}
@@ -46,8 +64,11 @@ func (h *AzkarHandler) CompleteAzkar(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) ToggleFavorite(c *fiber.Ctx) error {
-	userID, _ := GetUserID(c)
-	
+	userID, uerr := currentUser(c)
+	if uerr != nil {
+		return uerr
+	}
+
 	payload := struct {
 		AzkarID string `json:"azkar_id"`
 	}{}
@@ -66,8 +87,11 @@ func (h *AzkarHandler) ToggleFavorite(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) GetFavorites(c *fiber.Ctx) error {
-	userID, _ := GetUserID(c)
-	
+	userID, uerr := currentUser(c)
+	if uerr != nil {
+		return uerr
+	}
+
 	favorites, err := h.service.GetFavorites(userID)
 	if err != nil {
 		return err
@@ -77,8 +101,11 @@ func (h *AzkarHandler) GetFavorites(c *fiber.Ctx) error {
 }
 
 func (h *AzkarHandler) UpdateProgress(c *fiber.Ctx) error {
-	userID, _ := GetUserID(c)
-	
+	userID, uerr := currentUser(c)
+	if uerr != nil {
+		return uerr
+	}
+
 	payload := struct {
 		AzkarID string `json:"azkar_id"`
 		Index   int    `json:"index"`

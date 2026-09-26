@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
 )
 
 type audioRepository struct {
@@ -23,7 +23,7 @@ func (r *audioRepository) GetByEntity(entityType string, entityID string, recite
 		FROM audio_metadata
 		WHERE entity_type = $1 AND entity_id = $2
 	`
-	
+
 	var args []interface{}
 	args = append(args, entityType, entityID)
 
@@ -33,7 +33,7 @@ func (r *audioRepository) GetByEntity(entityType string, entityID string, recite
 	} else {
 		query += " ORDER BY reciter_id ASC"
 	}
-	
+
 	query += " LIMIT 1"
 
 	var audio domain.AudioMetadata
@@ -112,7 +112,7 @@ func (r *audioRepository) ListAll() ([]domain.AudioMetadata, error) {
 		}
 		list = append(list, m)
 	}
-	return list, nil
+	return list, rows.Err()
 }
 
 func (r *audioRepository) Delete(id int) error {
@@ -165,7 +165,7 @@ func (r *audioRepository) GetReciters() ([]domain.Reciter, error) {
 		}
 		reciters = append(reciters, rec)
 	}
-	return reciters, nil
+	return reciters, rows.Err()
 }
 
 func (r *audioRepository) CreateReciter(rec *domain.Reciter) error {

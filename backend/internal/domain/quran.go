@@ -60,7 +60,6 @@ type LanguageStat struct {
 	Count        int    `json:"count"`
 }
 
-
 type QuranRepository interface {
 	GetSurahs() ([]Surah, error)
 	GetAyahsBySurah(surahNumber int, lang string, reciterID int) ([]Ayah, error)
@@ -74,7 +73,6 @@ type QuranRepository interface {
 	UpdateProgress(p *QuranProgress) error
 	GetLanguageStats() ([]LanguageStat, error)
 
-
 	// Admin CRUD
 	CreateSurah(s *Surah) error
 	UpdateSurah(s *Surah) error
@@ -83,6 +81,3 @@ type QuranRepository interface {
 	UpdateAyah(a *Ayah) error
 	DeleteAyah(id int) error
 }
-
-
-

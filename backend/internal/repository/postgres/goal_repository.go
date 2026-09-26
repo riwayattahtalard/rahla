@@ -1,8 +1,8 @@
 package postgres
 
 import (
-	"github.com/jmoiron/sqlx"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
 )
 
 type goalRepository struct {
@@ -24,7 +24,6 @@ func (r *goalRepository) Upsert(goal *domain.Goal) error {
 	return err
 }
 
-
 func (r *goalRepository) GetByUserID(userID string) ([]domain.Goal, error) {
 	query := `SELECT id, user_id, goal_type, target_value, frequency, current_streak, max_streak, last_completed_at, created_at 
 	          FROM user_goals WHERE user_id = $1`
@@ -37,13 +36,13 @@ func (r *goalRepository) GetByUserID(userID string) ([]domain.Goal, error) {
 	var goals []domain.Goal
 	for rows.Next() {
 		var g domain.Goal
-		if err := rows.Scan(&g.ID, &g.UserID, &g.GoalType, &g.TargetValue, &g.Frequency, &g.CurrentStreak, &g.MaxStreak, &g.LastCompletedAt, &g.CreatedAt); err == nil {
-			goals = append(goals, g)
+		if err := rows.Scan(&g.ID, &g.UserID, &g.GoalType, &g.TargetValue, &g.Frequency, &g.CurrentStreak, &g.MaxStreak, &g.LastCompletedAt, &g.CreatedAt); err != nil {
+			return nil, err
 		}
+		goals = append(goals, g)
 	}
-	return goals, nil
+	return goals, rows.Err()
 }
-
 
 func (r *goalRepository) Delete(userID, goalType string) error {
 	_, err := r.db.Exec("DELETE FROM user_goals WHERE user_id = $1 AND goal_type = $2", userID, goalType)
@@ -61,4 +60,3 @@ func (r *goalRepository) UpdateStreak(userID, goalType string) error {
 	_, err := r.db.Exec(query, userID, goalType)
 	return err
 }
-

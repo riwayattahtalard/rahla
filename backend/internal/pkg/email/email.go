@@ -14,10 +14,10 @@ type MailService struct {
 }
 
 type mailtrapRequest struct {
-	From    sender   `json:"from"`
+	From    sender      `json:"from"`
 	To      []recipient `json:"to"`
-	Subject string   `json:"subject"`
-	HTML    string   `json:"html"`
+	Subject string      `json:"subject"`
+	HTML    string      `json:"html"`
 }
 
 type sender struct {
@@ -39,7 +39,7 @@ func NewMailService(token, senderEmail, senderName string) *MailService {
 
 func (s *MailService) SendResetToken(to string, token string) error {
 	url := "https://send.api.mailtrap.io/api/send"
-	
+
 	bodyHTML := fmt.Sprintf(`
 		<div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
 			<h2 style="color: #2D3436; text-align: center;">Reset your Quarn Password</h2>

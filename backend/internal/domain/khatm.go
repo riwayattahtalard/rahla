@@ -2,8 +2,12 @@ package domain
 
 import "time"
 
-// TotalMushafPages is the page count of the Madani mushaf the app follows.
-const TotalMushafPages = 604
+// Structure of the Madani mushaf the app follows.
+const (
+	TotalMushafPages = 604
+	TotalSurahs      = 114
+	TotalJuz         = 30
+)
 
 type KhatmPlan struct {
 	ID          int        `json:"id" db:"id"`

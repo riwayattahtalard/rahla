@@ -40,21 +40,21 @@ type TafsirInsight struct {
 	UserID      uuid.UUID `json:"user_id"`
 	Prompt      string    `json:"prompt"`
 	Insight     string    `json:"insight"` // tafsir text
-	Source      string    `json:"source"` // commentary name, e.g. "Ibn Kathir (Abridged)"
-	Lang        string    `json:"lang"`   // language of Insight: "ar" or "en"
+	Source      string    `json:"source"`  // commentary name, e.g. "Ibn Kathir (Abridged)"
+	Lang        string    `json:"lang"`    // language of Insight: "ar" or "en"
 	CreatedAt   time.Time `json:"created_at"`
 }
 
 // TajweedAnalysis tracks recitation feedback
 type TajweedAnalysis struct {
-	ID         uint      `json:"id"`
-	UserID     uuid.UUID `json:"user_id"`
-	SurahNum   int       `json:"surah_num"`
-	AyahNum    int       `json:"ayah_num"`
-	Score      float64   `json:"score"`
-	Feedback   string    `json:"feedback"`
-	AudioURL   string    `json:"audio_url"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID        uint      `json:"id"`
+	UserID    uuid.UUID `json:"user_id"`
+	SurahNum  int       `json:"surah_num"`
+	AyahNum   int       `json:"ayah_num"`
+	Score     float64   `json:"score"`
+	Feedback  string    `json:"feedback"`
+	AudioURL  string    `json:"audio_url"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // PulseEvent represents a live community action
@@ -82,5 +82,3 @@ type TranscendenceRepository interface {
 	CreatePulseEvent(ctx context.Context, event *PulseEvent) error
 	GetGlobalPulse(ctx context.Context) (map[string]int, error)
 }
-
-

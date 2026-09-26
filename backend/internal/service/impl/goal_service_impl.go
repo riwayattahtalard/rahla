@@ -1,28 +1,37 @@
 package impl
 
 import (
+	"time"
+
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
-	"time"
 )
 
-type goalService struct {
-	repo          domain.GoalRepository
-	analyticsRepo domain.AnalyticsRepository
+// activityCounter is the one analytics query goals need (ISP).
+type activityCounter interface {
+	GetActivityCount(userID, eventType string, since time.Time) (int, error)
 }
 
-func NewGoalService(repo domain.GoalRepository, analyticsRepo domain.AnalyticsRepository) service.GoalService {
-	return &goalService{repo: repo, analyticsRepo: analyticsRepo}
+type goalService struct {
+	repo     domain.GoalRepository
+	activity activityCounter
+}
+
+func NewGoalService(repo domain.GoalRepository, activity activityCounter) service.GoalService {
+	return &goalService{repo: repo, activity: activity}
 }
 
 func (u *goalService) SetGoal(userID, goalType string, target int, frequency string) error {
-	goal := &domain.Goal{
+	if domain.GoalEventTypes[goalType] == "" || !domain.GoalFrequencies[frequency] || target < 1 || target > domain.MaxGoalTarget {
+		return apperror.Validation("invalid goal: unknown type or frequency, or target out of range")
+	}
+	return u.repo.Upsert(&domain.Goal{
 		UserID:      userID,
 		GoalType:    goalType,
 		TargetValue: target,
 		Frequency:   frequency,
-	}
-	return u.repo.Upsert(goal)
+	})
 }
 
 func (u *goalService) GetUserGoals(userID string) ([]domain.GoalProgress, error) {
@@ -31,47 +40,22 @@ func (u *goalService) GetUserGoals(userID string) ([]domain.GoalProgress, error)
 		return nil, err
 	}
 
-	var progress []domain.GoalProgress
+	progress := make([]domain.GoalProgress, 0, len(goals))
 	for _, g := range goals {
-		current := u.calculateCurrentValue(userID, g.GoalType, g.Frequency)
-		pct := (float64(current) / float64(g.TargetValue)) * 100
-		if pct > 100 { pct = 100 }
-
+		since := domain.GoalPeriodStart(g.Frequency, time.Now())
+		current, err := u.activity.GetActivityCount(userID, domain.GoalEventTypes[g.GoalType], since)
+		if err != nil {
+			return nil, err
+		}
 		progress = append(progress, domain.GoalProgress{
 			Goal:         g,
 			CurrentValue: current,
-			ProgressPct:  pct,
+			ProgressPct:  domain.ProgressPct(current, g.TargetValue),
 		})
 	}
-
 	return progress, nil
-}
-
-func (u *goalService) calculateCurrentValue(userID, goalType, frequency string) int {
-	var since time.Time
-	if frequency == "daily" {
-		since = time.Now().Truncate(24 * time.Hour)
-	} else {
-		// Weekly (starting from Monday)
-		now := time.Now()
-		weekday := int(now.Weekday())
-		if weekday == 0 { weekday = 7 } // Sunday
-		since = now.AddDate(0, 0, -(weekday - 1)).Truncate(24 * time.Hour)
-	}
-
-	eventType := ""
-	switch goalType {
-	case "read_ayahs": eventType = "view_content"
-	case "complete_azkar": eventType = "complete_azkar"
-	case "listen_surahs": eventType = "complete_audio"
-	}
-
-	count, _ := u.analyticsRepo.GetActivityCount(userID, eventType, since)
-	return count
 }
 
 func (u *goalService) UpdateStreak(userID, goalType string) error {
 	return u.repo.UpdateStreak(userID, goalType)
 }
-
-

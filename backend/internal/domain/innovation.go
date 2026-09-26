@@ -8,9 +8,9 @@ import (
 
 type GardenState struct {
 	UserID        string    `json:"user_id" db:"user_id"`
-	WaterLevel    float64   `json:"water_level" db:"water_level"` // Decreases daily, increased by Quran reading
+	WaterLevel    float64   `json:"water_level" db:"water_level"`       // Decreases daily, increased by Quran reading
 	SunlightLevel float64   `json:"sunlight_level" db:"sunlight_level"` // Increased by Dhikr
-	GrowthStage   int       `json:"growth_stage" db:"growth_stage"` // 0: Seed, 1: Sprout, 2: Plant, 3: Flower, 4: Oasis
+	GrowthStage   int       `json:"growth_stage" db:"growth_stage"`     // 0: Seed, 1: Sprout, 2: Plant, 3: Flower, 4: Oasis
 	LastTended    time.Time `json:"last_tended" db:"last_tended"`
 	OasisScore    int       `json:"oasis_score" db:"oasis_score"`
 	UnlockedItems []string  `json:"unlocked_items"` // e.g. ["fountain", "bench", "palm_tree"]
@@ -19,10 +19,10 @@ type GardenState struct {
 type InnovationRepository interface {
 	GetGardenState(userID string) (*GardenState, error)
 	UpdateGardenState(state *GardenState) error
-	
+
 	// AI Compass
 	GetGuidance(emotion string) ([]GuidanceItem, error)
-	
+
 	// Silent Solidarity
 	LogPulse(userID, country string) error
 	GetActivePulses() ([]PulsePoint, error)
@@ -45,5 +45,3 @@ type PulsePoint struct {
 	Lng       float64   `json:"lng"`
 	Timestamp time.Time `json:"timestamp"`
 }
-
-

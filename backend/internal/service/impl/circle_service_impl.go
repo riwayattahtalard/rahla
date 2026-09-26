@@ -1,15 +1,19 @@
 package impl
 
 import (
+	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"math/rand"
+	"math/big"
+	"strings"
 	"time"
+
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
-
 
 type circleService struct {
 	repo          domain.CircleRepository
@@ -20,10 +24,16 @@ func NewCircleService(repo domain.CircleRepository, analyticsRepo domain.Analyti
 	return &circleService{repo: repo, analyticsRepo: analyticsRepo}
 }
 
-
 func (u *circleService) CreateCircle(ownerID, name, description string) (*domain.Circle, error) {
+	name = strings.TrimSpace(name)
+	if len(name) < 2 || len(name) > 80 {
+		return nil, apperror.Validation("circle name must be 2 to 80 characters")
+	}
+	if len(description) > 500 {
+		return nil, apperror.Validation("description is too long (500 characters max)")
+	}
 	inviteCode := generateInviteCode()
-	
+
 	circle := &domain.Circle{
 		Name:        name,
 		Description: description,
@@ -46,9 +56,9 @@ func (u *circleService) CreateCircle(ownerID, name, description string) (*domain
 }
 
 func (u *circleService) JoinCircle(userID, inviteCode string) error {
-	circle, err := u.repo.GetByInviteCode(inviteCode)
+	circle, err := u.repo.GetByInviteCode(strings.ToUpper(strings.TrimSpace(inviteCode)))
 	if err != nil {
-		return errors.New("invalid invite code")
+		return apperror.NotFound("invalid invite code")
 	}
 
 	return u.repo.AddMember(circle.ID, userID)
@@ -62,7 +72,10 @@ func (u *circleService) GetMyCircles(userID string) ([]domain.Circle, error) {
 	return u.repo.GetUserCircles(userID)
 }
 
-func (u *circleService) GetCircleDetails(circleID string) (*domain.Circle, []domain.CircleProgress, error) {
+func (u *circleService) GetCircleDetails(circleID, userID string) (*domain.Circle, []domain.CircleProgress, error) {
+	if err := u.requireMember(circleID, userID); err != nil {
+		return nil, nil, err
+	}
 	circle, err := u.repo.GetByID(circleID)
 	if err != nil {
 		return nil, nil, err
@@ -73,13 +86,17 @@ func (u *circleService) GetCircleDetails(circleID string) (*domain.Circle, []dom
 		return nil, nil, err
 	}
 
-	circle.Badges, _ = u.repo.GetCircleBadges(circleID)
+	if circle.Badges, err = u.repo.GetCircleBadges(circleID); err != nil {
+		return nil, nil, err
+	}
 
 	return circle, leaderboard, nil
 }
 
-
 func (u *circleService) GetCircleAnalytics(circleID, userID string) (*domain.CircleAnalytics, error) {
+	if err := u.requireMember(circleID, userID); err != nil {
+		return nil, err
+	}
 	groupActivity, err := u.repo.GetCircleWeeklyActivity(circleID)
 	if err != nil {
 		return nil, err
@@ -122,14 +139,17 @@ func (u *circleService) GetCircleAnalytics(circleID, userID string) (*domain.Cir
 		analytics.User = append(analytics.User, uVal)
 	}
 
-	gl, _ := u.repo.GetGoalLeaderboard(circleID)
-	analytics.GoalLeaderboard = gl
+	if analytics.GoalLeaderboard, err = u.repo.GetGoalLeaderboard(circleID); err != nil {
+		return nil, err
+	}
 
 	return analytics, nil
 }
 
-
-func (u *circleService) GetCircleActivityFeed(circleID string) ([]domain.CircleActivity, error) {
+func (u *circleService) GetCircleActivityFeed(circleID, userID string) ([]domain.CircleActivity, error) {
+	if err := u.requireMember(circleID, userID); err != nil {
+		return nil, err
+	}
 	return u.repo.GetActivities(circleID)
 }
 
@@ -160,7 +180,13 @@ func (u *circleService) NudgeMilestone(userID, badgeID string) error {
 	return nil
 }
 
-func (u *circleService) SetCircleGoal(circleID, goalType string, target int, frequency string) error {
+func (u *circleService) SetCircleGoal(circleID, userID, goalType string, target int, frequency string) error {
+	if err := u.requireOwner(circleID, userID); err != nil {
+		return err
+	}
+	if domain.GoalEventTypes[goalType] == "" || !domain.GoalFrequencies[frequency] || target < 1 || target > domain.MaxGoalTarget {
+		return apperror.Validation("invalid goal")
+	}
 	goal := &domain.CircleGoal{
 		CircleID:    circleID,
 		GoalType:    goalType,
@@ -170,7 +196,10 @@ func (u *circleService) SetCircleGoal(circleID, goalType string, target int, fre
 	return u.repo.UpsertGoal(goal)
 }
 
-func (u *circleService) GetCircleGoals(circleID string) ([]domain.CircleGoalProgress, error) {
+func (u *circleService) GetCircleGoals(circleID, userID string) ([]domain.CircleGoalProgress, error) {
+	if err := u.requireMember(circleID, userID); err != nil {
+		return nil, err
+	}
 	goals, err := u.repo.GetGoals(circleID)
 	if err != nil {
 		return nil, err
@@ -178,15 +207,19 @@ func (u *circleService) GetCircleGoals(circleID string) ([]domain.CircleGoalProg
 
 	var progress []domain.CircleGoalProgress
 	for _, g := range goals {
-		since := u.getTimeRange(g.Frequency)
-		eventType := u.getEventType(g.GoalType)
+		since := domain.GoalPeriodStart(g.Frequency, time.Now())
+		eventType := domain.GoalEventTypes[g.GoalType]
 
-		current, _ := u.repo.GetCircleMemberActivityCount(circleID, eventType, since)
-		pct := (float64(current) / float64(g.TargetValue)) * 100
-		if pct > 100 { pct = 100 }
+		current, err := u.repo.GetCircleMemberActivityCount(circleID, eventType, since)
+		if err != nil {
+			return nil, err
+		}
+		pct := domain.ProgressPct(current, g.TargetValue)
 
-		// Fetch detailed contributions
-		contribs, _ := u.repo.GetCircleGoalContributions(circleID, eventType, since)
+		contribs, err := u.repo.GetCircleGoalContributions(circleID, eventType, since)
+		if err != nil {
+			return nil, err
+		}
 		for i, c := range contribs {
 			if current > 0 {
 				contribs[i].Pct = (float64(c.Value) / float64(current)) * 100
@@ -201,76 +234,93 @@ func (u *circleService) GetCircleGoals(circleID string) ([]domain.CircleGoalProg
 		})
 	}
 
-
 	return progress, nil
 }
 
-func (u *circleService) getTimeRange(frequency string) time.Time {
-	if frequency == "daily" {
-		return time.Now().Truncate(24 * time.Hour)
-	}
-	now := time.Now()
-	weekday := int(now.Weekday())
-	if weekday == 0 { weekday = 7 }
-	return now.AddDate(0, 0, -(weekday - 1)).Truncate(24 * time.Hour)
-}
-
-func (u *circleService) getEventType(goalType string) string {
-	switch goalType {
-	case "read_ayahs": return "view_content"
-	case "complete_azkar": return "complete_azkar"
-	case "listen_surahs": return "complete_audio"
-	}
-	return ""
-}
-
+// CheckSharedGoalCompletion celebrates, in each of the user's circles, a shared goal
+// that this user's event has just completed.
 func (u *circleService) CheckSharedGoalCompletion(userID, eventType string) error {
-	circles, _ := u.repo.GetUserCircles(userID)
+	circles, err := u.repo.GetUserCircles(userID)
+	if err != nil {
+		return err
+	}
+	var errs []error
 	for _, circle := range circles {
-		goals, _ := u.repo.GetGoals(circle.ID)
+		goals, err := u.repo.GetGoals(circle.ID)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
 		for _, g := range goals {
-			if u.getEventType(g.GoalType) == eventType {
-				since := u.getTimeRange(g.Frequency)
-				current, _ := u.repo.GetCircleMemberActivityCount(circle.ID, eventType, since)
-				if current == g.TargetValue {
-
-					// Broadcast group celebration
-					activity := &domain.CircleActivity{
-						CircleID:     circle.ID,
-						UserID:       "00000000-0000-0000-0000-000000000000", // System/Goal user
-						ActivityType: "group_goal_met",
-						Metadata:     fmt.Sprintf(`{"goal_type": "%s"}`, g.GoalType),
-					}
-					u.repo.LogActivity(activity)
-
-					// Update Streak
-					u.repo.UpdateStreak(circle.ID, g.GoalType)
-
-					// Check for Circle Milestones
-
-					totalHits, _ := u.repo.GetTotalCircleGoalHits(circle.ID)
-					if totalHits == 1 {
-						u.repo.AwardCircleBadge(&domain.CircleBadge{CircleID: circle.ID, Name: "Communal Pioneers", Icon: "people-circle"})
-					} else if totalHits == 10 {
-						u.repo.AwardCircleBadge(&domain.CircleBadge{CircleID: circle.ID, Name: "Spiritual Powerhouse", Icon: "flash"})
-					}
-				}
-
+			if domain.GoalEventTypes[g.GoalType] != eventType {
+				continue
+			}
+			current, err := u.repo.GetCircleMemberActivityCount(circle.ID, eventType, domain.GoalPeriodStart(g.Frequency, time.Now()))
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if current == g.TargetValue { // reached by exactly this event: celebrate once
+				errs = append(errs, u.celebrateGoal(circle.ID, userID, g.GoalType))
 			}
 		}
+	}
+	return errors.Join(errs...)
+}
+
+func (u *circleService) celebrateGoal(circleID, userID, goalType string) error {
+	metadata, _ := json.Marshal(map[string]string{"goal_type": goalType}) // a map of strings always marshals
+	// Credited to the member whose action completed the goal: user_id references users,
+	// so the former all-zero "system" id made this insert fail silently.
+	if err := u.repo.LogActivity(&domain.CircleActivity{
+		CircleID:     circleID,
+		UserID:       userID,
+		ActivityType: "group_goal_met",
+		Metadata:     string(metadata),
+	}); err != nil {
+		return err
+	}
+	if err := u.repo.UpdateStreak(circleID, goalType); err != nil {
+		return err
+	}
+	totalHits, err := u.repo.GetTotalCircleGoalHits(circleID)
+	if err != nil {
+		return err
+	}
+	switch totalHits {
+	case 1:
+		return u.repo.AwardCircleBadge(&domain.CircleBadge{CircleID: circleID, Name: "Communal Pioneers", Icon: "people-circle"})
+	case 10:
+		return u.repo.AwardCircleBadge(&domain.CircleBadge{CircleID: circleID, Name: "Spiritual Powerhouse", Icon: "flash"})
 	}
 	return nil
 }
 
 func (u *circleService) AddReflection(circleID, userID, content string) error {
+	if err := u.requireMember(circleID, userID); err != nil {
+		return err
+	}
+	content = strings.TrimSpace(content)
+	if content == "" || len(content) > maxReflectionLength {
+		return apperror.Validation("a reflection must be 1 to 1000 characters")
+	}
 	return u.repo.AddReflection(circleID, userID, content)
 }
 
-func (u *circleService) GetReflections(circleID string) ([]domain.CircleReflection, error) {
+func (u *circleService) GetReflections(circleID, userID string) ([]domain.CircleReflection, error) {
+	if err := u.requireMember(circleID, userID); err != nil {
+		return nil, err
+	}
 	return u.repo.GetReflections(circleID)
 }
 
-func (u *circleService) SetTheme(circleID, theme string) error {
+func (u *circleService) SetTheme(circleID, userID, theme string) error {
+	if err := u.requireOwner(circleID, userID); err != nil {
+		return err
+	}
+	if !validThemes[theme] {
+		return apperror.Validation("unknown theme")
+	}
 	return u.repo.SetTheme(circleID, theme)
 }
 
@@ -286,19 +336,45 @@ func (u *circleService) GetGlobalStats() (map[string]interface{}, error) {
 	return u.repo.GetGlobalStats()
 }
 
-
-
-
-
-
-
-
+// generateInviteCode returns 8 characters from an unambiguous alphabet
+// (no 0/O, 1/I), drawn with crypto/rand: codes must not be guessable.
 func generateInviteCode() string {
 	const charset = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-	b := make([]byte, 6)
-	r := rand.New(rand.NewSource(time.Now().UnixNano()))
+	b := make([]byte, 8)
 	for i := range b {
-		b[i] = charset[r.Intn(len(charset))]
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(charset))))
+		if err != nil {
+			panic(fmt.Sprintf("crypto/rand unavailable: %v", err))
+		}
+		b[i] = charset[n.Int64()]
 	}
 	return string(b)
 }
+
+// ── Access policy ────────────────────────────────────────────────────────────
+
+func (u *circleService) requireMember(circleID, userID string) error {
+	member, _, err := u.repo.Membership(circleID, userID)
+	if err != nil {
+		return err
+	}
+	if !member {
+		return apperror.Forbidden("you are not a member of this circle")
+	}
+	return nil
+}
+
+func (u *circleService) requireOwner(circleID, userID string) error {
+	_, owner, err := u.repo.Membership(circleID, userID)
+	if err != nil {
+		return err
+	}
+	if !owner {
+		return apperror.Forbidden("only the circle owner can do this")
+	}
+	return nil
+}
+
+var validThemes = map[string]bool{"default": true, "gold": true, "emerald": true, "rose": true}
+
+const maxReflectionLength = 1000

@@ -6,10 +6,11 @@ import (
 
 type AzkarService interface {
 	GetAzkar(userID string) ([]domain.AzkarCategory, *domain.UserStreak, error)
-	CompleteAzkar(userID string) (*domain.UserStreak, error)
+	CompleteAzkar(userID, categoryID string) (*domain.UserStreak, error)
 	ToggleFavorite(userID string, azkarID string) (bool, error)
 	GetFavorites(userID string) ([]domain.AzkarCategory, error)
 	UpdateProgressIndex(userID string, azkarID string, index int) error
+	GetAllCategories() ([]domain.AzkarCategory, error)
 	CreateAzkarItem(item *domain.AzkarItem) error
 	GetAllAzkarItems() ([]domain.AzkarItem, error)
 	UpdateAzkarItem(item *domain.AzkarItem) error

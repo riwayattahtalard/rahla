@@ -1,7 +1,6 @@
 package impl
 
 import (
-	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -18,8 +17,11 @@ const maxAyahsPerSession = 300
 // Side effects of practising, shared with the rest of the app. Any of them may
 // be nil (tests); failures are logged but never fail the session itself.
 type (
-	activityLogger interface {
-		LogActivity(a *domain.UserActivity) error
+	// activityRecorder is AnalyticsService.RecordEvent: the single entry point
+	// for user activity, so practising also counts for badges, goals, circle
+	// goals and the Ummah Pulse.
+	activityRecorder interface {
+		RecordEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error
 	}
 	streakUpdater interface {
 		UpdateProgress(userID string, date time.Time) (*domain.UserStreak, error)
@@ -31,13 +33,13 @@ type (
 
 type learnService struct {
 	repo     domain.LearnRepository
-	activity activityLogger
+	activity activityRecorder
 	streak   streakUpdater
 	garden   gardenTender
 	now      func() time.Time
 }
 
-func NewLearnService(repo domain.LearnRepository, activity activityLogger, streak streakUpdater, garden gardenTender) service.LearnService {
+func NewLearnService(repo domain.LearnRepository, activity activityRecorder, streak streakUpdater, garden gardenTender) service.LearnService {
 	return &learnService{repo: repo, activity: activity, streak: streak, garden: garden, now: time.Now}
 }
 
@@ -94,7 +96,7 @@ func (s *learnService) SubmitSession(userID string, sess domain.LearnSession) (*
 		if lesson != nil && (a.SurahNumber != lesson.SurahNumber || a.AyahNumber < lesson.AyahStart || a.AyahNumber > lesson.AyahEnd) {
 			return nil, apperror.Validation(fmt.Sprintf("ayah %d:%d is not part of this lesson", a.SurahNumber, a.AyahNumber))
 		}
-		if a.SurahNumber < 1 || a.SurahNumber > 114 || a.AyahNumber < 1 {
+		if a.SurahNumber < 1 || a.SurahNumber > domain.TotalSurahs || a.AyahNumber < 1 {
 			return nil, apperror.Validation("invalid ayah reference")
 		}
 		if len(a.Transcript) > 4000 {
@@ -145,11 +147,8 @@ func (s *learnService) recordPractice(userID string, sess domain.LearnSession, s
 	}
 	if s.activity != nil {
 		for surah := range surahs {
-			meta, _ := json.Marshal(map[string]any{"source": "learn", "mode": sess.Mode, "score": score})
-			if err := s.activity.LogActivity(&domain.UserActivity{
-				UserID: userID, EventType: "view_content", EntityType: "surah",
-				EntityID: strconv.Itoa(surah), Metadata: meta,
-			}); err != nil {
+			meta := map[string]interface{}{"source": "learn", "mode": sess.Mode, "score": score}
+			if err := s.activity.RecordEvent(userID, "view_content", "surah", strconv.Itoa(surah), meta); err != nil {
 				logger.Warn().Err(err).Msg("learn: activity log failed")
 			}
 		}

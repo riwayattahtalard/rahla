@@ -33,10 +33,10 @@ type AzkarStep struct {
 }
 
 type UserStreak struct {
-	UserID             string     `json:"user_id"`
-	CurrentStreak      int        `json:"current_streak"`
-	LastCompletedDate  *time.Time `json:"last_completed_date"`
-	LongestStreak      int        `json:"longest_streak"`
+	UserID              string     `json:"user_id"`
+	CurrentStreak       int        `json:"current_streak"`
+	LastCompletedDate   *time.Time `json:"last_completed_date"`
+	LongestStreak       int        `json:"longest_streak"`
 	AchievementUnlocked bool       `json:"achievement_unlocked"`
 }
 
@@ -55,5 +55,3 @@ type AzkarRepository interface {
 	DeleteItem(id int) error
 	CreateCategory(cat *AzkarCategory) error
 }
-
-

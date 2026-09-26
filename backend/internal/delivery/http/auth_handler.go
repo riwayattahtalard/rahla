@@ -4,12 +4,12 @@ import (
 	"context"
 	"time"
 
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
+	appvalidator "github.com/SafraouOussema/quarn-backend/internal/common/validator"
+	"github.com/SafraouOussema/quarn-backend/internal/service"
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
-	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
-	appvalidator "github.com/SafraouOussema/quarn-backend/internal/common/validator"
-	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
-	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
 
 type AuthHandler struct {
@@ -122,8 +122,10 @@ func (h *AuthHandler) ForgotPassword(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	// Always return 200 to prevent email enumeration.
-	_ = h.service.RequestPasswordReset(ctx, req.Email)
+	// Always return 200 to prevent email enumeration; failures are only logged.
+	if err := h.service.RequestPasswordReset(ctx, req.Email); err != nil {
+		logger.Warn().Err(err).Msg("password reset request failed")
+	}
 	return c.Status(fiber.StatusOK).JSON(fiber.Map{"message": "if this email exists, a reset code was sent"})
 }
 
@@ -234,7 +236,11 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 	var req struct {
 		Password string `json:"password"`
 	}
-	_ = c.BodyParser(&req)
+	if len(c.Body()) > 0 {
+		if err := c.BodyParser(&req); err != nil {
+			return apperror.BadRequest("invalid request body")
+		}
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := h.service.DeleteAccount(ctx, userID, req.Password); err != nil {

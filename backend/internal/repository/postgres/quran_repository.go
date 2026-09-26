@@ -3,10 +3,10 @@ package postgres
 import (
 	"database/sql"
 	"encoding/json"
-	"log"
 
-	"github.com/jmoiron/sqlx"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
 )
 
 type quranRepository struct {
@@ -32,7 +32,7 @@ func (r *quranRepository) GetSurahs() ([]domain.Surah, error) {
 		}
 		surahs = append(surahs, s)
 	}
-	return surahs, nil
+	return surahs, rows.Err()
 }
 
 func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string, reciterID int) ([]domain.Ayah, error) {
@@ -49,30 +49,8 @@ func (r *quranRepository) GetAyahsBySurah(surahNumber int, lang string, reciterI
 		LEFT JOIN ayah_audio_sync s ON s.ayah_id = a.id AND s.reciter_id = $3
 		WHERE a.surah_number = $1 
 		ORDER BY a.number_in_surah`
-	
-	rows, err := r.db.Query(query, surahNumber, lang, reciterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
 
-	var ayahs []domain.Ayah
-	for rows.Next() {
-		var a domain.Ayah
-		var timingsJSON []byte
-		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.Translation, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd, &timingsJSON); err != nil {
-			log.Printf("[ERROR] GetAyahsBySurah Scan failed: %v", err)
-			return nil, err
-		}
-		if timingsJSON != nil {
-			if err := json.Unmarshal(timingsJSON, &a.WordTimings); err != nil {
-				log.Printf("[WARN] Invalid word_timings JSON for ayah %d: %v", a.ID, err)
-				a.WordTimings = []interface{}{}
-			}
-		}
-		ayahs = append(ayahs, a)
-	}
-	return ayahs, nil
+	return r.queryAyahs(query, surahNumber, lang, reciterID)
 }
 
 // GetWords returns the words of one ayah with their English meaning.
@@ -136,31 +114,8 @@ func (r *quranRepository) GetAyahsByJuz(juzNumber int, lang string, reciterID in
 		WHERE a.juz_number = $1 
 		ORDER BY a.surah_number, a.number_in_surah`
 
-	rows, err := r.db.Query(query, juzNumber, lang, reciterID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var ayahs []domain.Ayah
-	for rows.Next() {
-		var a domain.Ayah
-		var timingsJSON []byte
-		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.Translation, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd, &timingsJSON); err != nil {
-			log.Printf("[ERROR] GetAyahsByJuz Scan failed: %v", err)
-			return nil, err
-		}
-		if timingsJSON != nil {
-			if err := json.Unmarshal(timingsJSON, &a.WordTimings); err != nil {
-				log.Printf("[WARN] Invalid word_timings JSON for ayah %d: %v", a.ID, err)
-				a.WordTimings = []interface{}{}
-			}
-		}
-		ayahs = append(ayahs, a)
-	}
-	return ayahs, nil
+	return r.queryAyahs(query, juzNumber, lang, reciterID)
 }
-
 
 func (r *quranRepository) GetJuzList() ([]domain.Juz, error) {
 	query := `
@@ -169,7 +124,7 @@ func (r *quranRepository) GetJuzList() ([]domain.Juz, error) {
 		FROM ayahs a
 		JOIN surahs s ON s.number = a.surah_number
 		ORDER BY juz_number, surah_number, number_in_surah`
-	
+
 	rows, err := r.db.Query(query)
 	if err != nil {
 		return nil, err
@@ -184,7 +139,7 @@ func (r *quranRepository) GetJuzList() ([]domain.Juz, error) {
 		}
 		juzs = append(juzs, j)
 	}
-	return juzs, nil
+	return juzs, rows.Err()
 }
 
 func (r *quranRepository) ToggleBookmark(userID, entityType, entityID string) (bool, error) {
@@ -219,7 +174,7 @@ func (r *quranRepository) GetBookmarks(userID string) ([]domain.Bookmark, error)
 		}
 		bookmarks = append(bookmarks, b)
 	}
-	return bookmarks, nil
+	return bookmarks, rows.Err()
 }
 
 func (r *quranRepository) CreateSurah(s *domain.Surah) error {
@@ -297,6 +252,32 @@ func (r *quranRepository) GetLanguageStats() ([]domain.LanguageStat, error) {
 		}
 		stats = append(stats, s)
 	}
-	return stats, nil
+	return stats, rows.Err()
 }
 
+// queryAyahs runs an ayah query (with optional audio sync columns) and decodes the rows.
+// A malformed word_timings value is logged and replaced by an empty list rather than failing the page.
+func (r *quranRepository) queryAyahs(query string, args ...interface{}) ([]domain.Ayah, error) {
+	rows, err := r.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ayahs []domain.Ayah
+	for rows.Next() {
+		var a domain.Ayah
+		var timingsJSON []byte
+		if err := rows.Scan(&a.ID, &a.SurahNumber, &a.NumberInSurah, &a.TextAr, &a.TextEn, &a.Translation, &a.JuzNumber, &a.AudioTimestampStart, &a.AudioTimestampEnd, &timingsJSON); err != nil {
+			return nil, err
+		}
+		if timingsJSON != nil {
+			if err := json.Unmarshal(timingsJSON, &a.WordTimings); err != nil {
+				logger.Warn().Err(err).Int("ayah", a.ID).Msg("invalid word_timings JSON")
+				a.WordTimings = []interface{}{}
+			}
+		}
+		ayahs = append(ayahs, a)
+	}
+	return ayahs, rows.Err()
+}

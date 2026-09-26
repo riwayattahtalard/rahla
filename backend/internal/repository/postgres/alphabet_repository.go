@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
 )
 
 type alphabetRepository struct {
@@ -114,28 +114,25 @@ func (r *alphabetRepository) GetExerciseByID(id int) (*domain.AlphabetExercise, 
 }
 
 func (r *alphabetRepository) SaveAttempt(a domain.ExerciseAttempt) error {
-	var count int
-	_ = r.db.QueryRow(`
-		SELECT COUNT(*) FROM user_exercise_progress
-		WHERE user_id = $1 AND exercise_id = $2
-	`, a.UserID, a.ExerciseID).Scan(&count)
-
+	// The attempt number is computed in the same statement (a separate SELECT was racy and its error ignored).
 	_, err := r.db.Exec(`
 		INSERT INTO user_exercise_progress
 		  (user_id, exercise_id, lesson_id, is_correct, score, time_spent_ms, attempt_number)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)
-	`, a.UserID, a.ExerciseID, a.LessonID, a.IsCorrect,
-		a.Score, a.TimeSpentMs, count+1)
+		SELECT $1, $2, $3, $4, $5, $6, COUNT(*) + 1
+		FROM user_exercise_progress WHERE user_id = $1 AND exercise_id = $2
+	`, a.UserID, a.ExerciseID, a.LessonID, a.IsCorrect, a.Score, a.TimeSpentMs)
 	return err
 }
 
 func (r *alphabetRepository) UpsertLessonStatus(userID string, lessonID int, exerciseDone bool, score float64, total int) error {
 	var newDone int
-	_ = r.db.QueryRow(`
-		SELECT COUNT(DISTINCT exercise_id) 
-		FROM user_exercise_progress 
+	if err := r.db.QueryRow(`
+		SELECT COUNT(DISTINCT exercise_id)
+		FROM user_exercise_progress
 		WHERE user_id = $1 AND lesson_id = $2 AND is_correct = true
-	`, userID, lessonID).Scan(&newDone)
+	`, userID, lessonID).Scan(&newDone); err != nil {
+		return err
+	}
 
 	var completedAt *time.Time
 	if newDone >= total && total > 0 {

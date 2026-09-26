@@ -1,0 +1,55 @@
+// Package app is the composition root: it reads configuration, builds the
+// object graph (repositories → services → HTTP handlers) and the Fiber app.
+// It is the only package that knows every concrete type.
+package app
+
+import (
+	"errors"
+	"os"
+)
+
+type Config struct {
+	Port           string
+	DatabaseURL    string
+	JWTSecret      string
+	AllowedOrigins string
+	// Header carrying the real client IP behind a trusted proxy (e.g. ngrok on the Pi).
+	ProxyHeader string
+	// Optional self-hosted Quran speech recognition service (asr/).
+	ASRURL         string
+	SkipMigrations bool
+
+	MailtrapToken       string
+	MailtrapSenderEmail string
+	MailtrapSenderName  string
+}
+
+func env(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+// LoadConfig reads the environment and rejects unsafe configurations.
+func LoadConfig() (Config, error) {
+	cfg := Config{
+		Port:                env("PORT", "8080"),
+		DatabaseURL:         env("DB_URL", "postgres://quarn_user:quarn_pass@localhost:5432/quarn_db?sslmode=disable"),
+		JWTSecret:           os.Getenv("JWT_SECRET"),
+		AllowedOrigins:      env("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:8081"),
+		ProxyHeader:         os.Getenv("PROXY_HEADER"),
+		ASRURL:              os.Getenv("ASR_URL"),
+		SkipMigrations:      os.Getenv("SKIP_MIGRATIONS") == "true",
+		MailtrapToken:       os.Getenv("MAILTRAP_TOKEN"),
+		MailtrapSenderEmail: os.Getenv("MAILTRAP_SENDER_EMAIL"),
+		MailtrapSenderName:  os.Getenv("MAILTRAP_SENDER_NAME"),
+	}
+	if cfg.JWTSecret == "" {
+		return cfg, errors.New("JWT_SECRET is not set")
+	}
+	if len(cfg.JWTSecret) < 16 {
+		return cfg, errors.New("JWT_SECRET is too short (16 characters minimum)")
+	}
+	return cfg, nil
+}

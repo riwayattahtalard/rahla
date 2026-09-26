@@ -2,10 +2,11 @@ package postgres
 
 import (
 	"context"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
 )
 
 type transcendenceRepository struct {
@@ -46,17 +47,26 @@ func (r *transcendenceRepository) GetUserHabits(ctx context.Context, userID stri
 		}
 		habits = append(habits, h)
 	}
-	return habits, nil
+	return habits, rows.Err()
 }
 
 func (r *transcendenceRepository) LogHabit(ctx context.Context, log *domain.HabitLog) error {
+	// Only the habit's owner may log on it: habit ids are sequential, so an
+	// unchecked id let users write into other people's habits.
 	query := `
 		INSERT INTO habit_logs (habit_id, user_id, value, date, created_at)
-		VALUES ($1, $2, $3, $4, $5)
+		SELECT $1, $2, $3, $4, $5
+		WHERE EXISTS (SELECT 1 FROM habits WHERE id = $1 AND user_id = $2)
 		ON CONFLICT (habit_id, date) DO UPDATE SET value = habit_logs.value + EXCLUDED.value
 	`
-	_, err := r.db.ExecContext(ctx, query, log.HabitID, log.UserID, log.Value, log.Date, time.Now())
-	return err
+	res, err := r.db.ExecContext(ctx, query, log.HabitID, log.UserID, log.Value, log.Date, time.Now())
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return apperror.NotFound("habit not found")
+	}
+	return nil
 }
 
 // Tafsir
@@ -107,5 +117,5 @@ func (r *transcendenceRepository) GetGlobalPulse(ctx context.Context) (map[strin
 		}
 		res[t] = v
 	}
-	return res, nil
+	return res, rows.Err()
 }

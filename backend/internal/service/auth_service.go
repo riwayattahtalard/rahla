@@ -2,8 +2,8 @@ package service
 
 import (
 	"context"
-	"github.com/google/uuid"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/google/uuid"
 )
 
 type AuthService interface {

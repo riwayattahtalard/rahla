@@ -2,14 +2,17 @@ package http
 
 import (
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/google/uuid"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+
 	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 // RequestLogger is a zerolog-based HTTP access logger that emits one structured
@@ -96,6 +99,39 @@ func AdminMiddleware(authRepo domain.AuthRepository) fiber.Handler {
 		}
 		return c.Next()
 	}
+}
+
+// currentUser returns the authenticated user's id, or an Unauthorized
+// apperror the global error handler turns into a 401. Handlers should use
+// this instead of ignoring GetUserID's error.
+func currentUser(c *fiber.Ctx) (string, error) {
+	id, err := GetUserID(c)
+	if err != nil {
+		return "", apperror.Unauthorized("unauthorized")
+	}
+	return id, nil
+}
+
+// currentUserUUID is currentUser parsed as a UUID.
+func currentUserUUID(c *fiber.Ctx) (uuid.UUID, error) {
+	id, err := currentUser(c)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return uuid.Nil, apperror.Unauthorized("invalid user id")
+	}
+	return u, nil
+}
+
+// paramInt parses a numeric route parameter or returns a 400 apperror.
+func paramInt(c *fiber.Ctx, name string) (int, error) {
+	v, err := strconv.Atoi(c.Params(name))
+	if err != nil {
+		return 0, apperror.BadRequest("invalid " + name)
+	}
+	return v, nil
 }
 
 // GetUserID safely extracts userID from Fiber context locals.

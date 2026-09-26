@@ -44,7 +44,7 @@ type AlphabetRepository interface {
 	GetExerciseByID(id int) (*AlphabetExercise, error)
 	SaveAttempt(attempt ExerciseAttempt) error
 	UpsertLessonStatus(userID string, lessonID int, exerciseDone bool, score float64, total int) error
-	
+
 	// Administrative Operations
 	CreateLesson(lesson *AlphabetLesson) error
 	UpdateLesson(lesson *AlphabetLesson) error
@@ -53,5 +53,3 @@ type AlphabetRepository interface {
 	UpdateExercise(ex *AlphabetExercise) error
 	DeleteExercise(id int) error
 }
-
-

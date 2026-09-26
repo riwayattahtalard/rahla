@@ -9,20 +9,20 @@ import (
 
 // User represents the core user entity.
 type User struct {
-	ID            uuid.UUID  `json:"id" db:"id"`
-	Email         string     `json:"email" db:"email"`
-	Password      string     `json:"-" db:"password_hash"` // Hashed password
-	FullName      string     `json:"full_name" db:"full_name"`
-	AvatarURL     string     `json:"avatar_url" db:"avatar_url"`
-	Provider      string     `json:"provider" db:"provider"`       // "local", "google", "apple"
-	ProviderID    string     `json:"provider_id" db:"provider_id"` // OAuth2 ID
-	ResetToken    *string    `json:"-" db:"reset_token"`
-	ResetExpiry   *time.Time `json:"-" db:"reset_expiry"`
-	City          string     `json:"city" db:"city"`
-	Country       string     `json:"country" db:"country"`
-	IsAdmin       bool       `json:"is_admin" db:"is_admin"`
-	CreatedAt     time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at" db:"updated_at"`
+	ID          uuid.UUID  `json:"id" db:"id"`
+	Email       string     `json:"email" db:"email"`
+	Password    string     `json:"-" db:"password_hash"` // Hashed password
+	FullName    string     `json:"full_name" db:"full_name"`
+	AvatarURL   string     `json:"avatar_url" db:"avatar_url"`
+	Provider    string     `json:"provider" db:"provider"`       // "local", "google", "apple"
+	ProviderID  string     `json:"provider_id" db:"provider_id"` // OAuth2 ID
+	ResetToken  *string    `json:"-" db:"reset_token"`
+	ResetExpiry *time.Time `json:"-" db:"reset_expiry"`
+	City        string     `json:"city" db:"city"`
+	Country     string     `json:"country" db:"country"`
+	IsAdmin     bool       `json:"is_admin" db:"is_admin"`
+	CreatedAt   time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at" db:"updated_at"`
 }
 
 // TokenResponse represents the JWT tokens sent to the client.
@@ -45,4 +45,3 @@ type AuthRepository interface {
 }
 
 // AuthUseCase defines the business logic operations.
-

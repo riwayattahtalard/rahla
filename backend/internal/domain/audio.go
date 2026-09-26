@@ -35,12 +35,10 @@ type AudioRepository interface {
 	Create(audio *AudioMetadata) error
 	ListAll() ([]AudioMetadata, error)
 	Delete(id int) error
-	
+
 	// Reciter management
 	GetReciters() ([]Reciter, error)
 	CreateReciter(r *Reciter) error
 	UpdateReciter(r *Reciter) error
 	DeleteReciter(id int) error
 }
-
-

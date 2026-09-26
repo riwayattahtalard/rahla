@@ -1,65 +1,82 @@
 package impl
 
 import (
+	"context"
 	"encoding/json"
+	"time"
+
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
 
+// pulseSink receives anonymous "act of worship" counts for the Ummah Pulse.
+type pulseSink interface {
+	TriggerPulse(ctx context.Context, eventType string, value int, country string) error
+}
+
 type analyticsService struct {
-	repo      domain.AnalyticsRepository
-	circleUC  service.CircleService
-	goalUC    service.GoalService
+	repo     domain.AnalyticsRepository
+	circleUC service.CircleService
+	goalUC   service.GoalService
+	pulse    pulseSink // optional
 }
 
-func NewAnalyticsService(repo domain.AnalyticsRepository, circleUC service.CircleService, goalUC service.GoalService) service.AnalyticsService {
-	return &analyticsService{repo: repo, circleUC: circleUC, goalUC: goalUC}
+func NewAnalyticsService(repo domain.AnalyticsRepository, circleUC service.CircleService, goalUC service.GoalService, pulse pulseSink) service.AnalyticsService {
+	return &analyticsService{repo: repo, circleUC: circleUC, goalUC: goalUC, pulse: pulse}
 }
 
+// Which user events count towards the global Ummah Pulse.
+var pulseTypeForEvent = map[string]string{
+	"complete_azkar": "dhikr",
+	"view_content":   "quran",
+}
 
-
+// RecordEvent is the single entry point for "a user did something": it logs
+// the activity, then runs the consequences (badges, goals, circle goals,
+// Ummah Pulse). Consequences are best effort: they are logged, not returned,
+// so a failing badge check never loses the user's activity.
 func (u *analyticsService) RecordEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error {
-	metaJSON, _ := json.Marshal(metadata)
-	
-	activity := &domain.UserActivity{
-		UserID:     userID,
-		EventType:  eventType,
-		EntityType: entityType,
-		EntityID:   entityID,
-		Metadata:   metaJSON,
+	metaJSON, err := json.Marshal(metadata)
+	if err != nil {
+		metaJSON = []byte("{}")
 	}
-	
-	err := u.repo.LogActivity(activity)
-	if err != nil { return err }
-
-	// Check for new badges and nudge
-	newBadges, _ := u.repo.AwardNewBadges(userID)
-	for _, badgeID := range newBadges {
-		u.circleUC.NudgeMilestone(userID, badgeID)
+	if err := u.repo.LogActivity(&domain.UserActivity{
+		UserID: userID, EventType: eventType, EntityType: entityType, EntityID: entityID, Metadata: metaJSON,
+	}); err != nil {
+		return err
 	}
 
-	// Check for goal completion and nudge
-	goals, _ := u.goalUC.GetUserGoals(userID)
-	for _, g := range goals {
-		if g.CurrentValue == g.TargetValue {
-			// Nudge goal reached
-			u.circleUC.NudgeMilestone(userID, "GOAL_MET_" + g.GoalType)
-			
-			// Update Streak
-			u.goalUC.UpdateStreak(userID, g.GoalType)
+	warn := func(err error, what string) {
+		if err != nil {
+			logger.Warn().Err(err).Str("event", eventType).Msg(what)
 		}
 	}
 
+	newBadges, err := u.repo.AwardNewBadges(userID)
+	warn(err, "award badges failed")
+	for _, badgeID := range newBadges {
+		warn(u.circleUC.NudgeMilestone(userID, badgeID), "badge nudge failed")
+	}
 
-	// Check shared circle goals
-	u.circleUC.CheckSharedGoalCompletion(userID, eventType)
+	goals, err := u.goalUC.GetUserGoals(userID)
+	warn(err, "load goals failed")
+	for _, g := range goals {
+		if g.CurrentValue == g.TargetValue { // just reached
+			warn(u.circleUC.NudgeMilestone(userID, "GOAL_MET_"+g.GoalType), "goal nudge failed")
+			warn(u.goalUC.UpdateStreak(userID, g.GoalType), "goal streak failed")
+		}
+	}
 
+	warn(u.circleUC.CheckSharedGoalCompletion(userID, eventType), "circle goals failed")
 
-
+	if kind, ok := pulseTypeForEvent[eventType]; ok && u.pulse != nil {
+		warn(u.pulse.TriggerPulse(context.Background(), kind, 1, ""), "pulse failed")
+	}
 	return nil
 }
-
 
 func (u *analyticsService) GetDashboardData() (*domain.AnalyticsStats, error) {
 	return u.repo.GetGlobalStats()
@@ -71,8 +88,11 @@ func (u *analyticsService) GetUserJourney(userID string) (*domain.SpiritualJourn
 
 func (u *analyticsService) GetPublicJourney(userID string) (*domain.SpiritualJourney, error) {
 	public, err := u.repo.IsJourneyPublic(userID)
-	if err != nil || !public {
-		return nil, domain.ErrForbidden // Or a custom error
+	if err != nil {
+		return nil, err
+	}
+	if !public {
+		return nil, apperror.Forbidden("this journey is private")
 	}
 	return u.repo.GetUserJourney(userID)
 }
@@ -82,13 +102,12 @@ func (u *analyticsService) UpdatePrivacy(userID string, public bool) error {
 }
 
 func (u *analyticsService) GetMonthlyRecap(userID, month string) (*domain.MonthlyRecap, error) {
+	if _, err := time.Parse("2006-01", month); err != nil {
+		return nil, apperror.BadRequest("month must be YYYY-MM")
+	}
 	return u.repo.GetMonthlyRecap(userID, month)
 }
 
 func (u *analyticsService) GetAudioStats(userID string) (*domain.AudioStats, error) {
 	return u.repo.GetAudioStats(userID)
 }
-
-
-
-

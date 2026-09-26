@@ -3,11 +3,7 @@ package domain
 import (
 	"encoding/json"
 	"time"
-	"errors"
 )
-
-var ErrForbidden = errors.New("access forbidden: journey is private")
-
 
 type UserActivity struct {
 	ID         int             `json:"id" db:"id"`
@@ -20,35 +16,35 @@ type UserActivity struct {
 }
 
 type AnalyticsStats struct {
-	TotalUsers         int            `json:"total_users"`
-	ActiveToday        int            `json:"active_today"`
-	MostPopularAzkar   []PopularItem  `json:"most_popular_azkar"`
-	PeakActivityHours  []ActivityHour `json:"peak_activity_hours"`
+	TotalUsers        int            `json:"total_users"`
+	ActiveToday       int            `json:"active_today"`
+	MostPopularAzkar  []PopularItem  `json:"most_popular_azkar"`
+	PeakActivityHours []ActivityHour `json:"peak_activity_hours"`
 }
 
 type PopularItem struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
+	Name  string `json:"name" db:"name"`
+	Count int    `json:"count" db:"count"`
 }
 
 type ActivityHour struct {
-	Hour  int `json:"hour"`
-	Count int `json:"count"`
+	Hour  int `json:"hour" db:"hour"`
+	Count int `json:"count" db:"count"`
 }
 
 type SpiritualJourney struct {
-	CurrentStreak      int                   `json:"current_streak"`
-	LongestStreak      int                   `json:"longest_streak"`
-	ActivityHeatmap    []DailyCount          `json:"activity_heatmap"`
-	ReadingStats       []ReadingStat         `json:"reading_stats"`
-	CompletionPct      float64               `json:"completion_pct"`
-	Badges             []AwardedBadge        `json:"badges"`
-	IsPublic           bool                  `json:"is_public"`
-	Predictions        []MilestonePrediction `json:"predictions"`
-	SpiritualRhythm    []RhythmPoint         `json:"spiritual_rhythm"`
-	GrowthMindset      []ThematicPoint       `json:"growth_mindset"`
+	CurrentStreak       int                   `json:"current_streak"`
+	LongestStreak       int                   `json:"longest_streak"`
+	ActivityHeatmap     []DailyCount          `json:"activity_heatmap"`
+	ReadingStats        []ReadingStat         `json:"reading_stats"`
+	CompletionPct       float64               `json:"completion_pct"`
+	Badges              []AwardedBadge        `json:"badges"`
+	IsPublic            bool                  `json:"is_public"`
+	Predictions         []MilestonePrediction `json:"predictions"`
+	SpiritualRhythm     []RhythmPoint         `json:"spiritual_rhythm"`
+	GrowthMindset       []ThematicPoint       `json:"growth_mindset"`
 	SpiritualResilience float64               `json:"spiritual_resilience"`
-	TadabburDepth      float64               `json:"tadabbur_depth"`
+	TadabburDepth       float64               `json:"tadabbur_depth"`
 }
 
 type RhythmPoint struct {
@@ -68,18 +64,17 @@ type MilestonePrediction struct {
 	Icon        string  `json:"icon"`
 }
 
-
 type AwardedBadge struct {
-	ID          string    `json:"id"`
-	Name        string    `json:"name"`
-	Description string    `json:"description"`
-	Icon        string    `json:"icon"`
-	AwardedAt   time.Time `json:"awarded_at"`
+	ID          string    `json:"id" db:"id"`
+	Name        string    `json:"name" db:"name"`
+	Description string    `json:"description" db:"description"`
+	Icon        string    `json:"icon" db:"icon"`
+	AwardedAt   time.Time `json:"awarded_at" db:"awarded_at"`
 }
 
 type DailyCount struct {
-	Date  string `json:"date"`
-	Count int    `json:"count"`
+	Date  string `json:"date" db:"date"`
+	Count int    `json:"count" db:"count"`
 }
 
 type MonthlyRecap struct {
@@ -104,16 +99,14 @@ type AudioStats struct {
 }
 
 type ReciterStat struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
+	Name  string `json:"name" db:"name"`
+	Count int    `json:"count" db:"count"`
 }
 
 type SurahStat struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
+	Name  string `json:"name" db:"name"`
+	Count int    `json:"count" db:"count"`
 }
-
-
 
 type AnalyticsRepository interface {
 	LogActivity(activity *UserActivity) error
@@ -126,10 +119,3 @@ type AnalyticsRepository interface {
 	GetAudioStats(userID string) (*AudioStats, error)
 	GetActivityCount(userID, eventType string, since time.Time) (int, error)
 }
-
-
-
-
-
-
-

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/go-playground/validator/v10"
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/go-playground/validator/v10"
 )
 
 var (

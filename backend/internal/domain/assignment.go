@@ -40,9 +40,8 @@ type AssignmentReport struct {
 	Members    []MemberReport   `json:"members"`
 }
 
+// Access checks come from CircleAccess (shared with the circles feature).
 type AssignmentRepository interface {
-	CircleOwner(circleID string) (string, error) // "" + NotFound when the circle doesn't exist
-	IsMember(circleID, userID string) (bool, error)
 	List(circleID, userID string) ([]CircleAssignment, error)
 	Get(circleID string, id int) (*CircleAssignment, error)
 	Create(a *CircleAssignment, by string) error

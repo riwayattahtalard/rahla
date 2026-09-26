@@ -1,11 +1,14 @@
 package postgres
 
 import (
+	"database/sql"
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
 )
 
 type analyticsRepository struct {
@@ -15,6 +18,10 @@ type analyticsRepository struct {
 func NewAnalyticsRepository(db *sqlx.DB) domain.AnalyticsRepository {
 	return &analyticsRepository{db: db}
 }
+
+
+// The month filter is written as a range so the created_at index can be used.
+const inMonth = `created_at >= to_date($2, 'YYYY-MM') AND created_at < to_date($2, 'YYYY-MM') + INTERVAL '1 month'`
 
 func (r *analyticsRepository) LogActivity(activity *domain.UserActivity) error {
 	query := `
@@ -26,293 +33,314 @@ func (r *analyticsRepository) LogActivity(activity *domain.UserActivity) error {
 }
 
 func (r *analyticsRepository) GetGlobalStats() (*domain.AnalyticsStats, error) {
-	stats := &domain.AnalyticsStats{}
-	err := r.db.QueryRow("SELECT COUNT(*) FROM users").Scan(&stats.TotalUsers)
-	if err != nil { return nil, err }
-	err = r.db.QueryRow("SELECT COUNT(DISTINCT user_id) FROM user_activity_logs WHERE created_at >= CURRENT_DATE").Scan(&stats.ActiveToday)
-	if err != nil { return nil, err }
-	rows, err := r.db.Query(`SELECT entity_id, COUNT(*) as count FROM user_activity_logs WHERE event_type = 'complete_azkar' GROUP BY entity_id ORDER BY count DESC LIMIT 5`)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var item domain.PopularItem
-			if err := rows.Scan(&item.Name, &item.Count); err == nil { stats.MostPopularAzkar = append(stats.MostPopularAzkar, item) }
-		}
+	stats := &domain.AnalyticsStats{
+		MostPopularAzkar:  []domain.PopularItem{},
+		PeakActivityHours: []domain.ActivityHour{},
 	}
-	rows, err = r.db.Query(`SELECT EXTRACT(HOUR FROM created_at) as hour, COUNT(*) as count FROM user_activity_logs GROUP BY hour ORDER BY hour ASC`)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var h domain.ActivityHour
-			if err := rows.Scan(&h.Hour, &h.Count); err == nil { stats.PeakActivityHours = append(stats.PeakActivityHours, h) }
-		}
+	if err := r.db.Get(&stats.TotalUsers, `SELECT COUNT(*) FROM users`); err != nil {
+		return nil, err
+	}
+	if err := r.db.Get(&stats.ActiveToday, `SELECT COUNT(DISTINCT user_id) FROM user_activity_logs WHERE created_at >= CURRENT_DATE`); err != nil {
+		return nil, err
+	}
+	if err := r.db.Select(&stats.MostPopularAzkar, `
+		SELECT COALESCE(entity_id, '') AS name, COUNT(*) AS count
+		FROM user_activity_logs WHERE event_type = 'complete_azkar'
+		GROUP BY entity_id ORDER BY count DESC LIMIT 5`); err != nil {
+		return nil, err
+	}
+	if err := r.db.Select(&stats.PeakActivityHours, `
+		SELECT EXTRACT(HOUR FROM created_at)::int AS hour, COUNT(*) AS count
+		FROM user_activity_logs GROUP BY hour ORDER BY hour`); err != nil {
+		return nil, err
 	}
 	return stats, nil
 }
 
+// GetUserJourney is read-only: badges are awarded when activity is recorded
+// (AwardNewBadges), never when somebody looks at a journey.
 func (r *analyticsRepository) GetUserJourney(userID string) (*domain.SpiritualJourney, error) {
 	journey := &domain.SpiritualJourney{
 		ActivityHeatmap: []domain.DailyCount{},
 		ReadingStats:    []domain.ReadingStat{},
+		Badges:          []domain.AwardedBadge{},
 	}
 
-	rows, err := r.db.Query(`SELECT TO_CHAR(created_at, 'YYYY-MM-DD') as date, COUNT(*) FROM user_activity_logs WHERE user_id = $1 AND created_at > CURRENT_DATE - INTERVAL '90 days' GROUP BY date ORDER BY date ASC`, userID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var dc domain.DailyCount
-			if err := rows.Scan(&dc.Date, &dc.Count); err == nil { journey.ActivityHeatmap = append(journey.ActivityHeatmap, dc) }
-		}
+	if err := r.db.Select(&journey.ActivityHeatmap, `
+		SELECT TO_CHAR(created_at, 'YYYY-MM-DD') AS date, COUNT(*) AS count
+		FROM user_activity_logs
+		WHERE user_id = $1 AND created_at > CURRENT_DATE - INTERVAL '90 days'
+		GROUP BY date ORDER BY date`, userID); err != nil {
+		return nil, err
 	}
 
-	var dates []string
-	rows, err = r.db.Query(`SELECT DISTINCT TO_CHAR(created_at, 'YYYY-MM-DD') as date FROM user_activity_logs WHERE user_id = $1 ORDER BY date DESC`, userID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var d string
-			if err := rows.Scan(&d); err == nil { dates = append(dates, d) }
-		}
-		journey.CurrentStreak, journey.LongestStreak = calculateStreaks(dates)
+	dates, err := r.activeDates(userID)
+	if err != nil {
+		return nil, err
+	}
+	journey.CurrentStreak, journey.LongestStreak = calculateStreaks(dates)
+
+	totalAzkar, err := r.countEvents(userID, "complete_azkar", false)
+	if err != nil {
+		return nil, err
+	}
+	readSurahs, err := r.count(`SELECT COUNT(DISTINCT entity_id) FROM user_activity_logs
+		WHERE user_id = $1 AND event_type = 'view_content' AND entity_type = 'surah'`, userID)
+	if err != nil {
+		return nil, err
+	}
+	journey.ReadingStats = append(journey.ReadingStats,
+		domain.ReadingStat{Category: "Azkar", Value: totalAzkar},
+		domain.ReadingStat{Category: "Ayahs", Value: readSurahs},
+	)
+	journey.CompletionPct = float64(readSurahs) / domain.TotalSurahs * 100.0 // surahs opened (it used to divide by the 6236 ayahs, capping at 1.8%)
+
+	if err := r.db.Get(&journey.IsPublic, `SELECT journey_public FROM users WHERE id = $1`, userID); err != nil {
+		return nil, err
+	}
+	if err := r.db.Select(&journey.Badges, `
+		SELECT b.id, b.name, b.description, b.icon, ub.awarded_at
+		FROM user_badges ub JOIN badges b ON ub.badge_id = b.id
+		WHERE ub.user_id = $1 ORDER BY ub.awarded_at DESC`, userID); err != nil {
+		return nil, err
 	}
 
-	var totalAzkar int
-	r.db.QueryRow("SELECT COUNT(*) FROM user_activity_logs WHERE user_id = $1 AND event_type = 'complete_azkar'", userID).Scan(&totalAzkar)
-	journey.ReadingStats = append(journey.ReadingStats, domain.ReadingStat{Category: "Azkar", Value: totalAzkar})
+	audioCompletions, err := r.countEvents(userID, "complete_audio", true)
+	if err != nil {
+		return nil, err
+	}
+	journey.Predictions = predictMilestones(journey, totalAzkar, audioCompletions)
 
-	var totalAyahs int
-	r.db.QueryRow("SELECT COUNT(DISTINCT entity_id) FROM user_activity_logs WHERE user_id = $1 AND event_type = 'view_content' AND entity_type = 'surah'", userID).Scan(&totalAyahs)
-	journey.ReadingStats = append(journey.ReadingStats, domain.ReadingStat{Category: "Ayahs", Value: totalAyahs})
-
-	journey.CompletionPct = (float64(totalAyahs) / 6236.0) * 100.0
-	r.db.QueryRow("SELECT journey_public FROM users WHERE id = $1", userID).Scan(&journey.IsPublic)
-
-	r.awardBadges(userID, journey)
-	r.predictMilestones(userID, journey)
-
-	// New Premium Insights
-	journey.SpiritualRhythm = r.getSpiritualRhythm(userID)
-	journey.GrowthMindset = r.getGrowthMindset(userID)
-	journey.SpiritualResilience = r.calculateResilience(dates)
-	journey.TadabburDepth = r.calculateTadabburDepth(userID)
-
+	if journey.SpiritualRhythm, err = r.getSpiritualRhythm(userID); err != nil {
+		return nil, err
+	}
+	if journey.GrowthMindset, err = r.getGrowthMindset(userID); err != nil {
+		return nil, err
+	}
+	journey.SpiritualResilience = calculateResilience(dates)
+	if journey.TadabburDepth, err = r.calculateTadabburDepth(userID); err != nil {
+		return nil, err
+	}
 	return journey, nil
 }
 
-func (r *analyticsRepository) getSpiritualRhythm(userID string) []domain.RhythmPoint {
-	windows := []struct {
-		Name string
-		H1, H2 int
-	}{
-		{"Fajr", 3, 6},
-		{"Sunrise", 7, 10},
-		{"Dhuhr", 12, 14},
-		{"Asr", 15, 17},
-		{"Maghrib", 18, 19},
-		{"Isha", 20, 23},
-	}
-
-	res := []domain.RhythmPoint{}
-	for _, w := range windows {
-		var count int
-		r.db.QueryRow(`
-			SELECT COUNT(*) FROM user_activity_logs 
-			WHERE user_id = $1 AND EXTRACT(HOUR FROM created_at) BETWEEN $2 AND $3
-		`, userID, w.H1, w.H2).Scan(&count)
-		res = append(res, domain.RhythmPoint{Window: w.Name, Count: count})
-	}
-	return res
+// activeDates lists the days the user was active, most recent first.
+func (r *analyticsRepository) activeDates(userID string) ([]string, error) {
+	var dates []string
+	err := r.db.Select(&dates, `
+		SELECT DISTINCT TO_CHAR(created_at, 'YYYY-MM-DD') AS date
+		FROM user_activity_logs WHERE user_id = $1 ORDER BY date DESC`, userID)
+	return dates, err
 }
 
-func (r *analyticsRepository) getGrowthMindset(userID string) []domain.ThematicPoint {
-	themes := map[string][]int{
-		"Faith & Belief": {1, 112, 113, 114},
-		"Wisdom & Stories": {12, 18, 20, 28},
-		"Mercy & Peace": {55, 19, 21},
-		"Action & Law": {2, 3, 4, 5},
-		"Heart & Soul": {36, 67, 78},
-	}
+func (r *analyticsRepository) count(query string, args ...interface{}) (int, error) {
+	var n int
+	err := r.db.Get(&n, query, args...)
+	return n, err
+}
 
-	res := []domain.ThematicPoint{}
-	for theme, surahs := range themes {
-		var count int
-		// Convert surahs slice to string for query
-		surahList := ""
-		for i, s := range surahs {
-			if i > 0 { surahList += "," }
-			surahList += fmt.Sprintf("%d", s)
+// countEvents counts a user's events of one type; distinct counts each entity once.
+func (r *analyticsRepository) countEvents(userID, eventType string, distinct bool) (int, error) {
+	expr := "COUNT(*)"
+	if distinct {
+		expr = "COUNT(DISTINCT entity_id)"
+	}
+	return r.count(`SELECT `+expr+` FROM user_activity_logs WHERE user_id = $1 AND event_type = $2`, userID, eventType)
+}
+
+// Prayer-time windows (server hours) used by the spiritual rhythm chart.
+var rhythmWindows = []struct {
+	Name   string
+	H1, H2 int
+}{
+	{"Fajr", 3, 6},
+	{"Sunrise", 7, 10},
+	{"Dhuhr", 12, 14},
+	{"Asr", 15, 17},
+	{"Maghrib", 18, 19},
+	{"Isha", 20, 23},
+}
+
+func (r *analyticsRepository) getSpiritualRhythm(userID string) ([]domain.RhythmPoint, error) {
+	var perHour []domain.ActivityHour
+	if err := r.db.Select(&perHour, `
+		SELECT EXTRACT(HOUR FROM created_at)::int AS hour, COUNT(*) AS count
+		FROM user_activity_logs WHERE user_id = $1 GROUP BY hour`, userID); err != nil {
+		return nil, err
+	}
+	res := make([]domain.RhythmPoint, 0, len(rhythmWindows))
+	for _, w := range rhythmWindows {
+		p := domain.RhythmPoint{Window: w.Name}
+		for _, h := range perHour {
+			if h.Hour >= w.H1 && h.Hour <= w.H2 {
+				p.Count += h.Count
+			}
 		}
-		
-		query := fmt.Sprintf(`
-			SELECT COUNT(*) FROM user_activity_logs 
-			WHERE user_id = $1 AND event_type = 'view_content' AND entity_type = 'surah'
-			AND entity_id IN (%s)
-		`, surahList)
-		
-		r.db.QueryRow(query, userID).Scan(&count)
-		res = append(res, domain.ThematicPoint{Theme: theme, Value: count})
+		res = append(res, p)
 	}
-	return res
+	return res, nil
 }
 
-func (r *analyticsRepository) calculateResilience(dates []string) float64 {
-	if len(dates) < 2 { return 100.0 }
-	
-	parseDate := func(s string) time.Time { t, _ := time.Parse("2006-01-02", s); return t }
-	
-	totalGap := 0
-	gaps := 0
-	for i := 0; i < len(dates)-1; i++ {
-		d1 := parseDate(dates[i])
-		d2 := parseDate(dates[i+1])
-		gap := int(d1.Sub(d2).Hours() / 24)
-		if gap > 1 {
-			totalGap += (gap - 1)
+// Themes of the growth chart, in display order.
+var growthThemes = []struct {
+	Theme  string
+	Surahs []int
+}{
+	{"Faith & Belief", []int{1, 112, 113, 114}},
+	{"Wisdom & Stories", []int{12, 18, 20, 28}},
+	{"Mercy & Peace", []int{55, 19, 21}},
+	{"Action & Law", []int{2, 3, 4, 5}},
+	{"Heart & Soul", []int{36, 67, 78}},
+}
+
+func (r *analyticsRepository) getGrowthMindset(userID string) ([]domain.ThematicPoint, error) {
+	// entity_id is text: compare against the surah numbers as strings
+	// (comparing to integers made Postgres reject the query, so this chart was always empty).
+	var perSurah []struct {
+		Surah string `db:"surah"`
+		Count int    `db:"count"`
+	}
+	if err := r.db.Select(&perSurah, `
+		SELECT entity_id AS surah, COUNT(*) AS count FROM user_activity_logs
+		WHERE user_id = $1 AND event_type = 'view_content' AND entity_type = 'surah'
+		GROUP BY entity_id`, userID); err != nil {
+		return nil, err
+	}
+	views := make(map[string]int, len(perSurah))
+	for _, s := range perSurah {
+		views[s.Surah] = s.Count
+	}
+	res := make([]domain.ThematicPoint, 0, len(growthThemes))
+	for _, t := range growthThemes {
+		p := domain.ThematicPoint{Theme: t.Theme}
+		for _, n := range t.Surahs {
+			p.Value += views[strconv.Itoa(n)]
+		}
+		res = append(res, p)
+	}
+	return res, nil
+}
+
+// calculateResilience scores 0–100 how quickly the user comes back after a break
+// (dates most recent first). One missed day costs 7 points on average.
+func calculateResilience(dates []string) float64 {
+	totalGap, gaps := 0, 0
+	for i := 0; i+1 < len(dates); i++ {
+		if gap := daysBetween(dates[i+1], dates[i]); gap > 1 {
+			totalGap += gap - 1
 			gaps++
 		}
 	}
-	
-	if gaps == 0 { return 100.0 }
-	avgGap := float64(totalGap) / float64(gaps)
-	
-	// Score from 0 to 100. 1 day gap is good, 10 days is bad.
-	score := 100.0 - (avgGap * 7.0)
-	if score < 0 { score = 0 }
+	if gaps == 0 {
+		return 100.0
+	}
+	score := 100.0 - float64(totalGap)/float64(gaps)*7.0
+	if score < 0 {
+		return 0
+	}
 	return score
 }
 
-func (r *analyticsRepository) calculateTadabburDepth(userID string) float64 {
-	var totalTime int
-	r.db.QueryRow(`
-		SELECT COALESCE(SUM((metadata->>'duration')::int), 0) 
-		FROM user_activity_logs 
-		WHERE user_id = $1 AND event_type = 'play_audio'
-	`, userID).Scan(&totalTime)
-
-	var totalItems int
-	r.db.QueryRow(`
-		SELECT COUNT(*) FROM user_activity_logs 
-		WHERE user_id = $1 AND event_type = 'play_audio'
-	`, userID).Scan(&totalItems)
-
-	if totalItems == 0 { return 0 }
-	
-	avgTimePerItem := float64(totalTime) / float64(totalItems)
-	// If they listen more than 2 minutes (120s) per item on average, high depth
-	depth := (avgTimePerItem / 120.0) * 100.0
-	if depth > 100 { depth = 100 }
-	return depth
+// calculateTadabburDepth: average listening time per played item, 120s or more = 100%.
+func (r *analyticsRepository) calculateTadabburDepth(userID string) (float64, error) {
+	var agg struct {
+		Seconds float64 `db:"seconds"`
+		Items   int     `db:"items"`
+	}
+	// duration may be sent as a decimal: cast through numeric, and ignore non-numeric values.
+	if err := r.db.Get(&agg, `
+		SELECT COALESCE(SUM(CASE WHEN metadata->>'duration' ~ '^[0-9]+(\.[0-9]+)?$'
+		                         THEN (metadata->>'duration')::numeric END), 0)::float8 AS seconds,
+		       COUNT(*) AS items
+		FROM user_activity_logs WHERE user_id = $1 AND event_type = 'play_audio'`, userID); err != nil {
+		return 0, err
+	}
+	if agg.Items == 0 {
+		return 0, nil
+	}
+	depth := agg.Seconds / float64(agg.Items) / 120.0 * 100.0
+	if depth > 100 {
+		depth = 100
+	}
+	return depth, nil
 }
 
+// badgeRule awards a badge once a counter reaches its target.
+type badgeRule struct {
+	ID, Name, Unit, Icon string
+	Target               int
+	value                func(streak, azkar, audio int) int
+}
+
+var badgeRules = []badgeRule{
+	{"streak_7", "Faithful Starter", "days", "calendar", 7, func(s, _, _ int) int { return s }},
+	{"streak_30", "Spiritual Warrior", "days", "trophy", 30, func(s, _, _ int) int { return s }},
+	{"dhikr_100", "Dhikr Master", "sets", "heart", 100, func(_, z, _ int) int { return z }},
+	{"audio_1", "First Listening", "surah", "headset", 1, func(_, _, a int) int { return a }},
+	{"audio_10", "Audio Devotee", "surahs", "musical-notes", 10, func(_, _, a int) int { return a }},
+}
+
+// AwardNewBadges runs after every recorded event and returns the badges earned just now.
 func (r *analyticsRepository) AwardNewBadges(userID string) ([]string, error) {
-	journey := &domain.SpiritualJourney{
-		ReadingStats: []domain.ReadingStat{},
+	dates, err := r.activeDates(userID)
+	if err != nil {
+		return nil, fmt.Errorf("award badges: %w", err)
 	}
-	// We need streaks and stats for awardBadges to work
-	rows, _ := r.db.Query(`SELECT DISTINCT TO_CHAR(created_at, 'YYYY-MM-DD') as date FROM user_activity_logs WHERE user_id = $1 ORDER BY date DESC`, userID)
-	var dates []string
-	for rows.Next() {
-		var d string
-		rows.Scan(&d)
-		dates = append(dates, d)
+	streak, _ := calculateStreaks(dates)
+	azkar, err := r.countEvents(userID, "complete_azkar", false)
+	if err != nil {
+		return nil, fmt.Errorf("award badges: %w", err)
 	}
-	journey.CurrentStreak, _ = calculateStreaks(dates)
-
-	var totalAzkar int
-	r.db.QueryRow("SELECT COUNT(*) FROM user_activity_logs WHERE user_id = $1 AND event_type = 'complete_azkar'", userID).Scan(&totalAzkar)
-	journey.ReadingStats = append(journey.ReadingStats, domain.ReadingStat{Category: "Azkar", Value: totalAzkar})
-
-	return r.awardBadges(userID, journey), nil
-}
-
-
-func (r *analyticsRepository) awardBadges(userID string, journey *domain.SpiritualJourney) []string {
-	var newBadges []string
-	if journey.CurrentStreak >= 7 { if r.awardBadge(userID, "streak_7") { newBadges = append(newBadges, "streak_7") } }
-	if journey.CurrentStreak >= 30 { if r.awardBadge(userID, "streak_30") { newBadges = append(newBadges, "streak_30") } }
-	
-	totalAzkar := 0
-	for _, s := range journey.ReadingStats {
-		if s.Category == "Azkar" { totalAzkar = s.Value }
+	audio, err := r.countEvents(userID, "complete_audio", true)
+	if err != nil {
+		return nil, fmt.Errorf("award badges: %w", err)
 	}
-	if totalAzkar >= 100 { if r.awardBadge(userID, "dhikr_100") { newBadges = append(newBadges, "dhikr_100") } }
 
-	var audioCompletions int
-	r.db.QueryRow("SELECT COUNT(DISTINCT entity_id) FROM user_activity_logs WHERE user_id = $1 AND event_type = 'complete_audio'", userID).Scan(&audioCompletions)
-	if audioCompletions >= 1 { if r.awardBadge(userID, "audio_1") { newBadges = append(newBadges, "audio_1") } }
-	if audioCompletions >= 10 { if r.awardBadge(userID, "audio_10") { newBadges = append(newBadges, "audio_10") } }
-
-	rows, err := r.db.Query(`SELECT b.id, b.name, b.description, b.icon, ub.awarded_at FROM user_badges ub JOIN badges b ON ub.badge_id = b.id WHERE ub.user_id = $1 ORDER BY ub.awarded_at DESC`, userID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var b domain.AwardedBadge
-			if err := rows.Scan(&b.ID, &b.Name, &b.Description, &b.Icon, &b.AwardedAt); err == nil { journey.Badges = append(journey.Badges, b) }
+	var earned []string
+	for _, rule := range badgeRules {
+		if rule.value(streak, azkar, audio) < rule.Target {
+			continue
+		}
+		res, err := r.db.Exec(`INSERT INTO user_badges (user_id, badge_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, userID, rule.ID)
+		if err != nil {
+			return earned, fmt.Errorf("award badge %s: %w", rule.ID, err)
+		}
+		if n, err := res.RowsAffected(); err == nil && n > 0 {
+			earned = append(earned, rule.ID)
 		}
 	}
-	return newBadges
+	return earned, nil
 }
 
-
-func (r *analyticsRepository) predictMilestones(userID string, journey *domain.SpiritualJourney) {
-	type requirement struct {
-		ID     string
-		Name   string
-		Target int
-		Unit   string
-		Value  int
-		Icon   string
+// predictMilestones lists the badges not earned yet with the progress towards them.
+func predictMilestones(journey *domain.SpiritualJourney, azkar, audio int) []domain.MilestonePrediction {
+	owned := make(map[string]bool, len(journey.Badges))
+	for _, b := range journey.Badges {
+		owned[b.ID] = true
 	}
-
-	totalAzkar := 0
-	for _, s := range journey.ReadingStats {
-		if s.Category == "Azkar" { totalAzkar = s.Value }
-	}
-
-	var audioCompletions int
-	r.db.QueryRow("SELECT COUNT(DISTINCT entity_id) FROM user_activity_logs WHERE user_id = $1 AND event_type = 'complete_audio'", userID).Scan(&audioCompletions)
-
-	reqs := []requirement{
-		{"streak_7", "Faithful Starter", 7, "days", journey.CurrentStreak, "calendar"},
-		{"streak_30", "Spiritual Warrior", 30, "days", journey.CurrentStreak, "trophy"},
-		{"dhikr_100", "Dhikr Master", 100, "sets", totalAzkar, "heart"},
-		{"audio_1", "First Listening", 1, "surah", audioCompletions, "headset"},
-		{"audio_10", "Audio Devotee", 10, "surahs", audioCompletions, "musical-notes"},
-	}
-
-	for _, req := range reqs {
-		alreadyAwarded := false
-		for _, b := range journey.Badges {
-			if b.ID == req.ID { alreadyAwarded = true; break }
+	var res []domain.MilestonePrediction
+	for _, rule := range badgeRules {
+		value := rule.value(journey.CurrentStreak, azkar, audio)
+		if owned[rule.ID] || value >= rule.Target {
+			continue
 		}
-
-		if !alreadyAwarded {
-			remaining := req.Target - req.Value
-			if remaining > 0 {
-				pct := (float64(req.Value) / float64(req.Target)) * 100
-				journey.Predictions = append(journey.Predictions, domain.MilestonePrediction{
-					Name:        req.Name,
-					Remaining:   fmt.Sprintf("%d %s left", remaining, req.Unit),
-					ProgressPct: pct,
-					Icon:        req.Icon,
-				})
-			}
-		}
+		res = append(res, domain.MilestonePrediction{
+			Name:        rule.Name,
+			Remaining:   fmt.Sprintf("%d %s left", rule.Target-value, rule.Unit),
+			ProgressPct: float64(value) / float64(rule.Target) * 100,
+			Icon:        rule.Icon,
+		})
 	}
+	return res
 }
-
-func (r *analyticsRepository) awardBadge(userID, badgeID string) bool {
-	query := `INSERT INTO user_badges (user_id, badge_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`
-	res, err := r.db.Exec(query, userID, badgeID)
-	if err != nil { return false }
-	rows, _ := res.RowsAffected()
-	return rows > 0
-}
-
 
 func (r *analyticsRepository) IsJourneyPublic(userID string) (bool, error) {
 	var public bool
-	err := r.db.QueryRow("SELECT journey_public FROM users WHERE id = $1", userID).Scan(&public)
+	// Unknown or malformed ids read as "not public" so the endpoint never reveals which users exist.
+	err := r.db.QueryRow("SELECT journey_public FROM users WHERE id::text = $1", userID).Scan(&public)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
 	return public, err
 }
 
@@ -321,29 +349,42 @@ func (r *analyticsRepository) UpdatePrivacy(userID string, public bool) error {
 	return err
 }
 
+// daysBetween returns the number of days from a to b (YYYY-MM-DD); malformed dates count as 0.
+func daysBetween(a, b string) int {
+	ta, errA := time.Parse("2006-01-02", a)
+	tb, errB := time.Parse("2006-01-02", b)
+	if errA != nil || errB != nil {
+		return 0
+	}
+	return int(tb.Sub(ta).Hours() / 24)
+}
+
+// calculateStreaks takes the active days most recent first. The current streak
+// only counts if the user was active today or yesterday.
 func calculateStreaks(dates []string) (current, longest int) {
-	if len(dates) == 0 { return 0, 0 }
-	parseDate := func(s string) time.Time { t, _ := time.Parse("2006-01-02", s); return t }
-	today := time.Now().Format("2006-01-02")
-	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
-	if dates[0] != today && dates[0] != yesterday { current = 0 } else {
-		current = 1
-		for i := 0; i < len(dates)-1; i++ {
-			d1 := parseDate(dates[i]); d2 := parseDate(dates[i+1])
-			if d1.AddDate(0, 0, -1).Equal(d2) { current++ } else { break }
+	if len(dates) == 0 {
+		return 0, 0
+	}
+	run := 1
+	longest = 1
+	for i := 0; i+1 < len(dates); i++ {
+		if daysBetween(dates[i+1], dates[i]) == 1 {
+			run++
+		} else {
+			run = 1
+		}
+		if run > longest {
+			longest = run
 		}
 	}
-	longest = 0; tempLongest := 0
-	if len(dates) > 0 {
-		tempLongest = 1; longest = 1
-		for i := 0; i < len(dates)-1; i++ {
-			d1 := parseDate(dates[i]); d2 := parseDate(dates[i+1])
-			if d1.AddDate(0, 0, -1).Equal(d2) { tempLongest++ } else {
-				if tempLongest > longest { longest = tempLongest }
-				tempLongest = 1
-			}
+
+	today := time.Now().Format("2006-01-02")
+	yesterday := time.Now().AddDate(0, 0, -1).Format("2006-01-02")
+	if dates[0] == today || dates[0] == yesterday {
+		current = 1
+		for i := 0; i+1 < len(dates) && daysBetween(dates[i+1], dates[i]) == 1; i++ {
+			current++
 		}
-		if tempLongest > longest { longest = tempLongest }
 	}
 	return current, longest
 }
@@ -354,126 +395,66 @@ func (r *analyticsRepository) GetMonthlyRecap(userID, month string) (*domain.Mon
 		BadgesEarned:   []domain.AwardedBadge{},
 		ActivityTrends: []domain.DailyCount{},
 	}
+	var totals struct {
+		Days  int `db:"days"`
+		Ayahs int `db:"ayahs"`
+		Azkar int `db:"azkar"`
+		Audio int `db:"audio"`
+	}
+	if err := r.db.Get(&totals, `
+		SELECT COUNT(DISTINCT created_at::date) AS days,
+		       COUNT(DISTINCT entity_id) FILTER (WHERE event_type = 'view_content' AND entity_type = 'surah') AS ayahs,
+		       COUNT(*) FILTER (WHERE event_type = 'complete_azkar') AS azkar,
+		       COUNT(DISTINCT entity_id) FILTER (WHERE event_type = 'complete_audio') AS audio
+		FROM user_activity_logs WHERE user_id = $1 AND `+inMonth, userID, month); err != nil {
+		return nil, err
+	}
+	recap.TotalDays, recap.TotalAyahs, recap.TotalAzkar, recap.TotalAudio = totals.Days, totals.Ayahs, totals.Azkar, totals.Audio
 
-	r.db.QueryRow(`
-		SELECT COUNT(DISTINCT TO_CHAR(created_at, 'YYYY-MM-DD'))
-		FROM user_activity_logs
-		WHERE user_id = $1 AND TO_CHAR(created_at, 'YYYY-MM') = $2
-	`, userID, month).Scan(&recap.TotalDays)
-
-	r.db.QueryRow(`
-		SELECT COUNT(DISTINCT entity_id)
-		FROM user_activity_logs
-		WHERE user_id = $1 AND event_type = 'view_content' AND entity_type = 'surah' 
-		  AND TO_CHAR(created_at, 'YYYY-MM') = $2
-	`, userID, month).Scan(&recap.TotalAyahs)
-
-	r.db.QueryRow(`
-		SELECT COUNT(*)
-		FROM user_activity_logs
-		WHERE user_id = $1 AND event_type = 'complete_azkar'
-		  AND TO_CHAR(created_at, 'YYYY-MM') = $2
-	`, userID, month).Scan(&recap.TotalAzkar)
-
-	r.db.QueryRow(`
-		SELECT COUNT(DISTINCT entity_id)
-		FROM user_activity_logs
-		WHERE user_id = $1 AND event_type = 'complete_audio'
-		  AND TO_CHAR(created_at, 'YYYY-MM') = $2
-	`, userID, month).Scan(&recap.TotalAudio)
-
-	rows, err := r.db.Query(`
+	if err := r.db.Select(&recap.BadgesEarned, `
 		SELECT b.id, b.name, b.description, b.icon, ub.awarded_at
-		FROM user_badges ub
-		JOIN badges b ON ub.badge_id = b.id
-		WHERE ub.user_id = $1 AND TO_CHAR(ub.awarded_at, 'YYYY-MM') = $2
-	`, userID, month)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var b domain.AwardedBadge
-			if err := rows.Scan(&b.ID, &b.Name, &b.Description, &b.Icon, &b.AwardedAt); err == nil {
-				recap.BadgesEarned = append(recap.BadgesEarned, b)
-			}
-		}
+		FROM user_badges ub JOIN badges b ON ub.badge_id = b.id
+		WHERE ub.user_id = $1 AND `+strings.ReplaceAll(inMonth, "created_at", "ub.awarded_at")+`
+		ORDER BY ub.awarded_at`, userID, month); err != nil {
+		return nil, err
 	}
-
-	rows, err = r.db.Query(`
-		SELECT TO_CHAR(created_at, 'YYYY-MM-DD') as date, COUNT(*)
-		FROM user_activity_logs
-		WHERE user_id = $1 AND TO_CHAR(created_at, 'YYYY-MM') = $2
-		GROUP BY date
-		ORDER BY date ASC
-	`, userID, month)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var dc domain.DailyCount
-			if err := rows.Scan(&dc.Date, &dc.Count); err == nil {
-				recap.ActivityTrends = append(recap.ActivityTrends, dc)
-			}
-		}
+	if err := r.db.Select(&recap.ActivityTrends, `
+		SELECT TO_CHAR(created_at, 'YYYY-MM-DD') AS date, COUNT(*) AS count
+		FROM user_activity_logs WHERE user_id = $1 AND `+inMonth+`
+		GROUP BY date ORDER BY date`, userID, month); err != nil {
+		return nil, err
 	}
-
 	return recap, nil
 }
 
-
 func (r *analyticsRepository) GetActivityCount(userID, eventType string, since time.Time) (int, error) {
-	var count int
-	query := `SELECT COUNT(*) FROM user_activity_logs WHERE user_id = $1 AND event_type = $2 AND created_at >= $3`
-	err := r.db.QueryRow(query, userID, eventType, since).Scan(&count)
-	return count, err
+	return r.count(`SELECT COUNT(*) FROM user_activity_logs WHERE user_id = $1 AND event_type = $2 AND created_at >= $3`, userID, eventType, since)
 }
-
 
 func (r *analyticsRepository) GetAudioStats(userID string) (*domain.AudioStats, error) {
 	stats := &domain.AudioStats{
 		TopReciters: []domain.ReciterStat{},
 		TopSurahs:   []domain.SurahStat{},
 	}
-
-	rows, err := r.db.Query(`
-		SELECT metadata->>'reciter' as reciter, COUNT(*) as count 
-		FROM user_activity_logs 
+	if err := r.db.Select(&stats.TopReciters, `
+		SELECT metadata->>'reciter' AS name, COUNT(*) AS count
+		FROM user_activity_logs
 		WHERE user_id = $1 AND event_type = 'play_audio' AND metadata->>'reciter' IS NOT NULL
-		GROUP BY reciter 
-		ORDER BY count DESC 
-		LIMIT 5
-	`, userID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var rs domain.ReciterStat
-			if err := rows.Scan(&rs.Name, &rs.Count); err == nil {
-				stats.TopReciters = append(stats.TopReciters, rs)
-			}
-		}
+		GROUP BY name ORDER BY count DESC LIMIT 5`, userID); err != nil {
+		return nil, err
 	}
-
-	rows, err = r.db.Query(`
-		SELECT metadata->>'title' as title, COUNT(*) as count 
-		FROM user_activity_logs 
+	if err := r.db.Select(&stats.TopSurahs, `
+		SELECT metadata->>'title' AS name, COUNT(*) AS count
+		FROM user_activity_logs
 		WHERE user_id = $1 AND event_type = 'play_audio' AND metadata->>'title' IS NOT NULL
-		GROUP BY title 
-		ORDER BY count DESC 
-		LIMIT 5
-	`, userID)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var ss domain.SurahStat
-			if err := rows.Scan(&ss.Name, &ss.Count); err == nil {
-				stats.TopSurahs = append(stats.TopSurahs, ss)
-			}
-		}
+		GROUP BY name ORDER BY count DESC LIMIT 5`, userID); err != nil {
+		return nil, err
 	}
-
-	r.db.QueryRow(`
-		SELECT COUNT(*) * 5 FROM user_activity_logs WHERE user_id = $1 AND event_type = 'play_audio'
-	`, userID).Scan(&stats.TotalListeningTime)
-
+	// Estimate: plays are not timed yet, count 5 minutes each.
+	plays, err := r.countEvents(userID, "play_audio", false)
+	if err != nil {
+		return nil, err
+	}
+	stats.TotalListeningTime = plays * 5
 	return stats, nil
 }
-
-

@@ -42,3 +42,11 @@ func (u *audioService) UpdateReciter(r *domain.Reciter) error {
 func (u *audioService) DeleteReciter(id int) error {
 	return u.audioRepo.DeleteReciter(id)
 }
+
+func (u *audioService) RegisterAudio(a *domain.AudioMetadata) error {
+	return u.audioRepo.Create(a)
+}
+
+func (u *audioService) HasAudioForEntities(entityType string, entityIDs []string) (map[string]bool, error) {
+	return u.audioRepo.HasAudioForEntities(entityType, entityIDs)
+}

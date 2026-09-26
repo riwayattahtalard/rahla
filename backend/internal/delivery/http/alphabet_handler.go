@@ -3,8 +3,8 @@ package http
 import (
 	"strconv"
 
-	"github.com/gofiber/fiber/v2"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
+	"github.com/gofiber/fiber/v2"
 )
 
 type AlphabetHandler struct {

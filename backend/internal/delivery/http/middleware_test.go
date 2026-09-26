@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/google/uuid"
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 const testSecret = "test-secret"

@@ -12,9 +12,9 @@ type fakeAssignRepo struct {
 	created []domain.CircleAssignment
 }
 
-func (f *fakeAssignRepo) CircleOwner(string) (string, error) { return f.owner, nil }
-func (f *fakeAssignRepo) IsMember(_ string, u string) (bool, error) {
-	return f.members[u] || u == f.owner, nil
+// Membership implements domain.CircleAccess for the test.
+func (f *fakeAssignRepo) Membership(_ string, u string) (bool, bool, error) {
+	return f.members[u] || u == f.owner, u == f.owner, nil
 }
 func (f *fakeAssignRepo) List(string, string) ([]domain.CircleAssignment, error) {
 	return f.created, nil
@@ -33,7 +33,7 @@ func (f *fakeAssignRepo) Report(string, int) ([]domain.MemberReport, error) {
 
 func TestAssignmentPermissions(t *testing.T) {
 	repo := &fakeAssignRepo{owner: "teacher", members: map[string]bool{"student": true}}
-	svc := NewAssignmentService(repo)
+	svc := NewAssignmentService(repo, repo)
 
 	if err := svc.Assign("c", "student", &domain.CircleAssignment{LessonID: 7}); status(err) != 403 {
 		t.Fatalf("student must not assign, got %v", err)

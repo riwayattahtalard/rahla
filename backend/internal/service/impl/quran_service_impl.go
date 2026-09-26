@@ -19,7 +19,7 @@ func (u *quranService) GetAllSurahs() ([]domain.Surah, error) {
 }
 
 func (u *quranService) GetWords(surah, ayah int) ([]domain.QuranWord, error) {
-	if surah < 1 || surah > 114 || ayah < 1 {
+	if surah < 1 || surah > domain.TotalSurahs || ayah < 1 {
 		return nil, apperror.BadRequest("invalid ayah reference")
 	}
 	return u.repo.GetWords(surah, ayah)
@@ -33,13 +33,18 @@ func (u *quranService) GetPageContent(page int, lang string, reciterID int) ([]d
 }
 
 func (u *quranService) GetSurahContent(number int, lang string, reciterID int) ([]domain.Ayah, error) {
+	if number < 1 || number > domain.TotalSurahs {
+		return nil, apperror.NotFound("surah must be between 1 and 114")
+	}
 	return u.repo.GetAyahsBySurah(number, lang, reciterID)
 }
 
 func (u *quranService) GetJuzContent(number int, lang string, reciterID int) ([]domain.Ayah, error) {
+	if number < 1 || number > domain.TotalJuz {
+		return nil, apperror.NotFound("juz must be between 1 and 30")
+	}
 	return u.repo.GetAyahsByJuz(number, lang, reciterID)
 }
-
 
 func (u *quranService) GetJuzList() ([]domain.Juz, error) {
 	return u.repo.GetJuzList()
@@ -83,4 +88,8 @@ func (u *quranService) GetProgress(userID string) (*domain.QuranProgress, error)
 
 func (u *quranService) UpdateProgress(p *domain.QuranProgress) error {
 	return u.repo.UpdateProgress(p)
+}
+
+func (u *quranService) GetLanguageStats() ([]domain.LanguageStat, error) {
+	return u.repo.GetLanguageStats()
 }

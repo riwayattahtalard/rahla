@@ -9,16 +9,18 @@ type CircleService interface {
 	JoinCircle(userID, inviteCode string) error
 	LeaveCircle(circleID, userID string) error
 	GetMyCircles(userID string) ([]domain.Circle, error)
-	GetCircleDetails(circleID string) (*domain.Circle, []domain.CircleProgress, error)
+	// Every circle-scoped call takes the requesting user: members may read and
+	// post reflections, only the owner may change goals and theme.
+	GetCircleDetails(circleID, userID string) (*domain.Circle, []domain.CircleProgress, error)
 	GetCircleAnalytics(circleID, userID string) (*domain.CircleAnalytics, error)
-	GetCircleActivityFeed(circleID string) ([]domain.CircleActivity, error)
+	GetCircleActivityFeed(circleID, userID string) ([]domain.CircleActivity, error)
 	NudgeMilestone(userID, badgeID string) error
-	SetCircleGoal(circleID, goalType string, target int, frequency string) error
-	GetCircleGoals(circleID string) ([]domain.CircleGoalProgress, error)
+	SetCircleGoal(circleID, userID, goalType string, target int, frequency string) error
+	GetCircleGoals(circleID, userID string) ([]domain.CircleGoalProgress, error)
 	CheckSharedGoalCompletion(userID, eventType string) error
 	AddReflection(circleID, userID, content string) error
-	GetReflections(circleID string) ([]domain.CircleReflection, error)
-	SetTheme(circleID, theme string) error
+	GetReflections(circleID, userID string) ([]domain.CircleReflection, error)
+	SetTheme(circleID, userID, theme string) error
 
 	// Admin methods
 	GetAllCircles() ([]domain.Circle, error)

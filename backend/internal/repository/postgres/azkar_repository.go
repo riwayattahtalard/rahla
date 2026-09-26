@@ -5,8 +5,8 @@ import (
 	"database/sql"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
 )
 
 type azkarRepository struct {
@@ -65,16 +65,15 @@ func (r *azkarRepository) GetCategoriesWithItems() ([]domain.AzkarCategory, erro
 
 		if iID.Valid {
 			itemID := int(iID.Int64)
-			item, ok := itemMap[itemID]
-			if !ok {
-				item = &domain.AzkarItem{
-					ID: itemID, 
-					CategoryID: cID.String, 
-					TextAr: iAr.String, 
-					TextEn: iEn.String, 
-					Reference: iRef.String, 
+			if _, seen := itemMap[itemID]; !seen {
+				item := &domain.AzkarItem{
+					ID:          itemID,
+					CategoryID:  cID.String,
+					TextAr:      iAr.String,
+					TextEn:      iEn.String,
+					Reference:   iRef.String,
 					TargetCount: int(iTarget.Int64),
-					Steps: []domain.AzkarStep{},
+					Steps:       []domain.AzkarStep{},
 				}
 				itemMap[itemID] = item
 				cat.Items = append(cat.Items, *item)
@@ -86,9 +85,9 @@ func (r *azkarRepository) GetCategoriesWithItems() ([]domain.AzkarCategory, erro
 				for idx := range cat.Items {
 					if cat.Items[idx].ID == itemID {
 						cat.Items[idx].Steps = append(cat.Items[idx].Steps, domain.AzkarStep{
-							ID: int(sID.Int64),
-							TextAr: sAr.String,
-							TextEn: sEn.String,
+							ID:         int(sID.Int64),
+							TextAr:     sAr.String,
+							TextEn:     sEn.String,
 							OrderIndex: int(sOrder.Int64),
 						})
 						break
@@ -98,6 +97,9 @@ func (r *azkarRepository) GetCategoriesWithItems() ([]domain.AzkarCategory, erro
 		}
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	result := make([]domain.AzkarCategory, 0, len(catOrder))
 	for _, id := range catOrder {
 		result = append(result, *catMap[id])
@@ -182,9 +184,9 @@ func (r *azkarRepository) UpdateProgress(userID string, date time.Time) (*domain
 	}
 
 	streak := &domain.UserStreak{
-		UserID:            userID,
-		CurrentStreak:     currentStreak,
-		LongestStreak:     longestStreak,
+		UserID:              userID,
+		CurrentStreak:       currentStreak,
+		LongestStreak:       longestStreak,
 		AchievementUnlocked: currentStreak > 0 && currentStreak%7 == 0,
 	}
 	if lastDate.Valid {
@@ -226,7 +228,7 @@ func (r *azkarRepository) GetFavorites(userID string) ([]string, error) {
 		}
 		favs = append(favs, id)
 	}
-	return favs, nil
+	return favs, rows.Err()
 }
 
 func (r *azkarRepository) UpdateFavoriteProgress(userID string, azkarID string, index int) error {
@@ -296,13 +298,13 @@ func (r *azkarRepository) GetAllItems() ([]domain.AzkarItem, error) {
 		item, ok := itemsMap[itemID]
 		if !ok {
 			item = &domain.AzkarItem{
-				ID: itemID, 
-				CategoryID: iCat.String, 
-				TextAr: iAr.String, 
-				TextEn: iEn.String, 
-				Reference: iRef.String, 
+				ID:          itemID,
+				CategoryID:  iCat.String,
+				TextAr:      iAr.String,
+				TextEn:      iEn.String,
+				Reference:   iRef.String,
 				TargetCount: int(iTarget.Int64),
-				Steps: []domain.AzkarStep{},
+				Steps:       []domain.AzkarStep{},
 			}
 			itemsMap[itemID] = item
 			keys = append(keys, itemID)
@@ -310,14 +312,17 @@ func (r *azkarRepository) GetAllItems() ([]domain.AzkarItem, error) {
 
 		if sID.Valid {
 			item.Steps = append(item.Steps, domain.AzkarStep{
-				ID: int(sID.Int64),
-				TextAr: sAr.String,
-				TextEn: sEn.String,
+				ID:         int(sID.Int64),
+				TextAr:     sAr.String,
+				TextEn:     sEn.String,
 				OrderIndex: int(sOrder.Int64),
 			})
 		}
 	}
 
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	result := make([]domain.AzkarItem, len(keys))
 	for i, k := range keys {
 		result[i] = *itemsMap[k]

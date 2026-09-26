@@ -38,7 +38,10 @@ func (u *alphabetService) SaveAttempt(userID string, exerciseID int, isCorrect b
 		return err
 	}
 
-	exercises, _ := u.repo.GetExercisesByLesson(exercise.LessonID)
+	exercises, err := u.repo.GetExercisesByLesson(exercise.LessonID)
+	if err != nil {
+		return err
+	}
 	return u.repo.UpsertLessonStatus(userID, exercise.LessonID, isCorrect, score, len(exercises))
 }
 

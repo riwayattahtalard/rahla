@@ -18,26 +18,6 @@ func NewAssignmentRepository(db *sqlx.DB) domain.AssignmentRepository {
 	return &assignmentRepository{db: db}
 }
 
-func (r *assignmentRepository) CircleOwner(circleID string) (string, error) {
-	var owner string
-	err := r.db.Get(&owner, `SELECT owner_id FROM circles WHERE id = $1::uuid`, circleID)
-	if err == sql.ErrNoRows {
-		return "", apperror.NotFound("circle not found")
-	}
-	if err != nil {
-		return "", apperror.NotFound("circle not found") // also covers a malformed id
-	}
-	return owner, nil
-}
-
-func (r *assignmentRepository) IsMember(circleID, userID string) (bool, error) {
-	var ok bool
-	err := r.db.Get(&ok, `SELECT EXISTS (
-		SELECT 1 FROM circle_members WHERE circle_id = $1::uuid AND user_id = $2::uuid
-		UNION SELECT 1 FROM circles WHERE id = $1::uuid AND owner_id = $2::uuid)`, circleID, userID)
-	return ok, err
-}
-
 // Students of a circle: its members except the owner, who is the teacher.
 const circleMembersCTE = `
 	WITH members AS (

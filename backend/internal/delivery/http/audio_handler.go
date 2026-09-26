@@ -1,8 +1,8 @@
 package http
 
 import (
-	"github.com/gofiber/fiber/v2"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
+	"github.com/gofiber/fiber/v2"
 )
 
 type AudioHandler struct {
@@ -20,9 +20,7 @@ func NewAudioHandler(router fiber.Router, service service.AudioService) {
 func (h *AudioHandler) GetReciters(c *fiber.Ctx) error {
 	reciters, err := h.service.GetReciters()
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to fetch reciters",
-		})
+		return err
 	}
 	return c.JSON(reciters)
 }
@@ -34,11 +32,9 @@ func (h *AudioHandler) GetAudio(c *fiber.Ctx) error {
 
 	audio, err := h.service.GetAudioForEntity(entityType, entityID, reciterID)
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to fetch audio metadata",
-		})
+		return err
 	}
-	
+
 	if audio == nil {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{
 			"error": "Audio not found for this entity",
@@ -47,4 +43,3 @@ func (h *AudioHandler) GetAudio(c *fiber.Ctx) error {
 
 	return c.JSON(audio)
 }
-

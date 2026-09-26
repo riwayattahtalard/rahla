@@ -3,14 +3,15 @@ package impl
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/tafsir"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
+	"github.com/google/uuid"
 )
 
 type tafsirFetcher interface {
@@ -27,6 +28,13 @@ func NewTranscendenceService(repo domain.TranscendenceRepository, t tafsirFetche
 }
 
 func (u *transcendenceService) AddHabit(ctx context.Context, userID uuid.UUID, habit *domain.Habit) error {
+	habit.Title = strings.TrimSpace(habit.Title)
+	if habit.Title == "" || len(habit.Title) > 120 {
+		return apperror.Validation("habit title must be 1 to 120 characters")
+	}
+	if habit.GoalValue < 1 || habit.GoalValue > 100000 {
+		return apperror.Validation("goal must be a positive number")
+	}
 	habit.UserID = userID
 	return u.repo.CreateHabit(ctx, habit)
 }
@@ -36,6 +44,9 @@ func (u *transcendenceService) GetHabits(ctx context.Context, userID uuid.UUID) 
 }
 
 func (u *transcendenceService) TrackHabit(ctx context.Context, userID uuid.UUID, habitID uint, value int) error {
+	if value < 1 || value > 10000 {
+		return apperror.Validation("value must be between 1 and 10000")
+	}
 	log := &domain.HabitLog{
 		HabitID: habitID,
 		UserID:  userID,
@@ -49,7 +60,7 @@ func (u *transcendenceService) TrackHabit(ctx context.Context, userID uuid.UUID,
 // Quran.com. It replaces a placeholder that returned the same invented
 // "AI reflection" for every verse.
 func (u *transcendenceService) GetTafsirInsight(ctx context.Context, userID uuid.UUID, surah, ayah int, lang string) (*domain.TafsirInsight, error) {
-	if surah < 1 || surah > 114 || ayah < 1 {
+	if surah < 1 || surah > domain.TotalSurahs || ayah < 1 {
 		return nil, apperror.BadRequest("invalid ayah reference")
 	}
 	res, err := u.tafsir.Fetch(ctx, surah, ayah, lang)
@@ -74,13 +85,18 @@ func (u *transcendenceService) GetTafsirInsight(ctx context.Context, userID uuid
 	return insight, nil
 }
 
-func (u *transcendenceService) TriggerPulse(ctx context.Context, eventType string, value int, country string) error {
-	event := &domain.PulseEvent{
-		Type:    eventType,
-		Value:   value,
-		Country: country,
+var validPulseTypes = map[string]bool{"dhikr": true, "quran": true, "prayer": true}
+
+// TriggerPulse counts one act of worship. The value is always 1: accepting a
+// client-supplied value let anyone inflate the global counters.
+func (u *transcendenceService) TriggerPulse(ctx context.Context, eventType string, _ int, country string) error {
+	if !validPulseTypes[eventType] {
+		return apperror.Validation("unknown pulse type")
 	}
-	return u.repo.CreatePulseEvent(ctx, event)
+	if len(country) > 60 {
+		country = country[:60]
+	}
+	return u.repo.CreatePulseEvent(ctx, &domain.PulseEvent{Type: eventType, Value: 1, Country: country})
 }
 
 func (u *transcendenceService) GetPulseStats(ctx context.Context) (map[string]int, error) {

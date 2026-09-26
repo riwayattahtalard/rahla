@@ -8,11 +8,12 @@ import (
 )
 
 type azkarService struct {
-	repo domain.AzkarRepository
+	repo     domain.AzkarRepository
+	activity activityRecorder
 }
 
-func NewAzkarService(repo domain.AzkarRepository) service.AzkarService {
-	return &azkarService{repo: repo}
+func NewAzkarService(repo domain.AzkarRepository, activity activityRecorder) service.AzkarService {
+	return &azkarService{repo: repo, activity: activity}
 }
 
 func (u *azkarService) GetAzkar(userID string) ([]domain.AzkarCategory, *domain.UserStreak, error) {
@@ -26,20 +27,8 @@ func (u *azkarService) GetAzkar(userID string) ([]domain.AzkarCategory, *domain.
 		return nil, nil, err
 	}
 
-	// Fetch favorites to mark and set last index
-	rows, err := u.repo.GetFavorites(userID)
-	if err == nil {
-		favMap := make(map[string]bool)
-		for _, f := range rows {
-			favMap[f] = true
-		}
-		for i := range categories {
-			if favMap[categories[i].ID] {
-				categories[i].IsFavorite = true
-				idx, _ := u.repo.GetFavoriteLastIndex(userID, categories[i].ID)
-				categories[i].LastIndex = idx
-			}
-		}
+	if _, err := u.markFavorites(userID, categories); err != nil {
+		return nil, nil, err
 	}
 
 	if streak.LastCompletedDate != nil {
@@ -54,9 +43,18 @@ func (u *azkarService) GetAzkar(userID string) ([]domain.AzkarCategory, *domain.
 	return categories, streak, nil
 }
 
-func (u *azkarService) CompleteAzkar(userID string) (*domain.UserStreak, error) {
-	now := time.Now()
-	return u.repo.UpdateProgress(userID, now)
+// CompleteAzkar closes a session of adhkar: it moves the daily streak and records the
+// "complete_azkar" activity that dhikr goals, badges, circle goals and the pulse count.
+// (Clients used to log "complete_adhkar" themselves, which nothing counted.)
+func (u *azkarService) CompleteAzkar(userID, categoryID string) (*domain.UserStreak, error) {
+	streak, err := u.repo.UpdateProgress(userID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	if err := u.activity.RecordEvent(userID, "complete_azkar", "azkar", categoryID, nil); err != nil {
+		return nil, err
+	}
+	return streak, nil
 }
 
 func (u *azkarService) ToggleFavorite(userID string, azkarID string) (bool, error) {
@@ -69,26 +67,33 @@ func (u *azkarService) GetFavorites(userID string) ([]domain.AzkarCategory, erro
 		return nil, err
 	}
 
+	return u.markFavorites(userID, all)
+}
+
+// markFavorites flags the user's favourite categories in place (with where they
+// stopped reading) and returns them.
+func (u *azkarService) markFavorites(userID string, categories []domain.AzkarCategory) ([]domain.AzkarCategory, error) {
 	favIDs, err := u.repo.GetFavorites(userID)
 	if err != nil {
 		return nil, err
 	}
-
-	favMap := make(map[string]bool)
-	for _, f := range favIDs {
-		favMap[f] = true
+	isFav := make(map[string]bool, len(favIDs))
+	for _, id := range favIDs {
+		isFav[id] = true
 	}
-
 	var favs []domain.AzkarCategory
-	for _, c := range all {
-		if favMap[c.ID] {
-			c.IsFavorite = true
-			idx, _ := u.repo.GetFavoriteLastIndex(userID, c.ID)
-			c.LastIndex = idx
-			favs = append(favs, c)
+	for i := range categories {
+		if !isFav[categories[i].ID] {
+			continue
 		}
+		idx, err := u.repo.GetFavoriteLastIndex(userID, categories[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		categories[i].IsFavorite = true
+		categories[i].LastIndex = idx
+		favs = append(favs, categories[i])
 	}
-
 	return favs, nil
 }
 
@@ -114,4 +119,8 @@ func (u *azkarService) DeleteAzkarItem(id int) error {
 
 func (u *azkarService) CreateAzkarCategory(cat *domain.AzkarCategory) error {
 	return u.repo.CreateCategory(cat)
+}
+
+func (u *azkarService) GetAllCategories() ([]domain.AzkarCategory, error) {
+	return u.repo.GetCategoriesWithItems()
 }

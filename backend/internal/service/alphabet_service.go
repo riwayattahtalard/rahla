@@ -6,7 +6,7 @@ type AlphabetService interface {
 	GetLessons(userID string) ([]domain.AlphabetLesson, error)
 	GetExercises(lessonID int) ([]domain.AlphabetExercise, error)
 	SaveAttempt(userID string, exerciseID int, isCorrect bool, score float64, timeSpentMs int) error
-	
+
 	// Administrative Operations
 	CreateLesson(lesson *domain.AlphabetLesson) error
 	UpdateLesson(lesson *domain.AlphabetLesson) error

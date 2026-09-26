@@ -27,6 +27,43 @@ type GoalRepository interface {
 	UpdateStreak(userID, goalType string) error
 }
 
+// GoalEventTypes maps a goal type to the activity event that makes it progress.
+// Shared by personal goals and circle goals.
+var GoalEventTypes = map[string]string{
+	"read_ayahs":     "view_content",
+	"complete_azkar": "complete_azkar",
+	"listen_surahs":  "complete_audio",
+}
 
+// GoalFrequencies are the supported goal periods.
+var GoalFrequencies = map[string]bool{"daily": true, "weekly": true, "monthly": true}
 
+// MaxGoalTarget bounds a goal's target value.
+const MaxGoalTarget = 100000
 
+// GoalPeriodStart returns the start of the current period (day, ISO week or month) containing now.
+func GoalPeriodStart(frequency string, now time.Time) time.Time {
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	switch frequency {
+	case "daily":
+		return today
+	case "monthly":
+		return today.AddDate(0, 0, 1-today.Day())
+	}
+	weekday := int(today.Weekday())
+	if weekday == 0 { // Sunday ends the ISO week
+		weekday = 7
+	}
+	return today.AddDate(0, 0, 1-weekday)
+}
+
+// ProgressPct returns current/target as a percentage capped at 100 (0 for an invalid target).
+func ProgressPct(current, target int) float64 {
+	if target <= 0 {
+		return 0
+	}
+	if pct := float64(current) / float64(target) * 100; pct < 100 {
+		return pct
+	}
+	return 100
+}

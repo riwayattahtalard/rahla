@@ -5,18 +5,16 @@ import (
 )
 
 type Circle struct {
-	ID          string    `json:"id" db:"id"`
-	Name        string    `json:"name" db:"name"`
-	Description string    `json:"description" db:"description"`
-	OwnerID     string    `json:"owner_id" db:"owner_id"`
-	InviteCode  string    `json:"invite_code" db:"invite_code"`
+	ID          string        `json:"id" db:"id"`
+	Name        string        `json:"name" db:"name"`
+	Description string        `json:"description" db:"description"`
+	OwnerID     string        `json:"owner_id" db:"owner_id"`
+	InviteCode  string        `json:"invite_code" db:"invite_code"`
 	CreatedAt   time.Time     `json:"created_at" db:"created_at"`
 	MemberCount int           `json:"member_count" db:"member_count"`
 	Theme       string        `json:"theme" db:"theme"`
 	Badges      []CircleBadge `json:"badges,omitempty"`
 }
-
-
 
 type CircleMember struct {
 	CircleID string    `json:"circle_id" db:"circle_id"`
@@ -58,22 +56,18 @@ type CircleGoal struct {
 	CreatedAt       time.Time  `json:"created_at" db:"created_at"`
 }
 
-
 type CircleGoalProgress struct {
 	CircleGoal
-	CurrentValue int                  `json:"current_value"`
-	ProgressPct  float64              `json:"progress_pct"`
+	CurrentValue  int                  `json:"current_value"`
+	ProgressPct   float64              `json:"progress_pct"`
 	Contributions []MemberContribution `json:"contributions"`
 }
 
 type MemberContribution struct {
-	UserName string `json:"user_name"`
-	Value    int    `json:"value"`
+	UserName string  `json:"user_name"`
+	Value    int     `json:"value"`
 	Pct      float64 `json:"pct"`
 }
-
-
-
 
 type CircleActivity struct {
 	ID           string    `json:"id"`
@@ -102,10 +96,17 @@ type CircleReflection struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-
-
+// CircleAccess answers "who may do what" in a circle. It is deliberately
+// small so every feature that is scoped to a circle (goals, reflections,
+// assignments…) can depend on it without pulling the whole repository.
+type CircleAccess interface {
+	// Membership reports whether userID belongs to the circle and whether they
+	// own it. A missing circle (or malformed id) returns an apperror NotFound.
+	Membership(circleID, userID string) (member bool, owner bool, err error)
+}
 
 type CircleRepository interface {
+	CircleAccess
 	Create(circle *Circle) error
 	GetByID(id string) (*Circle, error)
 	GetByInviteCode(code string) (*Circle, error)
@@ -136,15 +137,3 @@ type CircleRepository interface {
 	Delete(id string) error
 	GetGlobalStats() (map[string]interface{}, error)
 }
-
-
-
-
-
-
-
-
-
-
-
-

@@ -1,0 +1,109 @@
+package app
+
+import (
+	"time"
+
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
+	apphttp "github.com/SafraouOussema/quarn-backend/internal/delivery/http"
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/gofiber/fiber/v2/middleware/requestid"
+)
+
+// errorHandler turns apperrors into their status + JSON body and hides every
+// other error behind a generic 500 (logged with the request id).
+func errorHandler(c *fiber.Ctx, err error) error {
+	if ae, ok := apperror.As(err); ok {
+		return c.Status(ae.Status).JSON(ae)
+	}
+	code := fiber.StatusInternalServerError
+	if e, ok := err.(*fiber.Error); ok {
+		code = e.Code
+	}
+	if code >= 500 {
+		logger.Error().Err(err).
+			Str("request_id", c.GetRespHeader("X-Request-ID")).
+			Str("path", c.Path()).
+			Msg("unhandled error")
+		return c.Status(code).JSON(apperror.Internal("an unexpected error occurred"))
+	}
+	return c.Status(code).JSON(apperror.New(code, "HTTP_ERROR", err.Error()))
+}
+
+func perMinute(n int) fiber.Handler {
+	return limiter.New(limiter.Config{Max: n, Expiration: time.Minute})
+}
+
+// NewServer builds the Fiber app: middleware, then routes.
+func NewServer(cfg Config, c *Container) *fiber.App {
+	app := fiber.New(fiber.Config{
+		AppName: "Quarn API",
+		// Fiber's default (4 MB) silently rejected admin surah audio uploads,
+		// which the handler allows up to 200 MB.
+		BodyLimit: 210 << 20,
+		// Behind a tunnel (ngrok on the Pi) every request comes from the proxy:
+		// read the client IP from ProxyHeader, but only when the request comes
+		// from a loopback/private address, so it can't be spoofed.
+		ProxyHeader:             cfg.ProxyHeader,
+		EnableTrustedProxyCheck: cfg.ProxyHeader != "",
+		TrustedProxies:          []string{"127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"},
+		EnableIPValidation:      true,
+		ErrorHandler:            errorHandler,
+	})
+
+	app.Use(recover.New(recover.Config{EnableStackTrace: true})) // first: wraps everything
+	app.Use(requestid.New())
+	app.Use(apphttp.RequestLogger())
+	app.Use(cors.New(cors.Config{
+		AllowOrigins: cfg.AllowedOrigins,
+		AllowMethods: "GET,POST,PUT,DELETE,OPTIONS",
+		AllowHeaders: "Content-Type,Authorization,X-Request-ID",
+		MaxAge:       86400,
+	}))
+	app.Use(perMinute(60))
+
+	app.Static("/uploads", "./uploads")
+	app.Static("/static", "./static")
+	app.Get("/health", func(ctx *fiber.Ctx) error {
+		return ctx.JSON(fiber.Map{"status": "healthy", "app": "Quarn API"})
+	})
+
+	registerRoutes(app.Group("/api"), cfg, c)
+	return app
+}
+
+// registerRoutes wires every handler. Order matters: the JWT group applies to
+// all /api routes registered AFTER it, so public routes come first.
+func registerRoutes(api fiber.Router, cfg Config, c *Container) {
+	secret := c.JWT.Secret
+
+	// Public
+	apphttp.NewAuthHandler(api, c.Auth, secret, perMinute(10))
+	apphttp.NewCrashHandler(api, c.CrashRepo, secret, perMinute(20))
+
+	// Authenticated users
+	protected := api.Group("/", apphttp.JWTMiddleware(secret))
+	apphttp.NewAzkarHandler(protected, c.Azkar)
+	apphttp.NewQuranHandler(protected, c.Quran)
+	apphttp.NewAudioHandler(protected, c.Audio)
+	apphttp.NewAlphabetHandler(protected, c.Alphabet)
+	apphttp.NewAnalyticsHandler(protected, c.Analytics)
+	apphttp.NewCircleHandler(protected, c.Circle)
+	apphttp.NewGoalHandler(protected, c.Goal)
+	apphttp.NewSearchHandler(protected, c.Search)
+	apphttp.NewInnovationHandler(protected, c.Innovation)
+	apphttp.NewTranscendenceHandler(protected, c.Transcendence)
+	apphttp.NewLearnHandler(protected, c.Learn)
+	apphttp.NewKhatmHandler(protected, c.Khatm)
+	apphttp.NewAssignmentHandler(protected, c.Assignment)
+	apphttp.NewRecitationHandler(protected, cfg.ASRURL)
+
+	// Admins
+	admin := api.Group("/admin", apphttp.JWTMiddleware(secret), apphttp.AdminMiddleware(c.AuthRepo))
+	apphttp.NewAdminHandler(admin, c.Quran, c.Azkar, c.Audio, c.Circle, c.Alphabet)
+	apphttp.NewLearnAdminHandler(admin, c.Learn)
+	apphttp.NewCrashAdminHandler(admin, c.CrashRepo)
+}

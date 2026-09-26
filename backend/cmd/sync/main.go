@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -52,7 +52,7 @@ func main() {
 		for surah := 1; surah <= 114; surah++ {
 			fmt.Printf("Fetching Surah %d...\n", surah)
 			url := fmt.Sprintf("https://api.quran.com/api/v4/chapter_recitations/%d/%d?segments=true", apiID, surah)
-			
+
 			resp, err := http.Get(url)
 			if err != nil {
 				fmt.Printf("Error fetching Surah %d: %v\n", surah, err)
@@ -60,7 +60,7 @@ func main() {
 			}
 			defer resp.Body.Close()
 
-			body, _ := ioutil.ReadAll(resp.Body)
+			body, _ := io.ReadAll(resp.Body)
 			var apiResp AudioFileWrapper
 			if err := json.Unmarshal(body, &apiResp); err != nil {
 				fmt.Printf("Error unmarshaling Surah %d: %v\n", surah, err)
@@ -91,7 +91,7 @@ func main() {
 						timestamp_end = EXCLUDED.timestamp_end,
 						word_timings = EXCLUDED.word_timings
 				`, ayahID, ourID, t.TimestampFrom, t.TimestampTo, t.Segments)
-				
+
 				if err != nil {
 					fmt.Printf("DB Error [Ayah:%d, Reciter:%d]: %v\n", ayahID, ourID, err)
 				} else {

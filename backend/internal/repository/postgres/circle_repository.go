@@ -2,10 +2,11 @@ package postgres
 
 import (
 	"database/sql"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/jmoiron/sqlx"
 )
 
 type circleRepository struct {
@@ -36,7 +37,6 @@ func (r *circleRepository) GetByID(id string) (*domain.Circle, error) {
 	}
 	return circle, nil
 }
-
 
 func (r *circleRepository) GetByInviteCode(code string) (*domain.Circle, error) {
 	c := &domain.Circle{}
@@ -77,11 +77,12 @@ func (r *circleRepository) GetUserCircles(userID string) ([]domain.Circle, error
 	var circles []domain.Circle
 	for rows.Next() {
 		var c domain.Circle
-		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &c.OwnerID, &c.InviteCode, &c.CreatedAt, &c.MemberCount); err == nil {
-			circles = append(circles, c)
+		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &c.OwnerID, &c.InviteCode, &c.CreatedAt, &c.MemberCount); err != nil {
+			return nil, err
 		}
+		circles = append(circles, c)
 	}
-	return circles, nil
+	return circles, rows.Err()
 }
 
 func (r *circleRepository) GetMembers(circleID string) ([]domain.CircleMember, error) {
@@ -100,11 +101,12 @@ func (r *circleRepository) GetMembers(circleID string) ([]domain.CircleMember, e
 	var members []domain.CircleMember
 	for rows.Next() {
 		var m domain.CircleMember
-		if err := rows.Scan(&m.CircleID, &m.UserID, &m.JoinedAt, &m.FullName); err == nil {
-			members = append(members, m)
+		if err := rows.Scan(&m.CircleID, &m.UserID, &m.JoinedAt, &m.FullName); err != nil {
+			return nil, err
 		}
+		members = append(members, m)
 	}
-	return members, nil
+	return members, rows.Err()
 }
 
 func (r *circleRepository) GetCircleLeaderboard(circleID string) ([]domain.CircleProgress, error) {
@@ -137,16 +139,17 @@ func (r *circleRepository) GetCircleLeaderboard(circleID string) ([]domain.Circl
 		var lastActive sql.NullTime
 		var totalAyahs int
 		var totalDays int
-		if err := rows.Scan(&p.UserID, &p.FullName, &totalDays, &totalAyahs, &lastActive); err == nil {
-			p.CurrentStreak = totalDays // Simplified streak for now
-			p.CompletionPct = (float64(totalAyahs) / 6236.0) * 100.0
-			if lastActive.Valid {
-				p.LastActive = lastActive.Time.Format("2006-01-02 15:04")
-			}
-			leaderboard = append(leaderboard, p)
+		if err := rows.Scan(&p.UserID, &p.FullName, &totalDays, &totalAyahs, &lastActive); err != nil {
+			return nil, err
 		}
+		p.CurrentStreak = totalDays // Simplified streak for now
+		p.CompletionPct = (float64(totalAyahs) / 6236.0) * 100.0
+		if lastActive.Valid {
+			p.LastActive = lastActive.Time.Format("2006-01-02 15:04")
+		}
+		leaderboard = append(leaderboard, p)
 	}
-	return leaderboard, nil
+	return leaderboard, rows.Err()
 }
 
 func (r *circleRepository) GetCircleWeeklyActivity(circleID string) ([]domain.DailyCount, error) {
@@ -172,14 +175,14 @@ func (r *circleRepository) GetCircleWeeklyActivity(circleID string) ([]domain.Da
 	for rows.Next() {
 		var dc domain.DailyCount
 		var avg float64
-		if err := rows.Scan(&dc.Date, &avg); err == nil {
-			dc.Count = int(avg) // Store average in Count for now
-			activity = append(activity, dc)
+		if err := rows.Scan(&dc.Date, &avg); err != nil {
+			return nil, err
 		}
+		dc.Count = int(avg) // Store average in Count for now
+		activity = append(activity, dc)
 	}
-	return activity, nil
+	return activity, rows.Err()
 }
-
 
 func (r *circleRepository) LogActivity(activity *domain.CircleActivity) error {
 
@@ -209,11 +212,12 @@ func (r *circleRepository) GetActivities(circleID string) ([]domain.CircleActivi
 	var activities []domain.CircleActivity
 	for rows.Next() {
 		var a domain.CircleActivity
-		if err := rows.Scan(&a.ID, &a.CircleID, &a.UserID, &a.UserName, &a.ActivityType, &a.Metadata, &a.CreatedAt); err == nil {
-			activities = append(activities, a)
+		if err := rows.Scan(&a.ID, &a.CircleID, &a.UserID, &a.UserName, &a.ActivityType, &a.Metadata, &a.CreatedAt); err != nil {
+			return nil, err
 		}
+		activities = append(activities, a)
 	}
-	return activities, nil
+	return activities, rows.Err()
 }
 
 func (r *circleRepository) GetGoalLeaderboard(circleID string) ([]domain.GoalLeaderboardEntry, error) {
@@ -235,11 +239,12 @@ func (r *circleRepository) GetGoalLeaderboard(circleID string) ([]domain.GoalLea
 	var leaderboard []domain.GoalLeaderboardEntry
 	for rows.Next() {
 		var e domain.GoalLeaderboardEntry
-		if err := rows.Scan(&e.UserName, &e.GoalsMet, &e.LastGoal); err == nil {
-			leaderboard = append(leaderboard, e)
+		if err := rows.Scan(&e.UserName, &e.GoalsMet, &e.LastGoal); err != nil {
+			return nil, err
 		}
+		leaderboard = append(leaderboard, e)
 	}
-	return leaderboard, nil
+	return leaderboard, rows.Err()
 }
 
 func (r *circleRepository) UpsertGoal(goal *domain.CircleGoal) error {
@@ -265,13 +270,13 @@ func (r *circleRepository) GetGoals(circleID string) ([]domain.CircleGoal, error
 	var goals []domain.CircleGoal
 	for rows.Next() {
 		var g domain.CircleGoal
-		if err := rows.Scan(&g.ID, &g.CircleID, &g.GoalType, &g.TargetValue, &g.Frequency, &g.CurrentStreak, &g.MaxStreak, &g.LastCompletedAt, &g.CreatedAt); err == nil {
-			goals = append(goals, g)
+		if err := rows.Scan(&g.ID, &g.CircleID, &g.GoalType, &g.TargetValue, &g.Frequency, &g.CurrentStreak, &g.MaxStreak, &g.LastCompletedAt, &g.CreatedAt); err != nil {
+			return nil, err
 		}
+		goals = append(goals, g)
 	}
-	return goals, nil
+	return goals, rows.Err()
 }
-
 
 func (r *circleRepository) GetCircleMemberActivityCount(circleID, eventType string, since time.Time) (int, error) {
 	var count int
@@ -301,11 +306,12 @@ func (r *circleRepository) GetCircleBadges(circleID string) ([]domain.CircleBadg
 	var badges []domain.CircleBadge
 	for rows.Next() {
 		var b domain.CircleBadge
-		if err := rows.Scan(&b.ID, &b.CircleID, &b.Name, &b.Icon, &b.AwardedAt); err == nil {
-			badges = append(badges, b)
+		if err := rows.Scan(&b.ID, &b.CircleID, &b.Name, &b.Icon, &b.AwardedAt); err != nil {
+			return nil, err
 		}
+		badges = append(badges, b)
 	}
-	return badges, nil
+	return badges, rows.Err()
 }
 
 func (r *circleRepository) GetTotalCircleGoalHits(circleID string) (int, error) {
@@ -337,11 +343,12 @@ func (r *circleRepository) GetReflections(circleID string) ([]domain.CircleRefle
 	var reflections []domain.CircleReflection
 	for rows.Next() {
 		var ref domain.CircleReflection
-		if err := rows.Scan(&ref.ID, &ref.CircleID, &ref.UserID, &ref.UserName, &ref.Content, &ref.CreatedAt); err == nil {
-			reflections = append(reflections, ref)
+		if err := rows.Scan(&ref.ID, &ref.CircleID, &ref.UserID, &ref.UserName, &ref.Content, &ref.CreatedAt); err != nil {
+			return nil, err
 		}
+		reflections = append(reflections, ref)
 	}
-	return reflections, nil
+	return reflections, rows.Err()
 }
 
 func (r *circleRepository) UpdateStreak(circleID, goalType string) error {
@@ -360,8 +367,6 @@ func (r *circleRepository) SetTheme(circleID, theme string) error {
 	_, err := r.db.Exec("UPDATE circles SET theme = $1 WHERE id = $2", theme, circleID)
 	return err
 }
-
-
 
 func (r *circleRepository) GetCircleGoalContributions(circleID, eventType string, since time.Time) ([]domain.MemberContribution, error) {
 	query := `
@@ -382,11 +387,12 @@ func (r *circleRepository) GetCircleGoalContributions(circleID, eventType string
 	var contributions []domain.MemberContribution
 	for rows.Next() {
 		var c domain.MemberContribution
-		if err := rows.Scan(&c.UserName, &c.Value); err == nil {
-			contributions = append(contributions, c)
+		if err := rows.Scan(&c.UserName, &c.Value); err != nil {
+			return nil, err
 		}
+		contributions = append(contributions, c)
 	}
-	return contributions, nil
+	return contributions, rows.Err()
 }
 
 func (r *circleRepository) GetAllCircles() ([]domain.Circle, error) {
@@ -407,14 +413,15 @@ func (r *circleRepository) GetAllCircles() ([]domain.Circle, error) {
 	for rows.Next() {
 		var c domain.Circle
 		var goalCount int
-		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &c.OwnerID, &c.InviteCode, &c.CreatedAt, &c.MemberCount, &goalCount); err == nil {
-			// Reuse goalCount for extra info if needed, but Circle struct doesn't have it.
-			// Actually I added goal_count to the admin UI, so I should probably add it to the struct or handle it.
-			// For now, I'll just return circles.
-			circles = append(circles, c)
+		if err := rows.Scan(&c.ID, &c.Name, &c.Description, &c.OwnerID, &c.InviteCode, &c.CreatedAt, &c.MemberCount, &goalCount); err != nil {
+			return nil, err
 		}
+		// Reuse goalCount for extra info if needed, but Circle struct doesn't have it.
+		// Actually I added goal_count to the admin UI, so I should probably add it to the struct or handle it.
+		// For now, I'll just return circles.
+		circles = append(circles, c)
 	}
-	return circles, nil
+	return circles, rows.Err()
 }
 
 func (r *circleRepository) Delete(id string) error {
@@ -427,23 +434,39 @@ func (r *circleRepository) GetGlobalStats() (map[string]interface{}, error) {
 
 	var totalPages int
 	err := r.db.QueryRow("SELECT COUNT(*) FROM user_activity_logs WHERE event_type = 'view_content'").Scan(&totalPages)
-	if err != nil { totalPages = 0 }
+	if err != nil {
+		totalPages = 0
+	}
 	stats["total_pages"] = totalPages
 
 	var avgStreak float64
 	err = r.db.QueryRow("SELECT COALESCE(AVG(current_streak), 0) FROM user_streaks").Scan(&avgStreak)
-	if err != nil { avgStreak = 0 }
+	if err != nil {
+		avgStreak = 0
+	}
 	stats["avg_streak"] = avgStreak
 
 	var totalCountries int
 	err = r.db.QueryRow("SELECT COUNT(DISTINCT country) FROM users WHERE country IS NOT NULL").Scan(&totalCountries)
-	if err != nil { totalCountries = 1 }
+	if err != nil {
+		totalCountries = 1
+	}
 	stats["total_countries"] = totalCountries
 
 	return stats, nil
 }
 
-
-
-
-
+func (r *circleRepository) Membership(circleID, userID string) (bool, bool, error) {
+	var owner sql.NullString
+	var member bool
+	err := r.db.QueryRow(`
+		SELECT c.owner_id::text,
+		       EXISTS (SELECT 1 FROM circle_members m WHERE m.circle_id = c.id AND m.user_id = $2::uuid)
+		FROM circles c WHERE c.id = $1::uuid`, circleID, userID).Scan(&owner, &member)
+	if err != nil {
+		// No row, or an id that isn't a UUID: either way the circle "doesn't exist".
+		return false, false, apperror.NotFound("circle not found")
+	}
+	isOwner := owner.Valid && owner.String == userID
+	return member || isOwner, isOwner, nil
+}

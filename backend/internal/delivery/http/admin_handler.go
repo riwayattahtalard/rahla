@@ -2,18 +2,19 @@ package http
 
 import (
 	"fmt"
-	"mime"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
+	"regexp"
+	"strings"
 
-	"github.com/gofiber/fiber/v2"
-	"github.com/google/uuid"
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
+	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 // execCommand is a variable to allow test overriding.
@@ -35,38 +36,36 @@ var validLanguageCodes = map[string]bool{
 	"ar": true,
 }
 
-// allowedAudioMIME lists allowed MIME types for uploaded audio files.
-var allowedAudioMIME = map[string]bool{
-	"audio/mpeg": true,
-	"audio/mp4":  true,
-	"audio/wav":  true,
-	"audio/ogg":  true,
-	"audio/aac":  true,
-}
+// allowedAudioExt lists the accepted audio file extensions. The stored file keeps
+// this extension and is served statically, so it must never be client-chosen freely
+// (an ".html" upload would otherwise become stored XSS).
+var allowedAudioExt = map[string]bool{".mp3": true, ".m4a": true, ".mp4": true, ".wav": true, ".ogg": true, ".aac": true}
 
+// entityIDPattern keeps entity ids safe to embed in a file name (no path traversal).
+var entityIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
+// AdminHandler depends on services only (never on repositories), like every
+// other handler: business rules stay in one layer.
 type AdminHandler struct {
-	audioRepo  domain.AudioRepository 
-	quranRepo  domain.QuranRepository
-	azkarRepo  domain.AzkarRepository
-	circleUC   service.CircleService
-	alphabetUC service.AlphabetService
-	audioUC    service.AudioService
+	quranSvc    service.QuranService
+	azkarSvc    service.AzkarService
+	audioSvc    service.AudioService
+	circleSvc   service.CircleService
+	alphabetSvc service.AlphabetService
 }
 
-func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, quranRepo domain.QuranRepository, azkarRepo domain.AzkarRepository, circleUC service.CircleService, alphabetUC service.AlphabetService, audioUC service.AudioService) {
+func NewAdminHandler(router fiber.Router, quranSvc service.QuranService, azkarSvc service.AzkarService, audioSvc service.AudioService, circleSvc service.CircleService, alphabetSvc service.AlphabetService) {
 	handler := &AdminHandler{
-		audioRepo:  audioRepo,
-		quranRepo:  quranRepo,
-		azkarRepo:  azkarRepo,
-		circleUC:   circleUC,
-		alphabetUC: alphabetUC,
-		audioUC:    audioUC,
+		quranSvc:    quranSvc,
+		azkarSvc:    azkarSvc,
+		audioSvc:    audioSvc,
+		circleSvc:   circleSvc,
+		alphabetSvc: alphabetSvc,
 	}
-	
+
 	admin := router
 	admin.Post("/audio/upload", handler.UploadAudio)
-	
+
 	// Quran Admin
 	admin.Get("/quran/surahs", handler.ListSurahs)
 	admin.Post("/quran/surah", handler.AddSurah)
@@ -76,7 +75,7 @@ func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, qura
 	admin.Post("/quran/ayah", handler.AddAyah)
 	admin.Put("/quran/ayah", handler.UpdateAyah)
 	admin.Delete("/quran/ayah/:id", handler.DeleteAyah)
-	
+
 	admin.Get("/azkar/items", handler.ListAzkarItems)
 	admin.Post("/azkar/item", handler.AddAzkarItem)
 	admin.Put("/azkar/item", handler.UpdateAzkarItem)
@@ -110,8 +109,6 @@ func NewAdminHandler(router fiber.Router, audioRepo domain.AudioRepository, qura
 	admin.Delete("/reciters/:id", handler.DeleteReciter)
 }
 
-
-
 func (h *AdminHandler) AddAzkarCategory(c *fiber.Ctx) error {
 	var cat domain.AzkarCategory
 	if err := c.BodyParser(&cat); err != nil {
@@ -119,8 +116,8 @@ func (h *AdminHandler) AddAzkarCategory(c *fiber.Ctx) error {
 	}
 	// We need to implement CreateCategory in the repo/usecase if not there
 	// Assuming I've added it to the repository interface now
-	if err := h.azkarRepo.CreateCategory(&cat); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.azkarSvc.CreateAzkarCategory(&cat); err != nil {
+		return err
 	}
 	return c.JSON(cat)
 }
@@ -136,10 +133,8 @@ func (h *AdminHandler) UploadAudio(c *fiber.Ctx) error {
 			"error": "invalid entity_type: must be 'surah', 'ayah', or 'azkar_item'",
 		})
 	}
-	if entityID == "" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "entity_id is required",
-		})
+	if !entityIDPattern.MatchString(entityID) {
+		return apperror.BadRequest("entity_id must be 1-64 letters, digits, '-' or '_'")
 	}
 
 	// 2. Handle File Upload
@@ -150,22 +145,24 @@ func (h *AdminHandler) UploadAudio(c *fiber.Ctx) error {
 		})
 	}
 
-	// Validate MIME type by reading file magic bytes (not just extension)
+	ext := strings.ToLower(filepath.Ext(file.Filename))
+	if !allowedAudioExt[ext] {
+		return apperror.BadRequest("invalid file type: only audio files (mp3, m4a, mp4, wav, ogg, aac) are allowed")
+	}
+	// Sniff the content too: reject anything that looks like markup or an executable
+	// (the sniffer does not recognise every audio container, so only known-bad types are refused).
 	f, err := file.Open()
 	if err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "Cannot read file"})
+		return apperror.BadRequest("cannot read the uploaded file")
 	}
 	buf := make([]byte, 512)
-	_, _ = f.Read(buf)
+	n, _ := f.Read(buf) // a read error leaves n == 0, rejected below
 	f.Close()
-	detectedMIME := http.DetectContentType(buf)
-	// Also check Content-Type header
-	declaredMIME := file.Header.Get("Content-Type")
-	extMIME := mime.TypeByExtension(filepath.Ext(file.Filename))
-	if !allowedAudioMIME[detectedMIME] && !allowedAudioMIME[declaredMIME] && !allowedAudioMIME[extMIME] {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
-			"error": "invalid file type: only audio files (mp3, mp4, wav, ogg, aac) are allowed",
-		})
+	if n == 0 {
+		return apperror.BadRequest("empty or unreadable audio file")
+	}
+	if sniffed := http.DetectContentType(buf[:n]); strings.HasPrefix(sniffed, "text/") || strings.HasPrefix(sniffed, "image/") || sniffed == "application/pdf" || sniffed == "application/zip" {
+		return apperror.BadRequest("the file content is not audio")
 	}
 
 	// Enforce 200MB file size limit
@@ -176,22 +173,17 @@ func (h *AdminHandler) UploadAudio(c *fiber.Ctx) error {
 
 	// Ensure physical directory exists
 	uploadDir := "./uploads/audio"
-	if err := os.MkdirAll(uploadDir, os.ModePerm); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to create upload directory",
-		})
+	if err := os.MkdirAll(uploadDir, 0o755); err != nil {
+		return fmt.Errorf("create upload directory: %w", err)
 	}
 
-	// Generate safe, unique filename (no user-supplied name used)
-	ext := filepath.Ext(file.Filename)
+	// Safe, unique filename: validated id and extension, never the client's file name.
 	uniqueName := fmt.Sprintf("%s_%s_%s%s", entityType, entityID, uuid.New().String()[:8], ext)
 	savePath := filepath.Join(uploadDir, uniqueName)
 
 	// Save file to disk
 	if err := c.SaveFile(file, savePath); err != nil {
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to save file on server",
-		})
+		return fmt.Errorf("save uploaded audio: %w", err)
 	}
 
 	// 3. Save metadata to Database
@@ -207,12 +199,10 @@ func (h *AdminHandler) UploadAudio(c *fiber.Ctx) error {
 		Format:      ext[1:], // remove the dot
 	}
 
-	if err := h.audioRepo.Create(audioEntry); err != nil {
+	if err := h.audioSvc.RegisterAudio(audioEntry); err != nil {
 		// Cleanup the file if DB save fails
-		os.Remove(savePath)
-		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
-			"error": "Failed to save metadata to database",
-		})
+		_ = os.Remove(savePath) // best effort: the DB error is the one to report
+		return err
 	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
@@ -226,8 +216,8 @@ func (h *AdminHandler) AddSurah(c *fiber.Ctx) error {
 	if err := c.BodyParser(&s); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.quranRepo.CreateSurah(&s); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.quranSvc.AddSurah(&s); err != nil {
+		return err
 	}
 	return c.JSON(s)
 }
@@ -237,24 +227,27 @@ func (h *AdminHandler) UpdateSurah(c *fiber.Ctx) error {
 	if err := c.BodyParser(&s); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.quranRepo.UpdateSurah(&s); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.quranSvc.UpdateSurah(&s); err != nil {
+		return err
 	}
 	return c.JSON(s)
 }
 
 func (h *AdminHandler) DeleteSurah(c *fiber.Ctx) error {
-	num, _ := c.ParamsInt("number")
-	if err := h.quranRepo.DeleteSurah(num); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	num, perr := paramInt(c, "number")
+	if perr != nil {
+		return perr
+	}
+	if err := h.quranSvc.DeleteSurah(num); err != nil {
+		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func (h *AdminHandler) ListSurahs(c *fiber.Ctx) error {
-	surahs, err := h.quranRepo.GetSurahs()
+	surahs, err := h.quranSvc.GetAllSurahs()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 
 	// Build list of surah IDs for a single bulk audio-status check
@@ -262,7 +255,7 @@ func (h *AdminHandler) ListSurahs(c *fiber.Ctx) error {
 	for i, s := range surahs {
 		ids[i] = fmt.Sprintf("%d", s.Number)
 	}
-	audioStatus, err := h.audioRepo.HasAudioForEntities("surah", ids)
+	audioStatus, err := h.audioSvc.HasAudioForEntities("surah", ids)
 	if err != nil {
 		audioStatus = map[string]bool{} // degrade gracefully
 	}
@@ -284,23 +277,25 @@ func (h *AdminHandler) ListSurahs(c *fiber.Ctx) error {
 }
 
 func (h *AdminHandler) ListAyahs(c *fiber.Ctx) error {
-	surahID, _ := strconv.Atoi(c.Params("number"))
+	surahID, perr := paramInt(c, "number")
+	if perr != nil {
+		return perr
+	}
 	lang := c.Query("lang", "en")
-	ayahs, err := h.quranRepo.GetAyahsBySurah(surahID, lang, 1)
+	ayahs, err := h.quranSvc.GetSurahContent(surahID, lang, 1)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(ayahs)
 }
-
 
 func (h *AdminHandler) AddAyah(c *fiber.Ctx) error {
 	var a domain.Ayah
 	if err := c.BodyParser(&a); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.quranRepo.CreateAyah(&a); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.quranSvc.AddAyah(&a); err != nil {
+		return err
 	}
 	return c.JSON(a)
 }
@@ -310,16 +305,19 @@ func (h *AdminHandler) UpdateAyah(c *fiber.Ctx) error {
 	if err := c.BodyParser(&a); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.quranRepo.UpdateAyah(&a); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.quranSvc.UpdateAyah(&a); err != nil {
+		return err
 	}
 	return c.JSON(a)
 }
 
 func (h *AdminHandler) DeleteAyah(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
-	if err := h.quranRepo.DeleteAyah(id); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
+	if err := h.quranSvc.DeleteAyah(id); err != nil {
+		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
@@ -329,8 +327,8 @@ func (h *AdminHandler) AddAzkarItem(c *fiber.Ctx) error {
 	if err := c.BodyParser(&i); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.azkarRepo.CreateItem(&i); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.azkarSvc.CreateAzkarItem(&i); err != nil {
+		return err
 	}
 	return c.JSON(i)
 }
@@ -340,24 +338,27 @@ func (h *AdminHandler) UpdateAzkarItem(c *fiber.Ctx) error {
 	if err := c.BodyParser(&i); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.azkarRepo.UpdateItem(&i); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.azkarSvc.UpdateAzkarItem(&i); err != nil {
+		return err
 	}
 	return c.JSON(i)
 }
 
 func (h *AdminHandler) DeleteAzkarItem(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
-	if err := h.azkarRepo.DeleteItem(id); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
+	if err := h.azkarSvc.DeleteAzkarItem(id); err != nil {
+		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func (h *AdminHandler) ListAzkarItems(c *fiber.Ctx) error {
-	items, err := h.azkarRepo.GetAllItems()
+	items, err := h.azkarSvc.GetAllAzkarItems()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 
 	// Single bulk query to get audio status for all items
@@ -365,7 +366,7 @@ func (h *AdminHandler) ListAzkarItems(c *fiber.Ctx) error {
 	for i, item := range items {
 		ids[i] = fmt.Sprintf("%d", item.ID)
 	}
-	audioStatus, err := h.audioRepo.HasAudioForEntities("azkar_item", ids)
+	audioStatus, err := h.audioSvc.HasAudioForEntities("azkar_item", ids)
 	if err != nil {
 		audioStatus = map[string]bool{}
 	}
@@ -387,11 +388,11 @@ func (h *AdminHandler) ListAzkarItems(c *fiber.Ctx) error {
 }
 
 func (h *AdminHandler) ListCategories(c *fiber.Ctx) error {
-	cats, err := h.azkarRepo.GetCategoriesWithItems()
+	cats, err := h.azkarSvc.GetAllCategories()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
-	
+
 	// Just return categories without items for the dropdown
 	type catLite struct {
 		ID          string `json:"id"`
@@ -399,19 +400,19 @@ func (h *AdminHandler) ListCategories(c *fiber.Ctx) error {
 		NameAr      string `json:"name_ar"`
 		SectionName string `json:"section_name"`
 	}
-	
+
 	result := make([]catLite, len(cats))
 	for i, cat := range cats {
 		result[i] = catLite{ID: cat.ID, NameEn: cat.NameEn, NameAr: cat.NameAr, SectionName: cat.SectionName}
 	}
-	
+
 	return c.JSON(result)
 }
 
 func (h *AdminHandler) GetLanguageStatus(c *fiber.Ctx) error {
-	stats, err := h.quranRepo.GetLanguageStats()
+	stats, err := h.quranSvc.GetLanguageStats()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(stats)
 }
@@ -456,33 +457,33 @@ func runSyncScript(lang string) error {
 }
 
 func (h *AdminHandler) ListAllCircles(c *fiber.Ctx) error {
-	circles, err := h.circleUC.GetAllCircles()
+	circles, err := h.circleSvc.GetAllCircles()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(circles)
 }
 
 func (h *AdminHandler) DeleteCircle(c *fiber.Ctx) error {
 	id := c.Params("id")
-	if err := h.circleUC.DeleteCircle(id); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.circleSvc.DeleteCircle(id); err != nil {
+		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func (h *AdminHandler) GetEcosystemStats(c *fiber.Ctx) error {
-	stats, err := h.circleUC.GetGlobalStats()
+	stats, err := h.circleSvc.GetGlobalStats()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(stats)
 }
 
 func (h *AdminHandler) ListAlphabetLessons(c *fiber.Ctx) error {
-	lessons, err := h.alphabetUC.GetLessons("")
+	lessons, err := h.alphabetSvc.GetLessons("")
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(lessons)
 }
@@ -492,38 +493,47 @@ func (h *AdminHandler) AddAlphabetLesson(c *fiber.Ctx) error {
 	if err := c.BodyParser(&l); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.alphabetUC.CreateLesson(&l); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.alphabetSvc.CreateLesson(&l); err != nil {
+		return err
 	}
 	return c.JSON(l)
 }
 
 func (h *AdminHandler) UpdateAlphabetLesson(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
 	var l domain.AlphabetLesson
 	if err := c.BodyParser(&l); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 	l.ID = id
-	if err := h.alphabetUC.UpdateLesson(&l); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.alphabetSvc.UpdateLesson(&l); err != nil {
+		return err
 	}
 	return c.JSON(l)
 }
 
 func (h *AdminHandler) DeleteAlphabetLesson(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
-	if err := h.alphabetUC.DeleteLesson(id); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
+	if err := h.alphabetSvc.DeleteLesson(id); err != nil {
+		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func (h *AdminHandler) ListAlphabetExercises(c *fiber.Ctx) error {
-	lessonID, _ := c.ParamsInt("id")
-	exercises, err := h.alphabetUC.GetExercises(lessonID)
+	lessonID, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
+	exercises, err := h.alphabetSvc.GetExercises(lessonID)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(exercises)
 }
@@ -533,53 +543,62 @@ func (h *AdminHandler) AddAlphabetExercise(c *fiber.Ctx) error {
 	if err := c.BodyParser(&ex); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.alphabetUC.CreateExercise(&ex); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.alphabetSvc.CreateExercise(&ex); err != nil {
+		return err
 	}
 	return c.JSON(ex)
 }
 
 func (h *AdminHandler) UpdateAlphabetExercise(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
 	var ex domain.AlphabetExercise
 	if err := c.BodyParser(&ex); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 	ex.ID = id
-	if err := h.alphabetUC.UpdateExercise(&ex); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.alphabetSvc.UpdateExercise(&ex); err != nil {
+		return err
 	}
 	return c.JSON(ex)
 }
 
 func (h *AdminHandler) DeleteAlphabetExercise(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
-	if err := h.alphabetUC.DeleteExercise(id); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
+	if err := h.alphabetSvc.DeleteExercise(id); err != nil {
+		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func (h *AdminHandler) ListAudioLibrary(c *fiber.Ctx) error {
-	list, err := h.audioUC.ListAllAudio()
+	list, err := h.audioSvc.ListAllAudio()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(list)
 }
 
 func (h *AdminHandler) DeleteAudioLibraryItem(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
-	if err := h.audioUC.DeleteAudio(id); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
+	if err := h.audioSvc.DeleteAudio(id); err != nil {
+		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func (h *AdminHandler) ListReciters(c *fiber.Ctx) error {
-	list, err := h.audioUC.GetReciters()
+	list, err := h.audioSvc.GetReciters()
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+		return err
 	}
 	return c.JSON(list)
 }
@@ -589,29 +608,35 @@ func (h *AdminHandler) AddReciter(c *fiber.Ctx) error {
 	if err := c.BodyParser(&r); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
-	if err := h.audioUC.CreateReciter(&r); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.audioSvc.CreateReciter(&r); err != nil {
+		return err
 	}
 	return c.JSON(r)
 }
 
 func (h *AdminHandler) UpdateReciter(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
 	var r domain.Reciter
 	if err := c.BodyParser(&r); err != nil {
 		return c.Status(400).JSON(fiber.Map{"error": "Invalid payload"})
 	}
 	r.ID = id
-	if err := h.audioUC.UpdateReciter(&r); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	if err := h.audioSvc.UpdateReciter(&r); err != nil {
+		return err
 	}
 	return c.JSON(r)
 }
 
 func (h *AdminHandler) DeleteReciter(c *fiber.Ctx) error {
-	id, _ := c.ParamsInt("id")
-	if err := h.audioUC.DeleteReciter(id); err != nil {
-		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+	id, perr := paramInt(c, "id")
+	if perr != nil {
+		return perr
+	}
+	if err := h.audioSvc.DeleteReciter(id); err != nil {
+		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)
 }

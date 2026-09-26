@@ -11,10 +11,13 @@ import (
 // fakeLearnRepo keeps everything in memory; only what the service uses is implemented.
 type fakeLearnRepo struct {
 	domain.LearnRepository
-	lessons   map[int]*domain.LearnLesson
-	reviews   map[[2]int]domain.AyahReview
-	attempts  int
-	progress  map[int]struct{ mode string; completed bool }
+	lessons  map[int]*domain.LearnLesson
+	reviews  map[[2]int]domain.AyahReview
+	attempts int
+	progress map[int]struct {
+		mode      string
+		completed bool
+	}
 	ayahCount map[int]int
 }
 
@@ -23,8 +26,11 @@ func newFakeRepo() *fakeLearnRepo {
 		lessons: map[int]*domain.LearnLesson{
 			1: {ID: 1, SurahNumber: 112, AyahStart: 1, AyahEnd: 4, PassScore: 0.8},
 		},
-		reviews:   map[[2]int]domain.AyahReview{},
-		progress:  map[int]struct{ mode string; completed bool }{},
+		reviews: map[[2]int]domain.AyahReview{},
+		progress: map[int]struct {
+			mode      string
+			completed bool
+		}{},
 		ayahCount: map[int]int{112: 4},
 	}
 }
@@ -42,7 +48,10 @@ func (f *fakeLearnRepo) SaveAttempts(_ string, _ *int, _ string, a []domain.Ayah
 	return nil
 }
 func (f *fakeLearnRepo) UpsertLessonProgress(_ string, id int, mode string, _ float64, completed bool) error {
-	f.progress[id] = struct{ mode string; completed bool }{mode, completed}
+	f.progress[id] = struct {
+		mode      string
+		completed bool
+	}{mode, completed}
 	if completed {
 		now := time.Now()
 		f.lessons[id].CompletedAt = &now
@@ -197,7 +206,10 @@ type spyDeps struct {
 	garden     []string
 }
 
-func (s *spyDeps) LogActivity(a *domain.UserActivity) error { s.activities = append(s.activities, a); return nil }
+func (s *spyDeps) RecordEvent(userID, eventType, entityType, entityID string, _ map[string]interface{}) error {
+	s.activities = append(s.activities, &domain.UserActivity{UserID: userID, EventType: eventType, EntityType: entityType, EntityID: entityID})
+	return nil
+}
 func (s *spyDeps) UpdateProgress(string, time.Time) (*domain.UserStreak, error) {
 	s.streaks++
 	return &domain.UserStreak{}, nil

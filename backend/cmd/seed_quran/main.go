@@ -34,7 +34,7 @@ const (
 
 func main() {
 	log.Println("--- STARTING FULL QURAN SEED ---")
-	
+
 	// 1. Fetch JSON
 	log.Printf("Fetching data from %s...", DataURL)
 	resp, err := http.Get(DataURL)
@@ -68,7 +68,7 @@ func main() {
 
 	// 4. Batch Insert
 	log.Println("Injecting metadata and verses...")
-	
+
 	for _, s := range surahs {
 		// Insert Surah
 		_, err := db.Exec(`
@@ -84,9 +84,9 @@ func main() {
 		for _, v := range s.Verses {
 			// Juz logic (approximate if not provided, here we just default to 1 or calculate based on common boundaries if needed)
 			// For now, let's keep it 1 or fetch from a mapping if we wanted to be perfect.
-			// However, the goal is "like Al-Fatiha". 
+			// However, the goal is "like Al-Fatiha".
 			// We'll use a simple surah-based Juz estimator for now to avoid complexity or keep it null.
-			
+
 			_, err := db.Exec(`
 				INSERT INTO ayahs (surah_number, number_in_surah, text_ar, text_en, juz_number)
 				VALUES ($1, $2, $3, $4, $5)`,

@@ -2,10 +2,9 @@ package http
 
 import (
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
-	"strconv"
-	"github.com/gofiber/fiber/v2"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
+	"github.com/gofiber/fiber/v2"
 )
 
 type QuranHandler struct {
@@ -95,9 +94,12 @@ func (h *QuranHandler) GetPageContent(c *fiber.Ctx) error {
 }
 
 func (h *QuranHandler) GetSurahContent(c *fiber.Ctx) error {
-	num, _ := strconv.Atoi(c.Params("number"))
+	num, perr := paramInt(c, "number")
+	if perr != nil {
+		return perr
+	}
 	lang := c.Query("lang", "en")
-	reciterID, _ := strconv.Atoi(c.Query("reciter_id", "1"))
+	reciterID := c.QueryInt("reciter_id", 1)
 	ayahs, err := h.service.GetSurahContent(num, lang, reciterID)
 	if err != nil {
 		return err
@@ -114,9 +116,12 @@ func (h *QuranHandler) GetJuzList(c *fiber.Ctx) error {
 }
 
 func (h *QuranHandler) GetJuzContent(c *fiber.Ctx) error {
-	num, _ := strconv.Atoi(c.Params("number"))
+	num, perr := paramInt(c, "number")
+	if perr != nil {
+		return perr
+	}
 	lang := c.Query("lang", "en")
-	reciterID, _ := strconv.Atoi(c.Query("reciter_id", "1"))
+	reciterID := c.QueryInt("reciter_id", 1)
 	ayahs, err := h.service.GetJuzContent(num, lang, reciterID)
 	if err != nil {
 		return err
@@ -124,13 +129,12 @@ func (h *QuranHandler) GetJuzContent(c *fiber.Ctx) error {
 	return c.JSON(ayahs)
 }
 
-
 func (h *QuranHandler) ToggleBookmark(c *fiber.Ctx) error {
 	userID, err := GetUserID(c)
 	if err != nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
 	}
-	
+
 	payload := struct {
 		Type string `json:"type"`
 		ID   string `json:"id"`
@@ -154,7 +158,7 @@ func (h *QuranHandler) GetBookmarks(c *fiber.Ctx) error {
 	if err != nil {
 		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthorized"})
 	}
-	
+
 	bookmarks, err := h.service.GetBookmarks(userID)
 	if err != nil {
 		return err

@@ -11,34 +11,35 @@ import (
 // The circle owner is its teacher: only they assign lessons and see the
 // class report. Members see the assignments and their own progress.
 type assignmentService struct {
-	repo domain.AssignmentRepository
+	repo   domain.AssignmentRepository
+	access domain.CircleAccess
 }
 
-func NewAssignmentService(repo domain.AssignmentRepository) service.AssignmentService {
-	return &assignmentService{repo: repo}
+func NewAssignmentService(repo domain.AssignmentRepository, access domain.CircleAccess) service.AssignmentService {
+	return &assignmentService{repo: repo, access: access}
 }
 
 func (s *assignmentService) requireTeacher(circleID, userID string) error {
-	owner, err := s.repo.CircleOwner(circleID)
+	_, owner, err := s.access.Membership(circleID, userID)
 	if err != nil {
 		return err
 	}
-	if owner != userID {
+	if !owner {
 		return apperror.Forbidden("only the circle owner can do this")
 	}
 	return nil
 }
 
 func (s *assignmentService) List(circleID, userID string) ([]domain.CircleAssignment, bool, error) {
-	owner, err := s.repo.CircleOwner(circleID)
+	member, owner, err := s.access.Membership(circleID, userID)
 	if err != nil {
 		return nil, false, err
 	}
-	if ok, err := s.repo.IsMember(circleID, userID); err != nil || !ok {
+	if !member {
 		return nil, false, apperror.Forbidden("you are not a member of this circle")
 	}
 	list, err := s.repo.List(circleID, userID)
-	return list, owner == userID, err
+	return list, owner, err
 }
 
 func (s *assignmentService) Assign(circleID, userID string, a *domain.CircleAssignment) error {
