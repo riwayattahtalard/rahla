@@ -83,6 +83,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	// Public
 	apphttp.NewAuthHandler(api, c.Auth, secret, perMinute(10))
 	apphttp.NewCrashHandler(api, c.CrashRepo, secret, perMinute(20))
+	apphttp.NewGeoHandler(api, perMinute(60))
 
 	// Authenticated users
 	protected := api.Group("/", apphttp.JWTMiddleware(secret))

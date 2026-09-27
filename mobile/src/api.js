@@ -325,6 +325,9 @@ export const api = {
   },
 
   // ── Kids mode (Noorani Qaida) ── the signed-in user is the parent
+  // Country / city lists for the location pickers (our own API, public).
+  getCountries: () => get('/geo/countries', null),
+  getCities: (country) => get(`/geo/cities?country=${encodeURIComponent(country)}`, null),
   getKidsCurriculum: () => get('/kids/curriculum', []),
   getKids: () => get('/kids', []),
   createKid: (name, avatar) => send('POST', '/kids', { name, avatar }),

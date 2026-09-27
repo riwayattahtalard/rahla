@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert, Modal, Switch } from 'react-native';
 import KeyboardAware from '../components/KeyboardAware';
+import LocationPicker, { coordsOf } from '../components/LocationPicker';
 import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
-import { placeFromCity } from '../prayer/settings';
+import { placeFromCity, savePlace } from '../prayer/settings';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal, ProgressBar } from '../components/motion';
 import { Page } from '../theme';
@@ -44,15 +45,10 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
   };
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
+  const [pickedCoords, setPickedCoords] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
-  // Selection state
-  const [countries, setCountries] = useState([]);
-  const [cities, setCities] = useState([]);
-  const [showCountryModal, setShowCountryModal] = useState(false);
-  const [showCityModal, setShowCityModal] = useState(false);
-  const [search, setSearch] = useState('');
 
   const themes = [
     { k: 'rose', color: '#C99A8F' },
@@ -63,7 +59,6 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
   useEffect(() => {
     fetchProfile();
-    fetchCountryList();
   }, []);
 
   const fetchProfile = async () => {
@@ -71,45 +66,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     if (profile) {
       setCity(profile.city || '');
       setCountry(profile.country || '');
-      if (profile.country) fetchCities(profile.country);
     }
     setLoading(false);
-  };
-
-  const fetchCountryList = async () => {
-    try {
-      const res = await fetch('https://countriesnow.space/api/v0.1/countries');
-      const json = await res.json();
-      if (!json.error) {
-        setCountries(json.data.map(c => c.country));
-      }
-    } catch (e) {
-      console.log('Error fetching countries:', e);
-    }
-  };
-
-  const fetchCities = async (countryName) => {
-    try {
-      const res = await fetch('https://countriesnow.space/api/v0.1/countries/cities', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ country: countryName })
-      });
-      const json = await res.json();
-      if (!json.error) {
-        setCities(json.data);
-      }
-    } catch (e) {
-      console.log('Error fetching cities:', e);
-    }
-  };
-
-  const handleCountrySelect = (c) => {
-    setCountry(c);
-    setCity(''); // Reset city when country changes
-    fetchCities(c);
-    setShowCountryModal(false);
-    setSearch('');
   };
 
   const handleSave = async () => {
@@ -121,8 +79,11 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     const res = await api.updateLocation(city, country);
     setSaving(false);
     if (!res.error) {
-      // Prayer times are computed on the phone: turn the city into coordinates too.
-      placeFromCity(city, country).catch(() => {});
+      // Prayer times are computed on the phone: store the city's coordinates
+      // (from our lists; the phone's geocoder needs the location permission).
+      const coords = pickedCoords || await coordsOf(country, city);
+      if (coords) savePlace({ ...coords, city, country }).catch(() => {});
+      else placeFromCity(city, country).catch(() => {});
       Alert.alert(t('success'), t('location_updated'));
     } else if (res.authError) {
       Alert.alert(t('session_expired'), t('relogin_to_update'));
@@ -219,48 +180,6 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     }
   };
 
-  const renderSelector = (title, data, onSelect, visible, setVisible) => (
-    <Modal visible={visible} animationType="fade" transparent={true}>
-      <KeyboardAware>
-      <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
-        <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
-          <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: T.ink }]}>Select {title}</Text>
-            <Touchable onPress={() => { setVisible(false); setSearch(''); }}>
-              <Ionicons name="close" size={24} color={T.ink} />
-            </Touchable>
-          </View>
-          <View style={[styles.searchBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-            <Ionicons name="search" size={16} color={T.muted} />
-            <TextInput 
-              placeholder={`Search ${title}...`}
-              placeholderTextColor={T.muted}
-              value={search}
-              onChangeText={setSearch}
-              style={[styles.searchInput, { color: T.ink }]}
-            />
-          </View>
-          <FlatList 
-            data={data.filter(item => item.toLowerCase().includes(search.toLowerCase()))}
-            keyExtractor={(it) => it}
-            renderItem={({ item }) => (
-              <Touchable 
-                onPress={() => onSelect(item)}
-                style={[styles.listItem, { borderBottomColor: T.hairline }]}
-              >
-                <Text style={[styles.listText, { color: T.ink }]}>{item}</Text>
-                {(country === item || city === item) && (
-                  <Ionicons name="checkmark" size={20} color={T.accent} />
-                )}
-              </Touchable>
-            )}
-          />
-        </Animated.View>
-      </View>
-      </KeyboardAware>
-    </Modal>
-  );
-
   if (loading) {
     return (
       <Page T={T}>
@@ -306,31 +225,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             {/* Location */}
             <View style={{ marginBottom: 20 }}>
                 <Text style={[styles.innerLabel, { color: T.muted }]}>{t('prayer_location')}</Text>
-                <Touchable 
-                onPress={() => setShowCountryModal(true)} 
-                style={[styles.selectorBtn, { borderColor: T.hairlineStrong, marginBottom: 8 }]}
-                >
-                <View style={styles.selectorMain}>
-                    <Ionicons name="globe-outline" size={18} color={T.muted} />
-                    <Text style={[styles.selectorValue, { color: country ? T.ink : T.muted }]}>
-                    {country || 'Select Country'}
-                    </Text>
-                </View>
-                <Ionicons name="chevron-down" size={16} color={T.muted} />
-                </Touchable>
-
-                <Touchable 
-                onPress={() => country ? setShowCityModal(true) : Alert.alert(t('selection_required'), t('select_country_first'))} 
-                style={[styles.selectorBtn, { borderColor: T.hairlineStrong, opacity: country ? 1 : 0.5, marginBottom: 12 }]}
-                >
-                <View style={styles.selectorMain}>
-                    <Ionicons name="location-outline" size={18} color={T.muted} />
-                    <Text style={[styles.selectorValue, { color: city ? T.ink : T.muted }]}>
-                    {city || 'Select City'}
-                    </Text>
-                </View>
-                <Ionicons name="chevron-down" size={16} color={T.muted} />
-                </Touchable>
+                <LocationPicker T={T} t={t} country={country} city={city} onChange={(next) => { setCountry(next.country); setCity(next.city); setPickedCoords(next.coords); }} />
+                <View style={{ height: 4 }} />
 
                 <Touchable 
                 onPress={handleSave} 
@@ -557,9 +453,6 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
         </KeyboardAware>
       </Modal>
 
-      {/* Selector Modals */}
-      {renderSelector('Country', countries, handleCountrySelect, showCountryModal, setShowCountryModal)}
-      {renderSelector('City', cities, (it) => { setCity(it); setShowCityModal(false); setSearch(''); }, showCityModal, setShowCityModal)}
 
     </Page>
   );
@@ -619,25 +512,6 @@ const styles = StyleSheet.create({
   profileSub: {
     fontSize: 12,
     marginTop: 2,
-  },
-  selectorBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginTop: 4,
-  },
-  selectorMain: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  selectorValue: {
-    fontSize: 15,
-    fontWeight: '500',
   },
   saveBtn: {
     marginTop: 8,
@@ -725,29 +599,6 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: '700',
-  },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    gap: 10,
-    marginBottom: 16,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 15,
-  },
-  listItem: {
-    paddingVertical: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-  },
-  listText: {
-    fontSize: 16,
   },
   footer: {
     marginTop: 40,

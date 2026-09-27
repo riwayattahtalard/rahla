@@ -9,6 +9,8 @@ import { api, saveTokens } from '../api';
 import * as Location from 'expo-location';
 import { saveReminderPrefs } from '../notificationService';
 import { FONTS } from '../fonts';
+import LocationPicker, { countryNameForIso, coordsOf } from '../components/LocationPicker';
+import { savePlace, placeFromCity } from '../prayer/settings';
 
 export default function RegisterScreen({ T, navigation, onAuthed }) {
   const { t } = useLanguage();
@@ -25,6 +27,7 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
   const [locating, setLocating] = useState(false);
+  const [gpsCoords, setGpsCoords] = useState(null); // from GPS or from the picked city
   const [habits, setHabits] = useState({
     morning: true,
     evening: true,
@@ -57,6 +60,11 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
           await saveReminderPrefs(habits);
           if (city.trim() && country.trim()) {
             await api.updateLocation(city.trim(), country.trim()).catch(() => {});
+            // Prayer times are computed on the phone: store where the user is.
+            // (The phone's geocoder is the last resort: it needs the location permission.)
+            const coords = gpsCoords || await coordsOf(country.trim(), city.trim());
+            if (coords) savePlace({ ...coords, city: city.trim(), country: country.trim() }).catch(() => {});
+            else placeFromCity(city.trim(), country.trim()).catch(() => {});
           }
           onAuthed(response.access_token, response.refresh_token);
         } else {
@@ -83,8 +91,11 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
       const [place] = await Location.reverseGeocodeAsync(pos.coords);
       if (place) {
         setCity(place.city || place.subregion || place.region || '');
-        setCountry(place.country || '');
+        // Same country names as the picker's list, whatever the phone language.
+        setCountry(await countryNameForIso(place.isoCountryCode, place.country || ''));
       }
+      // Exact coordinates for prayer times, kept on the phone only.
+      setGpsCoords({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
     } catch (e) {
       Alert.alert(t('location_denied_title'), t('location_failed'));
     } finally {
@@ -196,8 +207,18 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
               <View style={[styles.divider, { backgroundColor: T.hairlineStrong }]} />
             </View>
 
-            <Field T={T} label={t('city')} placeholder="Tunis" value={city} onChangeText={setCity} />
-            <Field T={T} label={t('country')} placeholder="Tunisia" value={country} onChangeText={setCountry} />
+            <LocationPicker
+              T={T}
+              t={t}
+              country={country}
+              city={city}
+              onChange={(next) => {
+                setCountry(next.country);
+                setCity(next.city);
+                // a picked city replaces the GPS position (typed text has no coordinates)
+                setGpsCoords(next.coords);
+              }}
+            />
           </View>
         )}
 
