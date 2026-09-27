@@ -108,4 +108,5 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewAdminHandler(admin, c.Quran, c.Azkar, c.Audio, c.Circle, c.Alphabet)
 	apphttp.NewLearnAdminHandler(admin, c.Learn)
 	apphttp.NewCrashAdminHandler(admin, c.CrashRepo)
+	apphttp.NewInsightsAdminHandler(admin, c.Insights)
 }

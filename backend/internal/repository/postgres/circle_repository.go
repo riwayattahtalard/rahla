@@ -2,8 +2,10 @@ package postgres
 
 import (
 	"database/sql"
-	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"fmt"
 	"time"
+
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/jmoiron/sqlx"
@@ -429,31 +431,31 @@ func (r *circleRepository) Delete(id string) error {
 	return err
 }
 
+// GetGlobalStats: headline numbers of the admin overview (real counts only;
+// it used to fall back to invented values when a query failed).
 func (r *circleRepository) GetGlobalStats() (map[string]interface{}, error) {
-	stats := make(map[string]interface{})
-
-	var totalPages int
-	err := r.db.QueryRow("SELECT COUNT(*) FROM user_activity_logs WHERE event_type = 'view_content'").Scan(&totalPages)
-	if err != nil {
-		totalPages = 0
+	var row struct {
+		Users     int     `db:"total_users"`
+		Active7d  int     `db:"active_7d"`
+		Pages     int     `db:"total_pages"`
+		AvgStreak float64 `db:"avg_streak"`
+		Countries int     `db:"total_countries"`
+		Circles   int     `db:"total_circles"`
 	}
-	stats["total_pages"] = totalPages
-
-	var avgStreak float64
-	err = r.db.QueryRow("SELECT COALESCE(AVG(current_streak), 0) FROM user_streaks").Scan(&avgStreak)
+	err := r.db.Get(&row, `
+		SELECT (SELECT COUNT(*) FROM users)::int AS total_users,
+		       (SELECT COUNT(DISTINCT user_id) FROM user_activity_logs WHERE created_at >= NOW() - INTERVAL '7 days')::int AS active_7d,
+		       (SELECT COUNT(*) FROM user_activity_logs WHERE event_type = 'view_content')::int AS total_pages,
+		       COALESCE((SELECT AVG(current_streak)::float8 FROM user_progress WHERE current_streak > 0), 0) AS avg_streak,
+		       (SELECT COUNT(DISTINCT country) FROM users WHERE country IS NOT NULL AND country <> '')::int AS total_countries,
+		       (SELECT COUNT(*) FROM circles)::int AS total_circles`)
 	if err != nil {
-		avgStreak = 0
+		return nil, fmt.Errorf("global stats: %w", err)
 	}
-	stats["avg_streak"] = avgStreak
-
-	var totalCountries int
-	err = r.db.QueryRow("SELECT COUNT(DISTINCT country) FROM users WHERE country IS NOT NULL").Scan(&totalCountries)
-	if err != nil {
-		totalCountries = 1
-	}
-	stats["total_countries"] = totalCountries
-
-	return stats, nil
+	return map[string]interface{}{
+		"total_users": row.Users, "active_7d": row.Active7d, "total_pages": row.Pages,
+		"avg_streak": row.AvgStreak, "total_countries": row.Countries, "total_circles": row.Circles,
+	}, nil
 }
 
 func (r *circleRepository) Membership(circleID, userID string) (bool, bool, error) {
