@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert
 import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { placeFromCity } from '../prayer/settings';
 import Animated, { SlideInDown } from 'react-native-reanimated';
-import { Touchable, Reveal } from '../components/motion';
+import { Touchable, Reveal, ProgressBar } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -13,9 +13,34 @@ import * as Sharing from 'expo-sharing';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 import { getRTLPreference, setRTLLayout } from '../rtl';
+import { useAudio } from '../context/AudioContext';
+import { downloadQuranText } from '../offlineDownload';
 
 export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, setIsAuthed }) {
   const { lang, changeLanguage, t } = useLanguage();
+  const { selectedReciter } = useAudio();
+
+  // Offline reading: the whole Quran text, in the current language.
+  const offlineKey = `offlineQuran-${lang}`;
+  const [offline, setOffline] = useState({ state: 'idle', progress: 0 }); // idle | busy | done
+  useEffect(() => {
+    SecureStore.getItemAsync(offlineKey).then((v) => setOffline({ state: v ? 'done' : 'idle', progress: v ? 1 : 0 })).catch(() => {});
+  }, [offlineKey]);
+  const downloadOffline = async () => {
+    setOffline({ state: 'busy', progress: 0 });
+    try {
+      const saved = await downloadQuranText({
+        lang, reciterId: selectedReciter?.id || 1,
+        onProgress: (p) => setOffline({ state: 'busy', progress: p }),
+      });
+      if (saved < 114) throw new Error(`${saved}/114`);
+      await SecureStore.setItemAsync(offlineKey, new Date().toISOString());
+      setOffline({ state: 'done', progress: 1 });
+    } catch (_e) {
+      setOffline({ state: 'idle', progress: 0 });
+      Alert.alert(t('error'), t('offline_failed'));
+    }
+  };
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
   const [loading, setLoading] = useState(true);
@@ -434,6 +459,32 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 <Ionicons name="chevron-forward" size={16} color={T.muted} />
               </Touchable>
             ))}
+          </View>
+        </Reveal>
+
+        {/* Offline reading */}
+        <Reveal index={3} delay={70} style={styles.section}>
+          <Text style={[styles.label, { color: T.muted }]}>{t('offline_caps')}</Text>
+          <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Ionicons name={offline.state === 'done' ? 'cloud-done-outline' : 'cloud-download-outline'} size={22} color={T.accentDeep} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowLabel, { color: T.ink, marginLeft: 0 }]}>{t('offline_title')}</Text>
+                <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>
+                  {offline.state === 'done' ? t('offline_done') : t('offline_desc')}
+                </Text>
+              </View>
+              {offline.state === 'busy' ? (
+                <Text style={{ color: T.accent, fontWeight: '800' }}>{Math.round(offline.progress * 100)}%</Text>
+              ) : (
+                <Touchable haptic onPress={downloadOffline} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: T.accent }}>
+                  <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{offline.state === 'done' ? t('offline_update') : t('offline_download')}</Text>
+                </Touchable>
+              )}
+            </View>
+            {offline.state === 'busy' && (
+              <ProgressBar progress={offline.progress} color={T.accent} track={T.hairline} height={6} style={{ marginTop: 12 }} />
+            )}
           </View>
         </Reveal>
 

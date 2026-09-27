@@ -1,5 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 import { BASE_URL, BACKEND_BASE } from './config';
+import { readThrough } from './offline';
+import { offlineStore } from './offlineStore';
 
 const getHeaders = async () => {
   const headers = { 
@@ -101,7 +103,8 @@ const request = async (method, path, body) => {
 
 const get = async (path, fallback = null) => {
   try {
-    const data = await request('GET', path);
+    // Read-only content is served from the offline copy when the network is down.
+    const { data } = await readThrough(path, () => request('GET', path), offlineStore);
     // A list endpoint must give a list: never hand a screen an error object to .map().
     if (Array.isArray(fallback) && !Array.isArray(data)) return fallback;
     return data ?? fallback;
