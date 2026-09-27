@@ -39,6 +39,7 @@ type Container struct {
 	Kids          service.KidsService
 	Progress      service.ProgressService
 	Insights      service.InsightsService
+	Export        service.ExportService
 }
 
 func NewContainer(db *sqlx.DB, cfg Config) *Container {
@@ -72,5 +73,6 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 	c.Assignment = impl.NewAssignmentService(postgres.NewAssignmentRepository(db), circleRepo)
 	c.Kids = impl.NewKidsService(postgres.NewKidsRepository(db))
 	c.Insights = impl.NewInsightsService(postgres.NewInsightsRepository(db))
+	c.Export = impl.NewExportService(postgres.NewExportRepository(db))
 	return c
 }

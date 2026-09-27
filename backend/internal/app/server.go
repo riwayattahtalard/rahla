@@ -101,6 +101,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewAssignmentHandler(protected, c.Assignment)
 	apphttp.NewKidsHandler(protected, c.Kids)
 	apphttp.NewProgressHandler(protected, c.Progress)
+	apphttp.NewAccountHandler(protected, c.Export, perMinute(3)) // heavy: a few exports per minute
 	apphttp.NewRecitationHandler(protected, cfg.ASRURL)
 
 	// Admins

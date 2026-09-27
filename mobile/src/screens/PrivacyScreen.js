@@ -9,7 +9,7 @@ import { FONTS } from '../fonts';
 // ⚠️ Fill in before publishing: the address users write to about their data.
 // The stores require a reachable contact in the privacy policy.
 export const PRIVACY_CONTACT = '';
-const LAST_UPDATED = '2026-09-26';
+const LAST_UPDATED = '2026-09-27';
 
 // Plain description of what the app actually does with data. Keep it in sync
 // with the code when features change (new permissions, new third parties).
@@ -27,6 +27,8 @@ const POLICY = {
       ['Notifications', 'Prayer and review reminders are scheduled locally on your phone.'],
       ['Error reports', 'When the app hits an error, it sends our own server the error message, where it happened in the code, the app version and your phone\'s system version — linked to your account if you are signed in — so we can fix it. No screenshots, no personal content.'],
       ['What we don\'t do', 'No advertising, no selling or sharing of data with advertisers, no third-party tracking.'],
+      ['Children (kids mode)', 'Children have no account. A parent can create up to six child profiles on their own account: a first name, an animal avatar and the child\'s Qaida lessons and stars. Nothing else is asked of the child, the kids area has no social feature, and leaving it requires the parent gate. The profiles are deleted with the parent\'s account, or one by one from the Kids space.'],
+      ['A copy of your data', 'Settings → Export my data gives you a file (JSON) with everything the server stores about you and your children\'s profiles, which you can keep or take elsewhere.'],
       ['Deleting your data', 'Settings → Delete my account permanently deletes your account and all associated data. Circles you own are passed to another member, or deleted if you are alone.'],
     ],
     contact: 'Contact',
@@ -45,6 +47,8 @@ const POLICY = {
       ['Notifications', 'Les rappels de prière et de révision sont programmés localement sur votre téléphone.'],
       ['Rapports d\'erreur', 'Quand l\'application rencontre une erreur, elle envoie à notre propre serveur le message d\'erreur, l\'endroit du code concerné, la version de l\'app et celle du système du téléphone — liés à votre compte si vous êtes connecté — pour que nous puissions la corriger. Aucune capture d\'écran, aucun contenu personnel.'],
       ['Ce que nous ne faisons pas', 'Pas de publicité, pas de vente ni de partage de données avec des annonceurs, pas de pistage par des tiers.'],
+      ['Enfants (mode enfant)', 'Les enfants n\'ont pas de compte. Un parent peut créer jusqu\'à six profils sur son propre compte : un prénom, un avatar animal, et les leçons et étoiles de la Qaida de l\'enfant. Rien d\'autre n\'est demandé à l\'enfant, l\'espace enfants n\'a aucune fonction sociale et on n\'en sort qu\'avec la question des parents. Les profils sont supprimés avec le compte du parent, ou un par un depuis l\'Espace enfants.'],
+      ['Une copie de vos données', 'Réglages → Exporter mes données vous donne un fichier (JSON) avec tout ce que le serveur conserve sur vous et les profils de vos enfants, que vous pouvez garder ou emporter ailleurs.'],
       ['Supprimer vos données', 'Réglages → Supprimer mon compte efface définitivement votre compte et toutes les données associées. Les cercles dont vous êtes propriétaire sont transmis à un autre membre, ou supprimés si vous êtes seul.'],
     ],
     contact: 'Contact',

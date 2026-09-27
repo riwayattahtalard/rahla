@@ -337,4 +337,8 @@ export const api = {
   updateProgressSettings: (settings) => send('PUT', '/progress/settings', settings),
   claimQuest: (key) => send('POST', `/progress/quests/${key}/claim`),
   getLeagues: () => get('/progress/leagues', []),
+
+  // ── Account ──
+  // Everything the server stores about the user (GDPR access / portability).
+  exportMyData: () => send('GET', '/account/export'),
 };

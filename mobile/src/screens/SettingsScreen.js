@@ -8,6 +8,8 @@ import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import * as SecureStore from 'expo-secure-store';
+import * as FileSystem from 'expo-file-system/legacy';
+import * as Sharing from 'expo-sharing';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 import { getRTLPreference, setRTLLayout } from '../rtl';
@@ -147,6 +149,26 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
   };
 
   // Account deletion (required by the App Store / Play Store).
+  const [exporting, setExporting] = useState(false);
+  // GDPR: download everything we store about the user as a JSON file.
+  const exportData = async () => {
+    setExporting(true);
+    try {
+      const data = await api.exportMyData();
+      const uri = `${FileSystem.cacheDirectory}quarn-data-${new Date().toISOString().slice(0, 10)}.json`;
+      await FileSystem.writeAsStringAsync(uri, JSON.stringify(data, null, 2));
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: t('export_data') });
+      } else {
+        Alert.alert(t('export_data'), t('export_saved'));
+      }
+    } catch (e) {
+      Alert.alert(t('error'), t('export_failed'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const [showDelete, setShowDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -421,6 +443,14 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             style={[styles.box, { backgroundColor: T.surface, borderColor: '#ff4d4d', alignItems: 'center', marginTop: 10 }]}
           >
             <Text style={{ color: '#ff4d4d', fontWeight: '700', letterSpacing: 1 }}>{t('sign_out_caps')}</Text>
+          </Touchable>
+          <Touchable
+            disabled={exporting}
+            onPress={exportData}
+            style={{ alignItems: 'center', paddingVertical: 14, marginTop: 6, flexDirection: 'row', justifyContent: 'center', gap: 8 }}
+          >
+            {exporting ? <ActivityIndicator size="small" color={T.muted} /> : <Ionicons name="download-outline" size={15} color={T.muted} />}
+            <Text style={{ color: T.muted, fontSize: 13, textDecorationLine: 'underline' }}>{t('export_data')}</Text>
           </Touchable>
           <Touchable
             onPress={() => { setDeletePassword(''); setDeleteError(''); setShowDelete(true); }}
