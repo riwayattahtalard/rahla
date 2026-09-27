@@ -50,6 +50,10 @@ import KhatmScreen from './src/screens/KhatmScreen';
 import ShareVerseScreen from './src/screens/ShareVerseScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
 import AssignmentReportScreen from './src/screens/AssignmentReportScreen';
+import KidsProfilesScreen from './src/screens/kids/KidsProfilesScreen';
+import KidsHomeScreen from './src/screens/kids/KidsHomeScreen';
+import KidsLessonScreen from './src/screens/kids/KidsLessonScreen';
+import { KidsModeProvider, useKidsMode } from './src/kids/KidsModeContext';
 
 
 
@@ -200,14 +204,28 @@ function NavigationRoot() {
   const [themeKey, setThemeKey] = useState('emerald');
   const [showSplash, setShowSplash] = useState(true);
   const { isAuthed, loading, login } = useAuth();
+  const { activeKid, ready: kidsReady } = useKidsMode();
   const T = THEMES[themeKey];
 
-  if (showSplash || loading) {
+  if (showSplash || loading || !kidsReady) {
     return <SplashScreen T={T} onDone={() => setShowSplash(false)} />;
   }
 
+  // Kids mode: only the kids screens exist, so a child can't reach the rest of
+  // the app. Leaving goes through the parent gate on the kids home screen.
+  if (isAuthed && activeKid) {
+    return (
+      <NavigationContainer key="kids">
+        <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade_from_bottom' }}>
+          <Stack.Screen name="KidsHome" component={KidsHomeScreen} options={{ gestureEnabled: false }} />
+          <Stack.Screen name="KidsLesson" component={KidsLessonScreen} options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    );
+  }
+
   return (
-    <NavigationContainer>
+    <NavigationContainer key="main">
       <Stack.Navigator screenOptions={stackOptions(T, { animation: 'fade' })}>
         {!isAuthed ? (
           <>
@@ -289,6 +307,9 @@ function NavigationRoot() {
                   <Stack.Screen name="Khatm">
                     {(props) => <KhatmScreen {...props} T={T} />}
                   </Stack.Screen>
+                  <Stack.Screen name="KidsProfiles">
+                    {(props) => <KidsProfilesScreen {...props} T={T} />}
+                  </Stack.Screen>
                   <Stack.Screen name="LearnHome">
                     {(props) => <LearnHomeScreen {...props} T={T} />}
                   </Stack.Screen>
@@ -318,11 +339,13 @@ export default function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
-        <AudioProvider>
-          <ErrorBoundary>
-            <NavigationRoot />
-          </ErrorBoundary>
-        </AudioProvider>
+        <KidsModeProvider>
+          <AudioProvider>
+            <ErrorBoundary>
+              <NavigationRoot />
+            </ErrorBoundary>
+          </AudioProvider>
+        </KidsModeProvider>
       </AuthProvider>
     </LanguageProvider>
   );

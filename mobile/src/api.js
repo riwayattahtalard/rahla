@@ -320,7 +320,13 @@ export const api = {
     });
     return handleResponse(response);
   },
+
+  // ── Kids mode (Noorani Qaida) ── the signed-in user is the parent
+  getKidsCurriculum: () => get('/kids/curriculum', []),
+  getKids: () => get('/kids', []),
+  createKid: (name, avatar) => send('POST', '/kids', { name, avatar }),
+  updateKid: (id, name, avatar) => send('PUT', `/kids/${id}`, { name, avatar }),
+  deleteKid: (id) => send('DELETE', `/kids/${id}`),
+  getKidProgress: (id) => get(`/kids/${id}/progress`, []),
+  completeKidLesson: (id, lessonKey, mistakes) => send('POST', `/kids/${id}/lessons/${lessonKey}`, { mistakes }),
 };
-
-
-

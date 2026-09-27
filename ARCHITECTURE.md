@@ -98,6 +98,11 @@ Versioned SQL in `backend/migrations/NNNN_name.sql`, embedded and applied at sta
 - Animations use the kit in `src/components/motion.js` (Reanimated 3; see why not v4 in the project notes).
 - Lint: `npm run lint` must report **0 errors**. Tests: `npm test`.
 
+### Kids mode (Noorani Qaida)
+- The curriculum is **generated** by `domain.QaidaCurriculum()` (letters, shapes, harakat, tanween, sukun, madd, words) and served by `GET /kids/curriculum`. Lesson keys (`letters-1`…) are stable and progress rows reference them. Changing the course means changing that function and its tests, never the database.
+- Children have no account: `kid_profiles` belong to the parent, and every `/kids/:id` call goes through `kidOf` (another family's child gives a 404). Lessons unlock in course order, and the server enforces it.
+- Mobile: game logic is pure and tested (`src/kids/activities.js`). Letters play the recordings in `static/audio/alphabet`, and everything else uses the phone's own Arabic text-to-speech (`expo-speech`). While a child is active, `App.js` mounts **only** the kids navigator. Leaving needs the parent gate.
+
 ---
 
 ## 4. Quality gates (run before every commit)

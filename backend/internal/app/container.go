@@ -36,6 +36,7 @@ type Container struct {
 	Learn         service.LearnService
 	Khatm         service.KhatmService
 	Assignment    service.AssignmentService
+	Kids          service.KidsService
 }
 
 func NewContainer(db *sqlx.DB, cfg Config) *Container {
@@ -66,5 +67,6 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 	c.Learn = impl.NewLearnService(postgres.NewLearnRepository(db), c.Analytics, azkarRepo, c.Innovation)
 	c.Khatm = impl.NewKhatmService(postgres.NewKhatmRepository(db), azkarRepo, c.Innovation)
 	c.Assignment = impl.NewAssignmentService(postgres.NewAssignmentRepository(db), circleRepo)
+	c.Kids = impl.NewKidsService(postgres.NewKidsRepository(db))
 	return c
 }

@@ -99,6 +99,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewLearnHandler(protected, c.Learn)
 	apphttp.NewKhatmHandler(protected, c.Khatm)
 	apphttp.NewAssignmentHandler(protected, c.Assignment)
+	apphttp.NewKidsHandler(protected, c.Kids)
 	apphttp.NewRecitationHandler(protected, cfg.ASRURL)
 
 	// Admins
