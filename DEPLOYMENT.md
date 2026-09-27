@@ -5,14 +5,15 @@ For whoever runs the server. Target: one Linux machine (a VPS, or the Raspberry 
 ```
 Internet ──443──▶ Caddy (HTTPS, Let's Encrypt)
                    ├── api.<domain>   → backend:8080 (Go API, static audio, uploads)
-                   └── admin.<domain> → admin panel (static files)
+                   ├── admin.<domain> → admin panel (static files)
+                   └── <domain>       → landing page (landing/, static, no build)
 backend ──▶ db (PostgreSQL, not exposed)      backup ──▶ deploy/backups/ (daily)
 backend ──▶ asr (optional speech recognition, not exposed)
 ```
 
 ## 1. First install
 
-1. **DNS**: point `api.<domain>` and `admin.<domain>` (A/AAAA records) at the server. Open ports 80 and 443.
+1. **DNS**: point `api.<domain>`, `admin.<domain>` and `<domain>` (A/AAAA records) at the server. Open ports 80 and 443.
 2. **Configuration**: copy `deploy/.env.example` to `deploy/.env` and fill it in. Generate `POSTGRES_PASSWORD` and `JWT_SECRET` with `openssl rand -base64 32` (and 48). Keep comments on their own lines: in an env file, text after a value becomes part of it.
 3. **Admin panel build**: it is pointed at the API at build time.
    ```bash

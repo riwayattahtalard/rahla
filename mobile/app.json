@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Quran",
+    "name": "Rahla",
     "slug": "quran",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -30,8 +30,8 @@
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "Allow Quran to use the microphone for Arabic pronunciation exercises.",
-          "speechRecognitionPermission": "Allow Quran to recognize your speech for Arabic letter learning."
+          "microphonePermission": "Allow Rahla to use the microphone for Arabic pronunciation exercises.",
+          "speechRecognitionPermission": "Allow Rahla to recognize your speech for Arabic letter learning."
         }
       ],
       "expo-font",

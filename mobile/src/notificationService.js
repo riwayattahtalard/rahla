@@ -30,11 +30,11 @@ const HABIT_TIMES = { morning: [6, 45], evening: [17, 30] };
 const ADHAN_COPY = {
   en: {
     title: (name, ar) => `Time for ${name} (${ar})`,
-    body: (name) => `It is now time for ${name} prayer. Tap to open Quran.`,
+    body: (name) => `It is now time for ${name} prayer. Tap to open Rahla.`,
   },
   fr: {
     title: (name, ar) => `Heure de ${name} (${ar})`,
-    body: (name) => `C'est l'heure de la prière de ${name}. Appuyez pour ouvrir Quran.`,
+    body: (name) => `C'est l'heure de la prière de ${name}. Appuyez pour ouvrir Rahla.`,
   },
   ar: {
     title: (name, ar) => `حان وقت صلاة ${ar}`,

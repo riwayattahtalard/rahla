@@ -78,8 +78,8 @@ export function Brand({ T }) {
       </Svg>
       </SlowSpin>
       </Animated.View>
-      <Text style={[styles.brandArabic, { color: T.accent }]}>قُرآن</Text>
-      <Text style={[styles.brandEnglish, { color: T.ink }]}>Quran</Text>
+      <Text style={[styles.brandArabic, { color: T.accent }]}>رِحلة</Text>
+      <Text style={[styles.brandEnglish, { color: T.ink }]}>Rahla</Text>
     </View>
   );
 }

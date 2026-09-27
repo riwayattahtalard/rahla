@@ -142,8 +142,8 @@ export default function SplashScreen({ T, onDone }) {
           transform: [{ translateY: wordmarkTranslateY }] 
         }
       ]}>
-        <Text style={[styles.arabicTitle, { color: T.accent }]}>قُرآن</Text>
-        <Text style={[styles.englishTitle, { color: T.ink }]}>Quran</Text>
+        <Text style={[styles.arabicTitle, { color: T.accent }]}>رِحلة</Text>
+        <Text style={[styles.englishTitle, { color: T.ink }]}>Rahla</Text>
         <Ornament color={T.accent} width={90} style={{ marginVertical: 14 }} />
         <Text style={[styles.subtitle, { color: T.muted }]}>{t('islamic_companion_caps')}</Text>
       </Animated.View>

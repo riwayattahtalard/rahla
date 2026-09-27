@@ -516,7 +516,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
         <View style={styles.footer}>
           <Text style={[styles.footerAr, { color: T.accentDeep }]}>اللّٰهم تقبّل منّا</Text>
-          <Text style={[styles.footerEn, { color: T.muted }]}>Quran · v1.0</Text>
+          <Text style={[styles.footerEn, { color: T.muted }]}>Rahla · v1.0</Text>
         </View>
       </ScrollView>
 

@@ -16,7 +16,7 @@ const LAST_UPDATED = '2026-09-27';
 const POLICY = {
   en: {
     title: 'Privacy policy',
-    intro: 'Quran is an app for reading, listening to and learning the Quran. This page explains which data it uses, why, and how to delete it.',
+    intro: 'Rahla is an app for reading, listening to and learning the Quran. This page explains which data it uses, why, and how to delete it.',
     sections: [
       ['Your account', 'Email address, name and password (stored only as a secure hash). Used to sign you in and to send password-reset emails through our email provider (Mailtrap).'],
       ['Your practice', 'Reading progress, bookmarks, favourites, dhikr counts, streaks, goals, habits, and your Quran recitation results (score per word and the text recognised). Used to show your progress, schedule reviews and power the Journey, Garden and Circles features.'],
@@ -36,7 +36,7 @@ const POLICY = {
   },
   fr: {
     title: 'Politique de confidentialité',
-    intro: 'Quran est une application pour lire, écouter et apprendre le Coran. Cette page explique quelles données elle utilise, pourquoi, et comment les supprimer.',
+    intro: 'Rahla est une application pour lire, écouter et apprendre le Coran. Cette page explique quelles données elle utilise, pourquoi, et comment les supprimer.',
     sections: [
       ['Votre compte', 'Adresse e-mail, nom et mot de passe (conservé uniquement sous forme de hachage sécurisé). Utilisés pour vous connecter et pour envoyer les e-mails de réinitialisation du mot de passe via notre prestataire d\'e-mail (Mailtrap).'],
       ['Votre pratique', 'Progression de lecture, signets, favoris, compteurs de dhikr, séries, objectifs, habitudes, et résultats de vos récitations du Coran (score par mot et texte reconnu). Utilisés pour afficher votre progression, planifier les révisions et faire fonctionner le Parcours, le Jardin et les Cercles.'],

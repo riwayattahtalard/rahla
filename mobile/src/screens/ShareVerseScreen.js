@@ -77,7 +77,7 @@ export default function ShareVerseScreen({ T, navigation, route }) {
                 )}
                 <Text style={[styles.ref, { color: s.accent }]}>— {ref}</Text>
               </View>
-              <Text style={[styles.brand, { color: s.ink }]}>Quran · قرآن</Text>
+              <Text style={[styles.brand, { color: s.ink }]}>Rahla · رحلة</Text>
             </LinearGradient>
           </View>
         </Animated.View>

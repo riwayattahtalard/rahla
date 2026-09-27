@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rahla — ton voyage dans le Coran</title>
+  <meta name="description" content="Lis, écoute, récite et mémorise le Coran. Un chemin guidé, une correction de récitation mot par mot, des ligues de constance et un espace pour les enfants.">
+  <meta name="theme-color" content="#04140F">
+  <meta property="og:title" content="Rahla — رحلة">
+  <meta property="og:description" content="Ton voyage dans le Coran · Your journey through the Quran · رحلتك مع القرآن">
+  <meta property="og:image" content="assets/icon.png">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Preloader: the khatam draws itself, then the curtain lifts -->
+  <div class="loader" aria-hidden="true">
+    <svg class="loader-mark" viewBox="0 0 200 200"><polygon class="loader-star" points=""/></svg>
+    <div class="loader-word">رحلة</div>
+    <div class="loader-foot"><span data-i18n="loader">Le voyage commence</span><span class="loader-count">00</span></div>
+  </div>
+  <!-- Language-switch curtain -->
+  <div class="curtain" aria-hidden="true"><svg viewBox="0 0 200 200"><polygon class="curtain-star" points=""/></svg></div>
+
+  <div class="cursor" aria-hidden="true"><div class="cursor-ring"><span class="cursor-label"></span></div><div class="cursor-dot"></div></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="nav">
+    <a class="brand" href="#top" data-cursor>
+      <img src="assets/icon.png" alt="" width="34" height="34">
+      <span>Rahla</span><span class="brand-ar">رحلة</span>
+    </a>
+    <nav class="nav-links">
+      <a href="#journey" data-i18n="nav_journey" data-cursor>Le voyage</a>
+      <a href="#recite" data-i18n="nav_recite" data-cursor>Récitation</a>
+      <a href="#leagues" data-i18n="nav_leagues" data-cursor>Ligues</a>
+      <a href="#kids" data-i18n="nav_kids" data-cursor>Enfants</a>
+    </nav>
+    <div class="nav-end">
+      <div class="lang" role="group" aria-label="Language">
+        <button data-lang="fr" data-cursor>FR</button><button data-lang="en" data-cursor>EN</button><button data-lang="ar" data-cursor>ع</button>
+      </div>
+      <a class="nav-cta magnetic" href="#download" data-cursor><span data-i18n="nav_cta">Bientôt sur Android</span></a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero" data-cursor-label="scroll_hint">
+      <canvas class="sky"></canvas>
+      <div class="hero-ghost" aria-hidden="true">رحلة</div>
+      <div class="hero-inner">
+        <p class="hero-def" data-i18n="hero_def"><b>rahla</b> · n. f. — le voyage</p>
+        <h1 class="hero-title">
+          <span class="line split" data-i18n="hero_l1">Ton voyage</span>
+          <span class="line split" data-i18n="hero_l2">dans le <em>Coran</em></span>
+        </h1>
+        <p class="hero-sub" data-i18n="hero_sub"></p>
+        <div class="hero-ctas">
+          <a class="btn btn-gold magnetic" href="#download" data-cursor><span data-i18n="cta_primary">Commencer le voyage</span><i class="btn-arrow">→</i></a>
+          <a class="btn btn-ghost magnetic" href="#journey" data-cursor><span data-i18n="cta_secondary">Découvrir</span></a>
+        </div>
+      </div>
+      <div class="hero-phone-wrap">
+        <div class="phone hero-phone">
+          <div class="phone-screen screen-path">
+            <div class="sp-top"><span class="sp-flame">🔥 7</span><span class="sp-xp">⚡ 20/20</span><span class="sp-league"></span></div>
+            <div class="sp-banner"><small>SECTION 1</small><b>Al-Fatiha</b><span>الفاتحة</span></div>
+            <div class="sp-map"></div>
+          </div>
+        </div>
+        <div class="orbit orbit-1"></div><div class="orbit orbit-2"></div>
+      </div>
+      <div class="scroll-hint"><span data-i18n="scroll_hint">Défiler</span><i></i></div>
+    </section>
+
+    <!-- MANIFESTO -->
+    <section class="manifesto">
+      <p class="manifesto-text words" data-i18n="manifesto"></p>
+    </section>
+
+    <!-- JOURNEY (pinned, the path draws with scroll) -->
+    <section class="journey" id="journey">
+      <div class="journey-stage">
+        <div class="journey-dawn"></div>
+        <p class="kicker journey-kicker" data-i18n="journey_kicker"></p>
+        <svg class="journey-svg" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <linearGradient id="jgold" x1="0" x2="1"><stop offset="0" stop-color="#B07F22"/><stop offset=".5" stop-color="#F6DB9A"/><stop offset="1" stop-color="#E2B458"/></linearGradient>
+            <radialGradient id="jglow"><stop offset="0" stop-color="#FFF6DA"/><stop offset=".35" stop-color="#F6DB9A" stop-opacity=".55"/><stop offset="1" stop-color="#F6DB9A" stop-opacity="0"/></radialGradient>
+          </defs>
+          <path class="jtrack" d=""/>
+          <path class="jpath" id="jpath" d=""/>
+          <g class="jstations"></g>
+          <g class="traveler"><circle r="46" fill="url(#jglow)"/><polygon class="traveler-star" points=""/></g>
+        </svg>
+        <div class="stations">
+          <article class="station"><span class="st-n">01</span><h3 data-i18n="st1_t"></h3><p data-i18n="st1_d"></p></article>
+          <article class="station"><span class="st-n">02</span><h3 data-i18n="st2_t"></h3><p data-i18n="st2_d"></p></article>
+          <article class="station"><span class="st-n">03</span><h3 data-i18n="st3_t"></h3><p data-i18n="st3_d"></p></article>
+          <article class="station"><span class="st-n">04</span><h3 data-i18n="st4_t"></h3><p data-i18n="st4_d"></p></article>
+          <article class="station"><span class="st-n">05</span><h3 data-i18n="st5_t"></h3><p data-i18n="st5_d"></p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- RECITATION -->
+    <section class="recite" id="recite">
+      <div class="recite-copy">
+        <p class="kicker" data-i18n="recite_kicker"></p>
+        <h2 class="display split" data-i18n="recite_title"></h2>
+        <p class="lead" data-i18n="recite_body"></p>
+        <ul class="points">
+          <li><i>01</i><span data-i18n="recite_p1"></span></li>
+          <li><i>02</i><span data-i18n="recite_p2"></span></li>
+          <li><i>03</i><span data-i18n="recite_p3"></span></li>
+        </ul>
+      </div>
+      <div class="recite-visual">
+        <div class="phone recite-phone">
+          <div class="phone-screen screen-rec">
+            <div class="rec-head"><span class="rec-back">‹</span><span data-i18n="mock_lesson">Al-Fatiha · 2–3</span><span class="rec-score">0%</span></div>
+            <div class="rec-ayah" dir="rtl"></div>
+            <div class="rec-live">
+              <div class="rec-status"><i></i><span data-i18n="mock_listen"></span></div>
+              <div class="rec-meter"></div>
+              <small data-i18n="mock_hear"></small>
+              <div class="rec-heard" dir="rtl"></div>
+            </div>
+            <div class="rec-mic"><span></span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEATURES (horizontal) -->
+    <section class="hs">
+      <div class="hs-pin">
+        <p class="kicker hs-kicker" data-i18n="feat_kicker"></p>
+        <div class="hs-track">
+          <article class="card">
+            <span class="card-n">01</span>
+            <div class="card-vis vis-path"><svg viewBox="0 0 220 180" class="mini-path"></svg></div>
+            <h3 data-i18n="f1_t"></h3><p data-i18n="f1_d"></p>
+          </article>
+          <article class="card">
+            <span class="card-n">02</span>
+            <div class="card-vis vis-widgets">
+              <div class="wg wg-streak"><b>🔥 7</b><small data-i18n="w_streak"></small><div class="wg-dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+              <div class="wg wg-prayer"><small data-i18n="w_next"></small><b>Asr</b><span>15:42</span></div>
+              <div class="wg wg-verse"><small data-i18n="w_verse"></small><p dir="rtl">فَإِنَّ مَعَ الْعُسْرِ يُسْرًا</p></div>
+            </div>
+            <h3 data-i18n="f2_t"></h3><p data-i18n="f2_d"></p>
+          </article>
+          <article class="card">
+            <span class="card-n">03</span>
+            <div class="card-vis vis-circle">
+              <small data-i18n="w_class"></small>
+              <div class="cl-row"><i style="--c:#E2B458">A</i><em><b style="--p:.92"></b></em></div>
+              <div class="cl-row"><i style="--c:#7FD3B4">Y</i><em><b style="--p:.74"></b></em></div>
+              <div class="cl-row"><i style="--c:#C3CBFF">M</i><em><b style="--p:.58"></b></em></div>
+              <div class="cl-row"><i style="--c:#FFB38A">S</i><em><b style="--p:.36"></b></em></div>
+            </div>
+            <h3 data-i18n="f3_t"></h3><p data-i18n="f3_d"></p>
+          </article>
+          <article class="card">
+            <span class="card-n">04</span>
+            <div class="card-vis vis-qibla">
+              <div class="qibla"><div class="qibla-needle"></div><span>N</span></div>
+              <div class="counter"><b>33</b><small>سُبْحَانَ اللَّه</small></div>
+            </div>
+            <h3 data-i18n="f4_t"></h3><p data-i18n="f4_d"></p>
+          </article>
+          <article class="card">
+            <span class="card-n">05</span>
+            <div class="card-vis vis-offline">
+              <svg viewBox="0 0 120 120" class="dl-ring"><circle cx="60" cy="60" r="50"/><circle class="dl-prog" cx="60" cy="60" r="50"/></svg>
+              <div class="dl-label"><b class="dl-num">0%</b><small data-i18n="w_dl"></small></div>
+            </div>
+            <h3 data-i18n="f5_t"></h3><p data-i18n="f5_d"></p>
+          </article>
+        </div>
+        <div class="hs-progress"><i></i></div>
+      </div>
+    </section>
+
+    <!-- LEAGUES (pinned climb) -->
+    <section class="leagues" id="leagues">
+      <div class="lg-stage">
+        <div class="lg-copy">
+          <p class="kicker" data-i18n="leagues_kicker"></p>
+          <h2 class="display split" data-i18n="leagues_title"></h2>
+          <p class="lead" data-i18n="leagues_body"></p>
+        </div>
+        <div class="lg-climb">
+          <svg class="lg-line" preserveAspectRatio="none" viewBox="0 0 100 100"><path d=""/></svg>
+          <div class="lg-medals"></div>
+        </div>
+        <div class="lg-now"><div class="lg-names"></div></div>
+      </div>
+    </section>
+
+    <!-- KIDS (circle reveal into daylight) -->
+    <section class="kids" id="kids">
+      <div class="kids-inner">
+        <div class="kids-copy">
+          <p class="kicker" data-i18n="kids_kicker"></p>
+          <h2 class="display split" data-i18n="kids_title"></h2>
+          <p class="lead" data-i18n="kids_body"></p>
+          <div class="chips"><span data-i18n="kids_c1"></span><span data-i18n="kids_c2"></span><span data-i18n="kids_c3"></span></div>
+        </div>
+        <div class="kids-play">
+          <div class="bubbles"></div>
+          <p class="kids-hint" data-i18n="kids_hint"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- MARQUEE -->
+    <section class="marquee" dir="ltr" aria-hidden="true"><div class="mq-track"></div></section>
+
+    <!-- FINAL CTA -->
+    <section class="final" id="download">
+      <div class="final-rays"></div>
+      <img class="final-icon" src="assets/icon.png" alt="Rahla" width="160" height="160">
+      <h2 class="final-title split" data-i18n="final_title"></h2>
+      <p class="lead" data-i18n="final_body"></p>
+      <a class="btn btn-gold magnetic store" href="#download" data-cursor>
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1Zm11.3 11.3 2.5 2.5-11.2 6.4 8.7-8.9Zm3.8-4.1 2.7 1.6c.8.5.8 1.8 0 2.3l-2.7 1.6-2.8-2.5 2.8-3Zm-13.5-7.4 11.2 6.4-2.5 2.5-8.7-8.9Z"/></svg>
+        <span data-i18n="final_cta">Bientôt sur Google Play</span>
+      </a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-word" aria-hidden="true"><span>R</span><span>a</span><span>h</span><span>l</span><span>a</span></div>
+    <div class="footer-row">
+      <span>Rahla — رحلة · © 2026</span>
+      <span data-i18n="footer_note"></span>
+      <a href="#top" data-i18n="footer_top" data-cursor></a>
+    </div>
+  </footer>
+
+  <script src="vendor/gsap.min.js"></script>
+  <script src="vendor/ScrollTrigger.min.js"></script>
+  <script src="vendor/MotionPathPlugin.min.js"></script>
+  <script src="vendor/lenis.min.js"></script>
+  <script src="i18n.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
