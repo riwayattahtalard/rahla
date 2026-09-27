@@ -19,7 +19,6 @@ func NewAnalyticsRepository(db *sqlx.DB) domain.AnalyticsRepository {
 	return &analyticsRepository{db: db}
 }
 
-
 // The month filter is written as a range so the created_at index can be used.
 const inMonth = `created_at >= to_date($2, 'YYYY-MM') AND created_at < to_date($2, 'YYYY-MM') + INTERVAL '1 month'`
 
