@@ -2,6 +2,7 @@ package impl
 
 import (
 	"fmt"
+	"math/rand"
 	"strconv"
 	"strings"
 	"time"
@@ -62,6 +63,37 @@ func (s *learnService) ReviewQueue(userID string, limit int) (*domain.ReviewQueu
 	return s.repo.DueReviews(userID, s.now(), limit)
 }
 
+func (s *learnService) Path(userID string) (*domain.Path, error) {
+	courses, err := s.repo.ListCourses(userID, true)
+	if err != nil {
+		return nil, err
+	}
+	lessons := make(map[int][]domain.LearnLesson, len(courses))
+	for _, c := range courses {
+		if lessons[c.ID], err = s.repo.ListLessons(userID, c.ID); err != nil {
+			return nil, err
+		}
+	}
+	reviews, err := s.repo.AllReviews(userID)
+	if err != nil {
+		return nil, err
+	}
+	challenges, err := s.repo.SectionChallenges(userID)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	path := domain.BuildPath(courses, lessons, reviews, challenges, now, rand.New(rand.NewSource(now.UnixNano())))
+	return &path, nil
+}
+
+func (s *learnService) Mistakes(userID string, limit int) ([]domain.MistakeAyah, error) {
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	return s.repo.Mistakes(userID, limit)
+}
+
 // SubmitSession stores the attempts of one practice session, updates lesson
 // progress and, for memory/review sessions, the ayahs' spaced-repetition state.
 // Listening and reading are practice steps: they count towards progress but
@@ -74,8 +106,34 @@ func (s *learnService) SubmitSession(userID string, sess domain.LearnSession) (*
 	if len(sess.Ayahs) == 0 || len(sess.Ayahs) > maxAyahsPerSession {
 		return nil, apperror.Validation(fmt.Sprintf("a session needs between 1 and %d ayahs", maxAyahsPerSession))
 	}
-	if sess.Mode != domain.LearnModeReview && sess.LessonID == nil {
-		return nil, apperror.Validation("lesson_id is required outside review sessions")
+	switch sess.Mode {
+	case domain.LearnModeReview:
+	case domain.LearnModeChallenge:
+		if sess.CourseID == nil {
+			return nil, apperror.Validation("course_id is required for a challenge")
+		}
+	default:
+		if sess.LessonID == nil {
+			return nil, apperror.Validation("lesson_id is required outside review sessions")
+		}
+	}
+
+	// A challenge may only use ayahs of its section's lessons.
+	var sectionAyahs map[[2]int]bool
+	if sess.Mode == domain.LearnModeChallenge {
+		lessons, err := s.repo.ListLessons(userID, *sess.CourseID)
+		if err != nil {
+			return nil, err
+		}
+		if len(lessons) == 0 {
+			return nil, apperror.NotFound("section not found")
+		}
+		sectionAyahs = map[[2]int]bool{}
+		for _, l := range lessons {
+			for a := l.AyahStart; a <= l.AyahEnd; a++ {
+				sectionAyahs[[2]int{l.SurahNumber, a}] = true
+			}
+		}
 	}
 
 	var lesson *domain.LearnLesson
@@ -99,6 +157,9 @@ func (s *learnService) SubmitSession(userID string, sess domain.LearnSession) (*
 		if a.SurahNumber < 1 || a.SurahNumber > domain.TotalSurahs || a.AyahNumber < 1 {
 			return nil, apperror.Validation("invalid ayah reference")
 		}
+		if sectionAyahs != nil && !sectionAyahs[[2]int{a.SurahNumber, a.AyahNumber}] {
+			return nil, apperror.Validation(fmt.Sprintf("ayah %d:%d is not part of this section", a.SurahNumber, a.AyahNumber))
+		}
 		if len(a.Transcript) > 4000 {
 			a.Transcript = a.Transcript[:4000]
 		}
@@ -115,18 +176,23 @@ func (s *learnService) SubmitSession(userID string, sess domain.LearnSession) (*
 		res.Passed = score >= lesson.PassScore
 		// A lesson is mastered only when recited from memory at the pass score.
 		completed := res.Passed && sess.Mode == domain.LearnModeMemory
-		if err := s.repo.UpsertLessonProgress(userID, lesson.ID, sess.Mode, score, completed); err != nil {
+		if err := s.repo.UpsertLessonProgress(userID, lesson.ID, sess.Mode, score, res.Passed, completed); err != nil {
 			return nil, err
 		}
 		res.LessonDone = completed || lesson.CompletedAt != nil
 		if updated, err := s.repo.GetLesson(userID, lesson.ID); err == nil {
 			res.Lesson = updated
 		}
+	} else if sess.Mode == domain.LearnModeChallenge {
+		res.Passed = score >= domain.ChallengePassScore
+		if err := s.repo.SaveChallenge(userID, *sess.CourseID, score, res.Passed); err != nil {
+			return nil, err
+		}
 	} else {
 		res.Passed = score >= 0.8
 	}
 
-	if sess.Mode == domain.LearnModeMemory || sess.Mode == domain.LearnModeReview {
+	if sess.Mode == domain.LearnModeMemory || sess.Mode == domain.LearnModeReview || sess.Mode == domain.LearnModeChallenge {
 		next, err := s.scheduleReviews(userID, sess.Ayahs)
 		if err != nil {
 			return nil, err
@@ -134,18 +200,33 @@ func (s *learnService) SubmitSession(userID string, sess domain.LearnSession) (*
 		res.NextReviews = next
 	}
 
-	s.recordPractice(userID, sess, score)
+	s.recordPractice(userID, sess, score, res.Passed)
 	return res, nil
 }
 
 // recordPractice makes a recitation session count like any other Quran
 // engagement: journey/heatmap activity, the daily streak and the garden's water.
-func (s *learnService) recordPractice(userID string, sess domain.LearnSession, score float64) {
+func (s *learnService) recordPractice(userID string, sess domain.LearnSession, score float64, passed bool) {
 	surahs := map[int]bool{}
+	perfect := 0
 	for _, a := range sess.Ayahs {
 		surahs[a.SurahNumber] = true
+		if a.Score >= 1 {
+			perfect++
+		}
 	}
 	if s.activity != nil {
+		// The session itself: XP, daily goal, streak and quests (see domain.XPForEvent).
+		entityID := "review"
+		if sess.LessonID != nil {
+			entityID = strconv.Itoa(*sess.LessonID)
+		} else if sess.CourseID != nil {
+			entityID = "course-" + strconv.Itoa(*sess.CourseID)
+		}
+		meta := map[string]interface{}{"mode": sess.Mode, "passed": passed, "ayahs": len(sess.Ayahs), "perfect": perfect, "score": score}
+		if err := s.activity.RecordEvent(userID, domain.EventLearnSession, "lesson", entityID, meta); err != nil {
+			logger.Warn().Err(err).Msg("learn: session event failed")
+		}
 		for surah := range surahs {
 			meta := map[string]interface{}{"source": "learn", "mode": sess.Mode, "score": score}
 			if err := s.activity.RecordEvent(userID, "view_content", "surah", strconv.Itoa(surah), meta); err != nil {

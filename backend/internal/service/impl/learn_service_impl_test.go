@@ -18,7 +18,9 @@ type fakeLearnRepo struct {
 		mode      string
 		completed bool
 	}
-	ayahCount map[int]int
+	ayahCount  map[int]int
+	challenges map[int]domain.SectionChallenge
+	passedMode map[string]bool
 }
 
 func newFakeRepo() *fakeLearnRepo {
@@ -31,7 +33,9 @@ func newFakeRepo() *fakeLearnRepo {
 			mode      string
 			completed bool
 		}{},
-		ayahCount: map[int]int{112: 4},
+		ayahCount:  map[int]int{112: 4},
+		challenges: map[int]domain.SectionChallenge{},
+		passedMode: map[string]bool{},
 	}
 }
 
@@ -47,7 +51,21 @@ func (f *fakeLearnRepo) SaveAttempts(_ string, _ *int, _ string, a []domain.Ayah
 	f.attempts += len(a)
 	return nil
 }
-func (f *fakeLearnRepo) UpsertLessonProgress(_ string, id int, mode string, _ float64, completed bool) error {
+func (f *fakeLearnRepo) ListLessons(_ string, courseID int) ([]domain.LearnLesson, error) {
+	out := []domain.LearnLesson{}
+	for _, l := range f.lessons {
+		if l.CourseID == courseID {
+			out = append(out, *l)
+		}
+	}
+	return out, nil
+}
+func (f *fakeLearnRepo) SaveChallenge(_ string, courseID int, score float64, passed bool) error {
+	f.challenges[courseID] = domain.SectionChallenge{CourseID: courseID, BestScore: score, Passed: passed}
+	return nil
+}
+func (f *fakeLearnRepo) UpsertLessonProgress(_ string, id int, mode string, _ float64, passed, completed bool) error {
+	f.passedMode[mode] = passed
 	f.progress[id] = struct {
 		mode      string
 		completed bool
@@ -202,11 +220,13 @@ func TestLessonRangeValidatedAgainstSurah(t *testing.T) {
 
 type spyDeps struct {
 	activities []*domain.UserActivity
+	metas      []map[string]interface{}
 	streaks    int
 	garden     []string
 }
 
-func (s *spyDeps) RecordEvent(userID, eventType, entityType, entityID string, _ map[string]interface{}) error {
+func (s *spyDeps) RecordEvent(userID, eventType, entityType, entityID string, meta map[string]interface{}) error {
+	s.metas = append(s.metas, meta)
 	s.activities = append(s.activities, &domain.UserActivity{UserID: userID, EventType: eventType, EntityType: entityType, EntityID: entityID})
 	return nil
 }
@@ -225,10 +245,53 @@ func TestSessionFeedsStreakJourneyAndGarden(t *testing.T) {
 	if _, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "read", Ayahs: ayahs(1, 1)}); err != nil {
 		t.Fatal(err)
 	}
-	if len(spy.activities) != 1 || spy.activities[0].EntityID != "112" || spy.activities[0].EventType != "view_content" {
-		t.Fatalf("expected one view_content activity for surah 112, got %+v", spy.activities)
+	if len(spy.activities) != 2 || spy.activities[0].EventType != domain.EventLearnSession || spy.activities[0].EntityID != "1" {
+		t.Fatalf("expected the learn_session event first, got %+v", spy.activities)
+	}
+	if m := spy.metas[0]; m["mode"] != "read" || m["passed"] != true || m["ayahs"] != 2 || m["perfect"] != 2 {
+		t.Fatalf("session metadata: %+v", m)
+	}
+	if spy.activities[1].EventType != "view_content" || spy.activities[1].EntityID != "112" {
+		t.Fatalf("expected a view_content activity for surah 112, got %+v", spy.activities[1])
 	}
 	if spy.streaks != 1 || len(spy.garden) != 1 || spy.garden[0] != "view_content" {
 		t.Fatalf("streak=%d garden=%v, want 1 and [view_content]", spy.streaks, spy.garden)
+	}
+}
+
+func TestFailedModeIsNotMarkedDone(t *testing.T) {
+	repo := newFakeRepo()
+	svc := NewLearnService(repo, nil, nil, nil)
+	if _, err := svc.SubmitSession("u", domain.LearnSession{LessonID: intp(1), Mode: "read", Ayahs: ayahs(0.2, 0.2)}); err != nil {
+		t.Fatal(err)
+	}
+	if repo.passedMode["read"] {
+		t.Fatal("a failed read must not tick the read step")
+	}
+}
+
+func TestSectionChallenge(t *testing.T) {
+	repo := newFakeRepo()
+	repo.lessons[1].CourseID = 7
+	svc := NewLearnService(repo, nil, nil, nil)
+
+	if _, err := svc.SubmitSession("u", domain.LearnSession{Mode: "challenge", Ayahs: ayahs(1)}); !isValidation(err) {
+		t.Fatalf("challenge without course_id must be rejected, got %v", err)
+	}
+	outside := domain.LearnSession{Mode: "challenge", CourseID: intp(7), Ayahs: []domain.AyahAttempt{{SurahNumber: 2, AyahNumber: 255, Score: 1}}}
+	if _, err := svc.SubmitSession("u", outside); !isValidation(err) {
+		t.Fatalf("ayah outside the section must be rejected, got %v", err)
+	}
+
+	res, err := svc.SubmitSession("u", domain.LearnSession{Mode: "challenge", CourseID: intp(7), Ayahs: ayahs(0.9, 0.8, 1, 1)})
+	if err != nil || !res.Passed || !repo.challenges[7].Passed {
+		t.Fatalf("0.925 must pass the challenge: %+v %v", res, err)
+	}
+	if len(repo.reviews) != 4 {
+		t.Fatal("a challenge schedules its ayahs like a memory session")
+	}
+	res, _ = svc.SubmitSession("u", domain.LearnSession{Mode: "challenge", CourseID: intp(7), Ayahs: ayahs(0.8, 0.8)})
+	if res.Passed {
+		t.Fatal("0.8 is below the challenge bar")
 	}
 }

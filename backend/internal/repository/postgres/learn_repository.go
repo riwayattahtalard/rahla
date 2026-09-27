@@ -137,19 +137,19 @@ func (r *learnRepository) SaveAttempts(userID string, lessonID *int, mode string
 	return tx.Commit()
 }
 
-func (r *learnRepository) UpsertLessonProgress(userID string, lessonID int, mode string, score float64, completed bool) error {
+func (r *learnRepository) UpsertLessonProgress(userID string, lessonID int, mode string, score float64, passed, completed bool) error {
 	_, err := r.db.Exec(`
 		INSERT INTO learn_lesson_progress (user_id, lesson_id, best_score, attempts, modes_done, completed_at, updated_at)
-		VALUES ($1, $2, $3, 1, ARRAY[$4]::text[], CASE WHEN $5 THEN NOW() END, NOW())
+		VALUES ($1, $2, $3, 1, CASE WHEN $6 THEN ARRAY[$4]::text[] ELSE '{}'::text[] END, CASE WHEN $5 THEN NOW() END, NOW())
 		ON CONFLICT (user_id, lesson_id) DO UPDATE SET
 			best_score   = GREATEST(learn_lesson_progress.best_score, EXCLUDED.best_score),
 			attempts     = learn_lesson_progress.attempts + 1,
-			modes_done   = CASE WHEN $4 = ANY(learn_lesson_progress.modes_done)
+			modes_done   = CASE WHEN NOT $6 OR $4 = ANY(learn_lesson_progress.modes_done)
 			                    THEN learn_lesson_progress.modes_done
 			                    ELSE array_append(learn_lesson_progress.modes_done, $4) END,
 			completed_at = COALESCE(learn_lesson_progress.completed_at, EXCLUDED.completed_at),
 			updated_at   = NOW()`,
-		userID, lessonID, score, mode, completed)
+		userID, lessonID, score, mode, completed, passed)
 	if err != nil {
 		return fmt.Errorf("upsert lesson progress: %w", err)
 	}
@@ -337,4 +337,77 @@ func checkOne(res sql.Result, err error, what string) error {
 		return apperror.NotFound(what + " not found")
 	}
 	return nil
+}
+
+func (r *learnRepository) AllReviews(userID string) (map[[2]int]domain.AyahReview, error) {
+	rows := []domain.AyahReview{}
+	if err := r.db.Select(&rows, `
+		SELECT surah_number, ayah_number, ease, interval_days, repetitions, lapses, last_score, due_at
+		FROM learn_ayah_reviews WHERE user_id = $1`, userID); err != nil {
+		return nil, fmt.Errorf("all reviews: %w", err)
+	}
+	out := make(map[[2]int]domain.AyahReview, len(rows))
+	for _, rv := range rows {
+		out[[2]int{rv.SurahNumber, rv.AyahNumber}] = rv
+	}
+	return out, nil
+}
+
+func (r *learnRepository) SectionChallenges(userID string) (map[int]domain.SectionChallenge, error) {
+	rows := []domain.SectionChallenge{}
+	if err := r.db.Select(&rows, `SELECT course_id, best_score, passed_at IS NOT NULL AS passed
+		FROM learn_section_challenges WHERE user_id = $1`, userID); err != nil {
+		return nil, fmt.Errorf("section challenges: %w", err)
+	}
+	out := make(map[int]domain.SectionChallenge, len(rows))
+	for _, c := range rows {
+		out[c.CourseID] = c
+	}
+	return out, nil
+}
+
+func (r *learnRepository) SaveChallenge(userID string, courseID int, score float64, passed bool) error {
+	_, err := r.db.Exec(`
+		INSERT INTO learn_section_challenges (user_id, course_id, best_score, attempts, passed_at)
+		VALUES ($1, $2, $3, 1, CASE WHEN $4 THEN NOW() END)
+		ON CONFLICT (user_id, course_id) DO UPDATE SET
+			best_score = GREATEST(learn_section_challenges.best_score, EXCLUDED.best_score),
+			attempts = learn_section_challenges.attempts + 1,
+			passed_at = COALESCE(learn_section_challenges.passed_at, EXCLUDED.passed_at)`,
+		userID, courseID, score, passed)
+	if err != nil {
+		return fmt.Errorf("save challenge: %w", err)
+	}
+	return nil
+}
+
+// Mistakes: ayahs whose latest attempt still wasn't perfect, ranked by the
+// words missed on them over the last 60 days.
+func (r *learnRepository) Mistakes(userID string, limit int) ([]domain.MistakeAyah, error) {
+	out := []domain.MistakeAyah{}
+	err := r.db.Select(&out, `
+		WITH latest AS (
+			SELECT DISTINCT ON (surah_number, ayah_number) surah_number, ayah_number, score
+			FROM learn_attempts WHERE user_id = $1
+			ORDER BY surah_number, ayah_number, created_at DESC
+		), missed AS (
+			SELECT a.surah_number, a.ayah_number,
+			       SUM((SELECT COUNT(*) FROM jsonb_array_elements(a.word_results) w
+			            WHERE w->>'status' IN ('wrong', 'missing')))::int AS misses
+			FROM learn_attempts a
+			WHERE a.user_id = $1 AND a.created_at > NOW() - INTERVAL '60 days'
+			GROUP BY a.surah_number, a.ayah_number
+		)
+		SELECT m.surah_number, m.ayah_number, m.misses,
+		       COALESCE(s.name_ar, '') AS surah_name_ar, COALESCE(s.name_en, '') AS surah_name_en
+		FROM missed m
+		JOIN latest l ON l.surah_number = m.surah_number AND l.ayah_number = m.ayah_number
+		LEFT JOIN surahs s ON s.number = m.surah_number
+		WHERE m.misses > 0 AND l.score < 1
+		ORDER BY m.misses DESC, m.surah_number, m.ayah_number
+		LIMIT $2`, userID, limit)
+	if err != nil {
+		return nil, fmt.Errorf("mistakes: %w", err)
+	}
+	return out, nil
 }

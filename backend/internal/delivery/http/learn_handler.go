@@ -21,6 +21,8 @@ func NewLearnHandler(router fiber.Router, svc service.LearnService) {
 	g.Get("/courses/:id/lessons", h.ListLessons)
 	g.Get("/lessons/:id", h.GetLesson)
 	g.Get("/review", h.ReviewQueue)
+	g.Get("/path", h.Path)
+	g.Get("/mistakes", h.Mistakes)
 	g.Post("/sessions", h.SubmitSession)
 }
 
@@ -108,6 +110,32 @@ func (h *LearnHandler) ReviewQueue(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(q)
+}
+
+// GET /api/learn/path — the learning map (sections → units → steps).
+func (h *LearnHandler) Path(c *fiber.Ctx) error {
+	userID, err := currentUser(c)
+	if err != nil {
+		return err
+	}
+	path, err := h.service.Path(userID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(path)
+}
+
+// GET /api/learn/mistakes?limit=10 — ayahs the user keeps stumbling on.
+func (h *LearnHandler) Mistakes(c *fiber.Ctx) error {
+	userID, err := currentUser(c)
+	if err != nil {
+		return err
+	}
+	items, err := h.service.Mistakes(userID, c.QueryInt("limit", 10))
+	if err != nil {
+		return err
+	}
+	return c.JSON(items)
 }
 
 // POST /api/learn/sessions

@@ -37,6 +37,7 @@ type Container struct {
 	Khatm         service.KhatmService
 	Assignment    service.AssignmentService
 	Kids          service.KidsService
+	Progress      service.ProgressService
 }
 
 func NewContainer(db *sqlx.DB, cfg Config) *Container {
@@ -60,7 +61,8 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 	c.Circle = impl.NewCircleService(circleRepo, analyticsRepo)
 	c.Goal = impl.NewGoalService(goalRepo, analyticsRepo)
 	c.Transcendence = impl.NewTranscendenceService(postgres.NewTranscendenceRepository(db), tafsir.NewClient())
-	c.Analytics = impl.NewAnalyticsService(analyticsRepo, c.Circle, c.Goal, c.Transcendence)
+	c.Progress = impl.NewProgressService(postgres.NewProgressRepository(db))
+	c.Analytics = impl.NewAnalyticsService(analyticsRepo, c.Circle, c.Goal, c.Transcendence, c.Progress)
 	c.Azkar = impl.NewAzkarService(azkarRepo, c.Analytics)
 	c.Search = impl.NewSearchService(postgres.NewSearchRepository(db))
 	c.Innovation = impl.NewInnovationService(postgres.NewInnovationRepository(db))

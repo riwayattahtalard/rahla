@@ -17,15 +17,21 @@ type pulseSink interface {
 	TriggerPulse(ctx context.Context, eventType string, value int, country string) error
 }
 
+// xpAwarder turns activity into XP, daily goal, streak and quest progress.
+type xpAwarder interface {
+	AwardForEvent(userID, eventType, entityType string, metadata map[string]interface{}) error
+}
+
 type analyticsService struct {
 	repo     domain.AnalyticsRepository
 	circleUC service.CircleService
 	goalUC   service.GoalService
 	pulse    pulseSink // optional
+	xp       xpAwarder // optional
 }
 
-func NewAnalyticsService(repo domain.AnalyticsRepository, circleUC service.CircleService, goalUC service.GoalService, pulse pulseSink) service.AnalyticsService {
-	return &analyticsService{repo: repo, circleUC: circleUC, goalUC: goalUC, pulse: pulse}
+func NewAnalyticsService(repo domain.AnalyticsRepository, circleUC service.CircleService, goalUC service.GoalService, pulse pulseSink, xp xpAwarder) service.AnalyticsService {
+	return &analyticsService{repo: repo, circleUC: circleUC, goalUC: goalUC, pulse: pulse, xp: xp}
 }
 
 // Which user events count towards the global Ummah Pulse.
@@ -53,6 +59,10 @@ func (u *analyticsService) RecordEvent(userID, eventType, entityType, entityID s
 		if err != nil {
 			logger.Warn().Err(err).Str("event", eventType).Msg(what)
 		}
+	}
+
+	if u.xp != nil {
+		warn(u.xp.AwardForEvent(userID, eventType, entityType, metadata), "xp award failed")
 	}
 
 	newBadges, err := u.repo.AwardNewBadges(userID)

@@ -8,6 +8,9 @@ type LearnService interface {
 	GetLesson(userID string, lessonID int) (*domain.LearnLesson, error)
 	SubmitSession(userID string, s domain.LearnSession) (*domain.LearnSessionResult, error)
 	ReviewQueue(userID string, limit int) (*domain.ReviewQueue, error)
+	// Path is the learning map: sections, units and their state.
+	Path(userID string) (*domain.Path, error)
+	Mistakes(userID string, limit int) ([]domain.MistakeAyah, error)
 
 	// Admin
 	Stats() (*domain.LearnStats, error)

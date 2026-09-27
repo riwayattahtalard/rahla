@@ -11,12 +11,18 @@ const (
 	LearnModeRead   = "read"   // recite while the text is shown
 	LearnModeMemory = "memory" // recite from memory, text hidden
 	LearnModeReview = "review" // spaced-repetition review session
+	// LearnModeChallenge is the end-of-section challenge: random ayahs from the
+	// whole course, recited from memory. Passing it opens the next section.
+	LearnModeChallenge = "challenge"
 )
+
+// ChallengePassScore is the word accuracy needed to pass a section challenge.
+const ChallengePassScore = 0.85
 
 // ValidLearnMode reports whether m is one of the recitation modes above.
 func ValidLearnMode(m string) bool {
 	switch m {
-	case LearnModeListen, LearnModeRead, LearnModeMemory, LearnModeReview:
+	case LearnModeListen, LearnModeRead, LearnModeMemory, LearnModeReview, LearnModeChallenge:
 		return true
 	}
 	return false
@@ -72,6 +78,7 @@ type AyahAttempt struct {
 // LearnSession is what the app submits after practising a lesson (or a review).
 type LearnSession struct {
 	LessonID *int          `json:"lesson_id"` // nil for a pure review session
+	CourseID *int          `json:"course_id"` // the section, for a challenge
 	Mode     string        `json:"mode"`
 	Ayahs    []AyahAttempt `json:"ayahs"`
 }
@@ -190,6 +197,15 @@ type WordMistakeStat struct {
 	MissRate    float64 `json:"miss_rate" db:"miss_rate"`
 }
 
+// MistakeAyah is an ayah whose words the user keeps missing ("My mistakes").
+type MistakeAyah struct {
+	SurahNumber int    `json:"surah_number" db:"surah_number"`
+	AyahNumber  int    `json:"ayah_number" db:"ayah_number"`
+	Misses      int    `json:"misses" db:"misses"`
+	SurahNameAr string `json:"surah_name_ar" db:"surah_name_ar"`
+	SurahNameEn string `json:"surah_name_en" db:"surah_name_en"`
+}
+
 type LearnRepository interface {
 	// Student side
 	ListCourses(userID string, publishedOnly bool) ([]LearnCourse, error)
@@ -197,10 +213,16 @@ type LearnRepository interface {
 	GetLesson(userID string, lessonID int) (*LearnLesson, error)
 	SurahAyahCount(surah int) (int, error)
 	SaveAttempts(userID string, lessonID *int, mode string, ayahs []AyahAttempt) error
-	UpsertLessonProgress(userID string, lessonID int, mode string, score float64, completed bool) error
+	// UpsertLessonProgress records an attempt; a mode counts as done only when passed.
+	UpsertLessonProgress(userID string, lessonID int, mode string, score float64, passed, completed bool) error
 	GetReviews(userID string, keys [][2]int) (map[[2]int]AyahReview, error)
 	SaveReviews(userID string, reviews []AyahReview) error
 	DueReviews(userID string, now time.Time, limit int) (*ReviewQueue, error)
+	AllReviews(userID string) (map[[2]int]AyahReview, error)
+	SectionChallenges(userID string) (map[int]SectionChallenge, error)
+	SaveChallenge(userID string, courseID int, score float64, passed bool) error
+	// Mistakes lists the ayahs the user still stumbles on, most missed words first.
+	Mistakes(userID string, limit int) ([]MistakeAyah, error)
 
 	// Admin
 	Stats(now time.Time) (*LearnStats, error)
