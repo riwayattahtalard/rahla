@@ -84,7 +84,9 @@ func (f *fakeProgressRepo) Counters(_ string, day domain.Day) (map[string]int, e
 func (f *fakeProgressRepo) FrozenDays(string, domain.Day, domain.Day) (map[string]bool, error) {
 	return f.frozen, nil
 }
-func (f *fakeProgressRepo) ClaimedQuests(string, domain.Day) (map[string]bool, error) { return f.claimed, nil }
+func (f *fakeProgressRepo) ClaimedQuests(string, domain.Day) (map[string]bool, error) {
+	return f.claimed, nil
+}
 func (f *fakeProgressRepo) ClaimQuest(_ string, _ domain.Day, key string) (bool, error) {
 	if f.claimed[key] {
 		return false, nil
