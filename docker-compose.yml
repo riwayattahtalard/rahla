@@ -6,8 +6,10 @@ services:
       - POSTGRES_USER=quarn_user
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-quarn_pass}
       - POSTGRES_DB=quarn_db
+    # Host access for tools (psql, pg_dump). Not 5432: a local Homebrew
+    # PostgreSQL often holds it. The backend uses the compose network (db:5432).
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_HOST_PORT:-5434}:5432"
     volumes:
       - db_data:/var/lib/postgresql/data
       - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
