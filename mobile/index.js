@@ -1,6 +1,15 @@
+import { Platform } from 'react-native';
 import { registerRootComponent } from 'expo';
 
 import App from './App';
+
+// Home-screen widgets (Android): Android wakes this handler to draw them, even
+// when the app isn't open. Registered before the app itself.
+if (Platform.OS === 'android') {
+  const { registerWidgetTaskHandler } = require('react-native-android-widget');
+  const { widgetTaskHandler } = require('./src/widgets/taskHandler');
+  registerWidgetTaskHandler(widgetTaskHandler);
+}
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
 // It also ensures that whether you load the app in Expo Go or in a native build,

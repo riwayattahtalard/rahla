@@ -21,6 +21,7 @@ import { UnitNode, ChallengeGate } from '../../path/nodes';
 import { UnitSheet, ChallengeSheet, GoalSheet, StreakSheet, LeagueChangeModal, QuestsCard, EngineSheet, tierKey } from '../../path/sheets';
 import { syncReviewReminder } from '../../learn/reminders';
 import { NotificationService } from '../../notificationService';
+import { updateStreakWidget } from '../../widgets';
 
 const ROW = 124;
 const MAP_TOP = 70;
@@ -124,6 +125,7 @@ export default function PathScreen({ T, navigation }) {
     setPath(p || { sections: [], due_total: 0 });
     setProgress(prog);
     NotificationService.scheduleStreakGuard(prog, lang).catch(() => {});
+    updateStreakWidget(prog, lang);
     setReview(rq);
     if (rq && !rq.error) syncReviewReminder(lang, rq);
     setMistakes(mk);

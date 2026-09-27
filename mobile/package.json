@@ -7,7 +7,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "node --test src/learn/__tests__/*.test.mjs src/prayer/__tests__/*.test.mjs src/kids/__tests__/*.test.mjs src/path/__tests__/*.test.mjs src/__tests__/*.test.mjs",
+    "test": "node --test src/learn/__tests__/*.test.mjs src/prayer/__tests__/*.test.mjs src/kids/__tests__/*.test.mjs src/path/__tests__/*.test.mjs src/__tests__/*.test.mjs src/widgets/__tests__/*.test.mjs",
     "lint": "expo lint"
   },
   "dependencies": {
@@ -23,6 +23,7 @@
     "expo-application": "~7.0.8",
     "expo-asset": "~12.0.13",
     "expo-av": "~16.0.8",
+    "expo-build-properties": "~1.0.10",
     "expo-camera": "~17.0.10",
     "expo-constants": "~18.0.13",
     "expo-file-system": "~19.0.22",
@@ -40,6 +41,7 @@
     "expo-system-ui": "~6.0.9",
     "react": "19.1.0",
     "react-native": "0.81.5",
+    "react-native-android-widget": "0.17.3",
     "react-native-chart-kit": "^6.12.0",
     "react-native-gesture-handler": "~2.28.0",
     "react-native-reanimated": "~3.19.1",

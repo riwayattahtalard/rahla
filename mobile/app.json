@@ -34,7 +34,61 @@
           "speechRecognitionPermission": "Allow Quran to recognize your speech for Arabic letter learning."
         }
       ],
-      "expo-font"
-    ]
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "kotlinVersion": "2.0.21"
+          }
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/amiri/400Regular/Amiri_400Regular.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "QuranStreak",
+              "label": "Streak & daily goal",
+              "description": "Your streak and today's goal",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 2,
+              "targetCellHeight": 2,
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/streak.png"
+            },
+            {
+              "name": "QuranPrayer",
+              "label": "Next prayer",
+              "description": "The next prayer and today's times",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/prayer.png"
+            },
+            {
+              "name": "QuranVerse",
+              "label": "Verse of the day",
+              "description": "A verse of the Quran, every day",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000,
+              "previewImage": "./assets/widgets/verse.png"
+            }
+          ]
+        }
+      ]
+    ],
+    "newArchEnabled": false
   }
 }

@@ -7,6 +7,7 @@ import { Touchable, Reveal, PressableScale, Pulse, ProgressBar, CountUp, Skeleto
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { updateStreakWidget, updatePrayerWidget, updateVerseWidget } from '../widgets';
 import { useFocusEffect } from '@react-navigation/native';
 import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
@@ -125,6 +126,8 @@ export default function HomeScreen({ T, navigation }) {
       }
 
       setPrayers(list);
+      updatePrayerWidget(lang);
+      updateVerseWidget(api, lang);
       setNow(new Date());
     } catch (e) {
       console.log('Error computing prayer times:', e);
@@ -132,6 +135,7 @@ export default function HomeScreen({ T, navigation }) {
       api.getProgress().then((p) => {
         setProgress(p);
         NotificationService.scheduleStreakGuard(p, lang).catch(() => {});
+        updateStreakWidget(p, lang);
       });
       // The journey feeds the smart reminders.
       api.getUserJourney().then(data => {

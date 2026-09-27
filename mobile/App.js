@@ -54,6 +54,8 @@ import KidsProfilesScreen from './src/screens/kids/KidsProfilesScreen';
 import KidsHomeScreen from './src/screens/kids/KidsHomeScreen';
 import KidsLessonScreen from './src/screens/kids/KidsLessonScreen';
 import { KidsModeProvider, useKidsMode } from './src/kids/KidsModeContext';
+import { useWidgetSync } from './src/widgets';
+import { api } from './src/api';
 
 
 
@@ -205,6 +207,8 @@ function NavigationRoot() {
   const [showSplash, setShowSplash] = useState(true);
   const { isAuthed, loading, login } = useAuth();
   const { activeKid, ready: kidsReady } = useKidsMode();
+  const { lang } = useLanguage();
+  useWidgetSync(api, lang, isAuthed);
   const T = THEMES[themeKey];
 
   if (showSplash || loading || !kidsReady) {

@@ -14,6 +14,7 @@ import { computePrayerTimes, METHODS, DEFAULT_SETTINGS } from '../prayer/times';
 import { getPlace, getPrayerSettings, savePrayerSettings, placeFromGPS } from '../prayer/settings';
 import { toHijri, formatHijri } from '../prayer/hijri';
 import { FONTS } from '../fonts';
+import { updatePrayerWidget } from '../widgets';
 
 // The notification service expects { name, ar, time }; this screen's rows also
 // include Sunrise, which isn't a prayer to be called to.
@@ -84,6 +85,7 @@ export default function PrayerTimesScreen({ T, navigation }) {
     setSettings(next);
     await savePrayerSettings(next);
     if (place) recompute(place, next);
+    updatePrayerWidget(lang);
     Haptics.selectionAsync().catch(() => {});
   };
 
@@ -97,6 +99,7 @@ export default function PrayerTimesScreen({ T, navigation }) {
       }
       setPlace(where);
       recompute(where, settings);
+      updatePrayerWidget(lang);
       // Keep the profile in sync for Circles / the pulse map.
       if (where.city && where.country) api.updateLocation(where.city, where.country).catch(() => {});
     } catch (e) {

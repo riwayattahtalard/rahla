@@ -28,23 +28,22 @@ npm install
 npx expo prebuild --platform android --clean
 ```
 
-### 2. Re-Apply Stability Locks
-Every time you run `prebuild --clean`, you **must** verify these two files:
+### 2. Stability settings (automatic)
+`newArchEnabled=false` and Kotlin `2.0.21` are now set by `app.json` (`newArchEnabled` and the
+`expo-build-properties` plugin), so `prebuild --clean` produces them: nothing to edit by hand.
+The old architecture is required by Reanimated 3 and by the home-screen widgets
+(`react-native-android-widget` is pinned to **0.17.3**: later versions only support the New Architecture
+and crash the widget's background task with "enableBridgelessArchitecture FeatureFlag must be set").
 
-#### `android/gradle.properties`
-Ensure these lines exist:
-```properties
-newArchEnabled=false
-kotlinVersion=2.0.21
-```
+### Home-screen widgets
+Three widgets (streak, next prayer, verse of the day) are declared in `app.json`; `prebuild` generates
+their Android classes. After adding or changing a widget, run `npx expo prebuild --platform android --clean`
+again and rebuild. To test: long-press the home screen → Widgets → search "Quran".
 
-#### `android/build.gradle` (Top-level)
-Ensure the Kotlin plugin has an explicit version:
-```gradle
-dependencies {
-    classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.21")
-}
-```
+### Testing against the local backend
+Create `mobile/.env` with `EXPO_PUBLIC_BACKEND_URL=http://<your Mac's IP>:8080` (`ipconfig getifaddr en0`),
+the phone on the same Wi-Fi, then `npx expo start --dev-client --clear`. Debug builds allow plain HTTP;
+release builds need HTTPS.
 
 ### 3. Generate the Release APK
 1. Open the `mobile/android` folder in **Android Studio**.
