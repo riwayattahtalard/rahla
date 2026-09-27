@@ -57,7 +57,7 @@ func (r *kidsRepository) DeleteKid(id int) error {
 
 func (r *kidsRepository) Progress(kidID int) ([]domain.KidLessonProgress, error) {
 	progress := []domain.KidLessonProgress{}
-	err := r.db.Select(&progress, `SELECT lesson_key, stars, attempts, completed_at
+	err := r.db.Select(&progress, `SELECT lesson_key, stars, attempts, completed_at, updated_at
 		FROM kid_lesson_progress WHERE kid_id = $1`, kidID)
 	return progress, err
 }
@@ -70,7 +70,7 @@ func (r *kidsRepository) SaveProgress(kidID int, lessonKey string, stars int) (*
 			stars = GREATEST(kid_lesson_progress.stars, EXCLUDED.stars),
 			attempts = kid_lesson_progress.attempts + 1,
 			updated_at = CURRENT_TIMESTAMP
-		RETURNING lesson_key, stars, attempts, completed_at`, kidID, lessonKey, stars)
+		RETURNING lesson_key, stars, attempts, completed_at, updated_at`, kidID, lessonKey, stars)
 	if err != nil {
 		return nil, err
 	}

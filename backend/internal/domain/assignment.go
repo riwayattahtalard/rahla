@@ -41,10 +41,29 @@ type AssignmentReport struct {
 }
 
 // Access checks come from CircleAccess (shared with the circles feature).
+// StudentProgress is one member of a class, as the teacher sees them on the Path.
+type StudentProgress struct {
+	UserID        string     `json:"-" db:"user_id"`
+	Name          string     `json:"name" db:"name"`
+	Mastered      int        `json:"mastered" db:"mastered"`       // surahs (lessons) mastered on the Path
+	Section       *string    `json:"section" db:"section"`         // furthest section reached
+	DueReviews    int        `json:"due_reviews" db:"due_reviews"` // verses waiting for review
+	WeekXP        int        `json:"week_xp" db:"week_xp"`         // last 7 days
+	LeagueTier    int        `json:"league_tier" db:"league_tier"` //
+	LastActive    *time.Time `json:"last_active" db:"last_active"` //
+	Streak        int        `json:"streak" db:"-"`                // effective streak today
+	StreakCurrent int        `json:"-" db:"current_streak"`        // raw state, see domain.EffectiveStreak
+	LastGoalDay   *time.Time `json:"-" db:"last_goal_day"`         //
+	Freezes       int        `json:"-" db:"freezes"`               //
+	Timezone      string     `json:"-" db:"timezone"`              //
+}
+
 type AssignmentRepository interface {
 	List(circleID, userID string) ([]CircleAssignment, error)
 	Get(circleID string, id int) (*CircleAssignment, error)
 	Create(a *CircleAssignment, by string) error
 	Delete(circleID string, id int) error
 	Report(circleID string, lessonID int) ([]MemberReport, error)
+	// ClassProgress: every member of the circle except its owner.
+	ClassProgress(circleID string, now time.Time) ([]StudentProgress, error)
 }

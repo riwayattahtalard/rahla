@@ -3,6 +3,7 @@ package postgres
 import (
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
@@ -12,6 +13,34 @@ import (
 
 type assignmentRepository struct {
 	db *sqlx.DB
+}
+
+// ClassProgress: members (not the owner) with their Path state. Members who
+// never opened the Path simply show zeros.
+func (r *assignmentRepository) ClassProgress(circleID string, now time.Time) ([]domain.StudentProgress, error) {
+	out := []domain.StudentProgress{}
+	err := r.db.Select(&out, `
+		SELECT u.id::text AS user_id, u.full_name AS name,
+		       (SELECT COUNT(*) FROM learn_lesson_progress lp WHERE lp.user_id = u.id AND lp.completed_at IS NOT NULL)::int AS mastered,
+		       (SELECT c.title FROM learn_lesson_progress lp
+		            JOIN learn_lessons l ON l.id = lp.lesson_id JOIN learn_courses c ON c.id = l.course_id
+		            WHERE lp.user_id = u.id ORDER BY c.order_index DESC, c.id DESC LIMIT 1) AS section,
+		       (SELECT COUNT(*) FROM learn_ayah_reviews rv WHERE rv.user_id = u.id AND rv.due_at <= $2)::int AS due_reviews,
+		       COALESCE((SELECT SUM(x.xp) FROM xp_daily x WHERE x.user_id = u.id AND x.day > ($2::date - 7)), 0)::int AS week_xp,
+		       COALESCE(p.league_tier, 0) AS league_tier,
+		       (SELECT MAX(a.created_at) FROM user_activity_logs a WHERE a.user_id = u.id) AS last_active,
+		       COALESCE(p.current_streak, 0) AS current_streak, p.last_goal_day,
+		       COALESCE(p.freezes, 0) AS freezes, COALESCE(p.timezone, 'UTC') AS timezone
+		FROM circle_members m
+		JOIN circles ci ON ci.id = m.circle_id
+		JOIN users u ON u.id = m.user_id
+		LEFT JOIN user_progress p ON p.user_id = u.id
+		WHERE m.circle_id = $1::uuid AND u.id <> ci.owner_id
+		ORDER BY mastered DESC, u.full_name`, circleID, now)
+	if err != nil {
+		return nil, fmt.Errorf("class progress: %w", err)
+	}
+	return out, nil
 }
 
 func NewAssignmentRepository(db *sqlx.DB) domain.AssignmentRepository {

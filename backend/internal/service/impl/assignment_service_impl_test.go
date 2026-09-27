@@ -2,6 +2,7 @@ package impl
 
 import (
 	"testing"
+	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 )
@@ -27,6 +28,13 @@ func (f *fakeAssignRepo) Create(a *domain.CircleAssignment, _ string) error {
 	return nil
 }
 func (f *fakeAssignRepo) Delete(string, int) error { return nil }
+func (f *fakeAssignRepo) ClassProgress(string, time.Time) ([]domain.StudentProgress, error) {
+	yesterday := time.Now().AddDate(0, 0, -1)
+	return []domain.StudentProgress{
+		{Name: "active", StreakCurrent: 4, LastGoalDay: &yesterday, Timezone: "UTC"},
+		{Name: "lapsed", StreakCurrent: 9, LastGoalDay: func() *time.Time { d := time.Now().AddDate(0, 0, -5); return &d }(), Timezone: "UTC"},
+	}, nil
+}
 func (f *fakeAssignRepo) Report(string, int) ([]domain.MemberReport, error) {
 	return []domain.MemberReport{{UserID: "m"}}, nil
 }
@@ -66,5 +74,20 @@ func TestAssignmentPermissions(t *testing.T) {
 	}
 	if err := svc.Remove("c", "student", 1); status(err) != 403 {
 		t.Fatalf("student must not remove, got %v", err)
+	}
+}
+
+func TestClassProgressIsForTheTeacherAndShowsLiveStreaks(t *testing.T) {
+	repo := &fakeAssignRepo{owner: "teacher", members: map[string]bool{"student": true}}
+	svc := NewAssignmentService(repo, repo)
+	if _, err := svc.ClassProgress("c", "student"); status(err) != 403 {
+		t.Fatalf("students must not see the class, got %v", err)
+	}
+	class, err := svc.ClassProgress("c", "teacher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if class[0].Streak != 4 || class[1].Streak != 0 {
+		t.Fatalf("streaks must be the effective ones (a lapsed streak shows 0): %+v", class)
 	}
 }

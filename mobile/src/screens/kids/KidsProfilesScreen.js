@@ -10,18 +10,22 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useKidsMode } from '../../kids/KidsModeContext';
 import { AVATARS, AVATAR_KEYS, STICKERS } from '../../kids/theme';
 import { api } from '../../api';
+import { NotificationService } from '../../notificationService';
 import { FONTS } from '../../fonts';
 
 export default function KidsProfilesScreen({ T, navigation }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { enterKidsMode } = useKidsMode();
   const [kids, setKids] = useState(null);
   const [editing, setEditing] = useState(null); // null | { id?, name, avatar }
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(() => {
-    api.getKids().then(setKids);
-  }, []);
+    api.getKids().then((list) => {
+      setKids(list);
+      NotificationService.scheduleKidsWeekly(list, lang).catch(() => {});
+    });
+  }, [lang]);
   useFocusEffect(load);
 
   const save = async () => {
@@ -95,6 +99,14 @@ export default function KidsProfilesScreen({ T, navigation }) {
                   </Touchable>
                 </View>
                 <ProgressBar progress={kid.lessons_total ? kid.lessons_done / kid.lessons_total : 0} color={T.accent} track={T.hairline} height={6} style={{ marginTop: 14 }} />
+                <View style={[styles.week, { backgroundColor: T.accent + '12' }]}>
+                  <Ionicons name="calendar-outline" size={14} color={T.accent} />
+                  <Text style={[styles.weekText, { color: T.ink }]}>
+                    {kid.week_lessons > 0
+                      ? t('kids_week_line', { n: kid.week_lessons, stars: kid.week_stars })
+                      : t('kids_week_none')}
+                  </Text>
+                </View>
                 {kid.stickers.length > 0 && (
                   <Text style={styles.stickers}>{kid.stickers.map((s) => STICKERS[s] || '⭐').join(' ')}</Text>
                 )}
@@ -170,6 +182,8 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, marginTop: 3 },
   edit: { padding: 8 },
   stickers: { fontSize: 22, marginTop: 12, letterSpacing: 2 },
+  week: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, marginTop: 12 },
+  weekText: { fontSize: 13, fontWeight: '700', flex: 1 },
   startBtn: { height: 50, borderRadius: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16 },
   startText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   addBtn: { height: 54, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 6 },

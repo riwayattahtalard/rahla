@@ -18,6 +18,7 @@ type KidLessonProgress struct {
 	Stars       int       `json:"stars" db:"stars"`
 	Attempts    int       `json:"attempts" db:"attempts"`
 	CompletedAt time.Time `json:"completed_at" db:"completed_at"`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"` // last time it was played
 }
 
 // KidSummary is what the parent sees in the profile list.
@@ -27,6 +28,9 @@ type KidSummary struct {
 	LessonsDone int      `json:"lessons_done"`
 	Lessons     int      `json:"lessons_total"`
 	Stickers    []string `json:"stickers"`
+	// This week (last 7 days): lessons played and stars earned, for the parent's summary.
+	WeekLessons int `json:"week_lessons"`
+	WeekStars   int `json:"week_stars"`
 }
 
 // LessonResult answers a finished lesson.

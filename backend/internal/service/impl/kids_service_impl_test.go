@@ -2,6 +2,7 @@ package impl
 
 import (
 	"testing"
+	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 )
@@ -48,7 +49,7 @@ func (f *fakeKidsRepo) DeleteKid(id int) error               { delete(f.kids, id
 func (f *fakeKidsRepo) Progress(kidID int) ([]domain.KidLessonProgress, error) {
 	var out []domain.KidLessonProgress
 	for key, stars := range f.progress[kidID] {
-		out = append(out, domain.KidLessonProgress{LessonKey: key, Stars: stars})
+		out = append(out, domain.KidLessonProgress{LessonKey: key, Stars: stars, UpdatedAt: time.Now()})
 	}
 	return out, nil
 }
@@ -130,7 +131,8 @@ func TestKidsLessonsUnlockInOrderAndEarnStickers(t *testing.T) {
 	}
 
 	kids, _ := svc.ListKids("p")
-	if len(kids) != 1 || kids[0].LessonsDone != len(letters.Lessons) || len(kids[0].Stickers) != 1 || kids[0].Lessons != 51 {
+	if len(kids) != 1 || kids[0].LessonsDone != len(letters.Lessons) || len(kids[0].Stickers) != 1 || kids[0].Lessons != 51 ||
+		kids[0].WeekLessons != len(letters.Lessons) || kids[0].WeekStars != kids[0].Stars {
 		t.Fatalf("summary: %+v", kids)
 	}
 }

@@ -341,4 +341,6 @@ export const api = {
   // ── Account ──
   // Everything the server stores about the user (GDPR access / portability).
   exportMyData: () => send('GET', '/account/export'),
+  // Teacher view of a circle; null for non-owners (403).
+  getClassProgress: (circleId) => get(`/circles/${circleId}/class`, null),
 };

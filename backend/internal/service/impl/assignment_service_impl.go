@@ -2,6 +2,7 @@ package impl
 
 import (
 	"strings"
+	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
@@ -28,6 +29,23 @@ func (s *assignmentService) requireTeacher(circleID, userID string) error {
 		return apperror.Forbidden("only the circle owner can do this")
 	}
 	return nil
+}
+
+func (s *assignmentService) ClassProgress(circleID, userID string) ([]domain.StudentProgress, error) {
+	if err := s.requireTeacher(circleID, userID); err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	students, err := s.repo.ClassProgress(circleID, now)
+	if err != nil {
+		return nil, err
+	}
+	for i := range students {
+		st := &students[i]
+		streak := domain.StreakState{Current: st.StreakCurrent, LastGoalDay: st.LastGoalDay, Freezes: st.Freezes}
+		st.Streak = domain.EffectiveStreak(streak, domain.LocalDay(now, st.Timezone))
+	}
+	return students, nil
 }
 
 func (s *assignmentService) List(circleID, userID string) ([]domain.CircleAssignment, bool, error) {

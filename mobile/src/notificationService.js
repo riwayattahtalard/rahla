@@ -202,6 +202,28 @@ export const NotificationService = {
     });
   },
 
+  /**
+   * Parents: every Sunday at 18:00, an invitation to look at the children's
+   * week in the Kids space (the numbers are shown there, always up to date).
+   */
+  scheduleKidsWeekly: async (kids, lang = 'en') => {
+    await Notifications.cancelScheduledNotificationAsync('kids-weekly').catch(() => {});
+    if (!kids?.length) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const names = kids.map((k) => k.name).join(', ');
+    const copy = {
+      en: ["Your children's week 🌟", `See what ${names} learned this week in the Kids space.`],
+      fr: ['La semaine de vos enfants 🌟', `Découvrez ce que ${names} a appris cette semaine dans l'Espace enfants.`],
+      ar: ['أسبوع أطفالك 🌟', `اطّلع على ما تعلّمه ${names} هذا الأسبوع في ركن الأطفال.`],
+    }[lang] || null;
+    const [title, body] = copy || ["Your children's week 🌟", `See what ${names} learned this week.`];
+    await Notifications.scheduleNotificationAsync({
+      identifier: 'kids-weekly',
+      content: { title, body, data: { type: 'kids' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: 1, hour: 18, minute: 0 },
+    });
+  },
+
   /** Daily evening reminder while a khatm plan is active and unfinished. */
   scheduleKhatmReminder: async (status, lang = 'en') => {
     await Notifications.cancelScheduledNotificationAsync('khatm-daily').catch(() => {});

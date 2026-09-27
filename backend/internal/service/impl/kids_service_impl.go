@@ -2,6 +2,7 @@ package impl
 
 import (
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
@@ -15,6 +16,7 @@ type kidsService struct {
 	lessons    map[string]domain.QaidaLesson // by key
 	byOrder    []domain.QaidaLesson          // index = order-1
 	lessonUnit map[string]domain.QaidaUnit
+	now        func() time.Time
 }
 
 func NewKidsService(repo domain.KidsRepository) service.KidsService {
@@ -23,6 +25,7 @@ func NewKidsService(repo domain.KidsRepository) service.KidsService {
 		curriculum: domain.QaidaCurriculum(),
 		lessons:    map[string]domain.QaidaLesson{},
 		lessonUnit: map[string]domain.QaidaUnit{},
+		now:        time.Now,
 	}
 	for _, u := range s.curriculum {
 		for _, l := range u.Lessons {
@@ -79,6 +82,7 @@ func (s *kidsService) ListKids(parentID string) ([]domain.KidSummary, error) {
 func (s *kidsService) summarize(k domain.KidProfile, progress []domain.KidLessonProgress) domain.KidSummary {
 	sum := domain.KidSummary{KidProfile: k, Lessons: len(s.byOrder), Stickers: []string{}}
 	done := map[string]bool{}
+	weekAgo := s.now().AddDate(0, 0, -7)
 	for _, p := range progress {
 		if _, known := s.lessons[p.LessonKey]; !known {
 			continue // a lesson removed from the course no longer counts
@@ -86,6 +90,10 @@ func (s *kidsService) summarize(k domain.KidProfile, progress []domain.KidLesson
 		done[p.LessonKey] = true
 		sum.Stars += p.Stars
 		sum.LessonsDone++
+		if p.UpdatedAt.After(weekAgo) {
+			sum.WeekLessons++
+			sum.WeekStars += p.Stars
+		}
 	}
 	for _, u := range s.curriculum {
 		if unitDone(u, done) {

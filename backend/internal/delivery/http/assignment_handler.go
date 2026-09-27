@@ -21,6 +21,20 @@ func NewAssignmentHandler(router fiber.Router, svc service.AssignmentService) {
 	g.Post("/", h.Assign)
 	g.Delete("/:aid", h.Remove)
 	g.Get("/:aid/report", h.Report)
+	router.Get("/circles/:id/class", h.ClassProgress)
+}
+
+// GET /api/circles/:id/class — teacher only: each member's progress on the Path.
+func (h *AssignmentHandler) ClassProgress(c *fiber.Ctx) error {
+	userID, err := currentUser(c)
+	if err != nil {
+		return err
+	}
+	students, err := h.service.ClassProgress(c.Params("id"), userID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(students)
 }
 
 func (h *AssignmentHandler) List(c *fiber.Ctx) error {

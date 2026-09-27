@@ -7,6 +7,7 @@ import { api } from '../api';
 import { LineChart } from 'react-native-chart-kit';
 import { useLanguage } from '../context/LanguageContext';
 import CircleAssignments from '../components/CircleAssignments';
+import ClassProgress from '../components/ClassProgress';
 
 const { width } = Dimensions.get('window');
 
@@ -162,6 +163,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
 
         {/* Teacher mode: lessons assigned to the circle */}
         <CircleAssignments circleId={id} T={T} navigation={navigation} />
+        <ClassProgress circleId={id} T={T} />
 
         {/* Shared Circle Goals */}
         {(goals && goals.length > 0) && (
