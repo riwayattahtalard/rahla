@@ -135,7 +135,7 @@ func (s *progressService) Summary(userID string) (*domain.ProgressSummary, error
 		return nil, err
 	}
 
-	sum := &domain.ProgressSummary{TotalXP: p.TotalXP, DailyGoal: p.DailyGoal, GoalSet: p.GoalSet}
+	sum := &domain.ProgressSummary{Today: today.Format(dayKey), TotalXP: p.TotalXP, DailyGoal: p.DailyGoal, GoalSet: p.GoalSet}
 	sum.TodayXP = xp[today.Format(dayKey)]
 	sum.Streak.Current = domain.EffectiveStreak(p.Streak(), today)
 	sum.Streak.Longest = p.LongestStreak

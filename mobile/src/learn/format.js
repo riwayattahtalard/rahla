@@ -20,11 +20,5 @@ export const WORD_COLORS = {
   missing: '#D64545',
 };
 
-export const LEVEL_COLORS = {
-  beginner: '#4CAF50',
-  intermediate: '#FF9800',
-  advanced: '#E53935',
-};
-
 // Order of the "full path": each step is also a mode submitted on its own.
 export const PATH_STEPS = ['listen', 'read', 'memory'];

@@ -312,10 +312,11 @@ type StreakDay struct {
 }
 
 type ProgressSummary struct {
-	TotalXP   int  `json:"total_xp"`
-	TodayXP   int  `json:"today_xp"`
-	DailyGoal int  `json:"daily_goal"`
-	GoalSet   bool `json:"goal_set"`
+	Today     string `json:"today"` // YYYY-MM-DD in the user's timezone
+	TotalXP   int    `json:"total_xp"`
+	TodayXP   int    `json:"today_xp"`
+	DailyGoal int    `json:"daily_goal"`
+	GoalSet   bool   `json:"goal_set"`
 	Streak    struct {
 		Current int         `json:"current"`
 		Longest int         `json:"longest"`

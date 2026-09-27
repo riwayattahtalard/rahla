@@ -329,4 +329,12 @@ export const api = {
   deleteKid: (id) => send('DELETE', `/kids/${id}`),
   getKidProgress: (id) => get(`/kids/${id}/progress`, []),
   completeKidLesson: (id, lessonKey, mistakes) => send('POST', `/kids/${id}/lessons/${lessonKey}`, { mistakes }),
+
+  // ── The Path (gamification) ──
+  getLearnPath: () => get('/learn/path'),
+  getMistakes: (limit = 10) => get(`/learn/mistakes?limit=${limit}`, []),
+  getProgress: () => get('/progress'),
+  updateProgressSettings: (settings) => send('PUT', '/progress/settings', settings),
+  claimQuest: (key) => send('POST', `/progress/quests/${key}/claim`),
+  getLeagues: () => get('/progress/leagues', []),
 };

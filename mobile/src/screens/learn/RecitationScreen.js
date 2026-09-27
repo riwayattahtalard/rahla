@@ -35,8 +35,11 @@ function applyHints(alignment, hinted) {
 export default function RecitationScreen({ T, navigation, route }) {
   // practice: { surah_number, ayah_number, title } — free practice of one verse
   // from the Quran reader; scored on-device but not saved as course progress.
-  const { lesson, steps = ['read'], reviewItems, practice } = route.params || {};
+  // challenge: { courseId, title } — end-of-section challenge over reviewItems, from memory.
+  const { lesson, steps = ['read'], reviewItems, practice, challenge } = route.params || {};
   const isPractice = !!practice;
+  const isChallenge = !!challenge;
+  // Review and challenge sessions recite a list of ayahs rather than a lesson.
   const isReview = !lesson && !isPractice;
   const { t, lang } = useLanguage();
   const { selectedReciter, isPlaying: globalPlaying, stopPlayback } = useAudio();
@@ -44,8 +47,13 @@ export default function RecitationScreen({ T, navigation, route }) {
   useEffect(() => { resolveRecitationEngine().then(setEngine).catch(() => {}); }, []);
 
   const [stepIdx, setStepIdx] = useState(0);
-  const mode = isReview ? 'review' : steps[stepIdx];
-  const hideText = mode === 'memory' || mode === 'review';
+  const mode = isChallenge ? 'challenge' : isReview ? 'review' : steps[stepIdx];
+  const hideText = mode === 'memory' || mode === 'review' || mode === 'challenge';
+
+  // XP before the session, to show what it earned (the server awards it).
+  const progressBefore = useRef(null);
+  const [earned, setEarned] = useState(null);
+  useEffect(() => { api.getProgress().then((p) => { progressBefore.current = p; }); }, []);
 
   const [ayahs, setAyahs] = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -223,6 +231,7 @@ export default function RecitationScreen({ T, navigation, route }) {
     }
     const payload = {
       lesson_id: lesson?.id,
+      course_id: challenge?.courseId,
       mode,
       ayahs: ayahs.map((a, i) => ({
         surah_number: a.surah_number,
@@ -239,6 +248,16 @@ export default function RecitationScreen({ T, navigation, route }) {
       const res = await api.submitLearnSession(payload);
       if (!res || res.error) throw new Error(res?.error);
       setSummary(res);
+      const before = progressBefore.current;
+      api.getProgress().then((after) => {
+        if (!after) return;
+        setEarned({
+          xp: before ? after.total_xp - before.total_xp : 0,
+          goalReached: !!before && before.today_xp < before.daily_goal && after.today_xp >= after.daily_goal,
+          streak: after.streak.current,
+        });
+        progressBefore.current = after;
+      });
       if (res.next_reviews?.length) syncReviewReminder(lang);
       Haptics.notificationAsync(res.passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
     } catch (e) {
@@ -290,7 +309,7 @@ export default function RecitationScreen({ T, navigation, route }) {
   if (summary) {
     return (
       <SessionSummary
-        T={T} t={t} summary={summary} mode={mode} lesson={lesson}
+        T={T} t={t} summary={summary} mode={mode} lesson={lesson} earned={earned}
         hasNextStep={!isReview && stepIdx < steps.length - 1}
         onNextStep={nextStep}
         onRetry={restart}
@@ -301,7 +320,7 @@ export default function RecitationScreen({ T, navigation, route }) {
 
   const allDone = ayahs.every((_, i) => results[i]);
   const isLast = idx === ayahs.length - 1;
-  const title = isPractice ? practice.title : isReview ? t('mode_review') : lesson.title;
+  const title = isPractice ? practice.title : isChallenge ? t('path_challenge') : isReview ? t('mode_review') : lesson.title;
 
   return (
     <Page T={T} pad={false} scroll={false}>
@@ -526,7 +545,7 @@ function Stat({ color, label, n, T }) {
   );
 }
 
-function SessionSummary({ T, t, summary, mode, lesson, hasNextStep, onNextStep, onRetry, onBack }) {
+function SessionSummary({ T, t, summary, mode, lesson, earned, hasNextStep, onNextStep, onRetry, onBack }) {
   const pct = Math.round(summary.score * 100);
   const [burst, setBurst] = useState(0);
   useEffect(() => {
@@ -537,7 +556,9 @@ function SessionSummary({ T, t, summary, mode, lesson, hasNextStep, onNextStep, 
     }
   }, []);
   const mastered = summary.lesson_completed && mode === 'memory';
-  const headline = mastered ? t('learn_mastered') : summary.passed ? t('learn_passed') : t('learn_session_done');
+  const headline = mode === 'challenge'
+    ? (summary.passed ? t('path_challenge_passed') : t('path_challenge_failed'))
+    : mastered ? t('learn_mastered') : summary.passed ? t('learn_passed') : t('learn_session_done');
 
   return (
     <Page T={T} scroll={false}>
@@ -553,6 +574,21 @@ function SessionSummary({ T, t, summary, mode, lesson, hasNextStep, onNextStep, 
           <Animated.Text entering={FadeInDown.delay(300)} style={[styles.summarySub, { color: T.muted }]}>
             {fmt(t('learn_keep_practicing'), { p: Math.round((lesson.pass_score || 0.8) * 100) })}
           </Animated.Text>
+        )}
+
+        {earned?.xp > 0 && (
+          <Animated.View entering={ZoomIn.delay(450).springify()} style={styles.earnedRow}>
+            <View style={[styles.earnedChip, { backgroundColor: '#FFF1D6' }]}>
+              <Ionicons name="flash" size={16} color="#E0A019" />
+              <Text style={[styles.earnedText, { color: '#B07A06' }]}>+{earned.xp} XP</Text>
+            </View>
+            {earned.goalReached && (
+              <View style={[styles.earnedChip, { backgroundColor: '#FFE7D1' }]}>
+                <Ionicons name="flame" size={16} color="#FF8A1F" />
+                <Text style={[styles.earnedText, { color: '#C45F07' }]}>{t('path_goal_reached', { n: earned.streak })}</Text>
+              </View>
+            )}
+          </Animated.View>
         )}
 
         {summary.next_reviews?.length > 0 && (
@@ -636,6 +672,9 @@ const styles = StyleSheet.create({
   reviewRow: { flexDirection: 'row', justifyContent: 'space-between' },
   reviewRef: { fontSize: 14, fontWeight: '700' },
   reviewDue: { fontSize: 13 },
+  earnedRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 16 },
+  earnedChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
+  earnedText: { fontSize: 14, fontWeight: '900' },
   summaryBtns: { alignSelf: 'stretch', marginTop: 28, gap: 12 },
   mainBtnWide: { height: 56, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   secondaryBtn: { height: 52, paddingHorizontal: 24, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

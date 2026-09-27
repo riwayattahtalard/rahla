@@ -58,7 +58,7 @@ export default function HomeScreen({ T, navigation }) {
   const { lang, t } = useLanguage();
   const [user, setUser] = useState(null);
   const [prayers, setPrayers] = useState([]);
-  const [journey, setJourney] = useState(null);
+  const [progress, setProgress] = useState(null); // the one streak + daily goal (the Path)
   const [loading, setLoading] = useState(true);
 
 
@@ -129,9 +129,9 @@ export default function HomeScreen({ T, navigation }) {
     } catch (e) {
       console.log('Error computing prayer times:', e);
     } finally {
-      // Also fetch journey for streak info
+      api.getProgress().then(setProgress);
+      // The journey feeds the smart reminders.
       api.getUserJourney().then(data => {
-        setJourney(data);
         if (data && !data.error) {
           NotificationService.scheduleSmartReminders(data, lang);
         }
@@ -172,7 +172,7 @@ export default function HomeScreen({ T, navigation }) {
   ];
 
   const innovations = [
-    { label: t('learn_title'), icon: 'mic', color: '#00897B', route: 'LearnHome' },
+    { label: t('learn_title'), icon: 'mic', color: '#00897B', route: 'Path' },
     { label: t('kids_space'), icon: 'happy', color: '#FF8A3D', route: 'KidsProfiles' },
     { label: t('khatm'), icon: 'calendar', color: '#8D6E63', route: 'Khatm' },
     { label: t('mushaf'), icon: 'book-outline', color: '#5C6BC0', route: 'Mushaf' },
@@ -244,7 +244,7 @@ export default function HomeScreen({ T, navigation }) {
 
         {/* Journey Streak Card */}
         <Reveal index={2} style={[styles.heroWrapper, { marginTop: 12 }]}>
-          <PressableScale onPress={() => navigation.navigate('Journey')} haptic="light">
+          <PressableScale onPress={() => navigation.navigate('Path')} haptic="light">
             <LinearGradient
               colors={[T.accent, T.accentDeep]}
               start={{ x: 0, y: 0 }}
@@ -254,9 +254,14 @@ export default function HomeScreen({ T, navigation }) {
               <View style={styles.journeyInfo}>
                 <Text style={styles.journeyLabel}>{t('spiritual_journey_caps')}</Text>
                 <View style={styles.streakRow}>
-                  <CountUp value={journey?.current_streak || 0} style={styles.journeyStreak} />
+                  <CountUp value={progress?.streak.current || 0} style={styles.journeyStreak} />
                   <Text style={styles.journeyStreak}> {t('day_streak_caps')}</Text>
                 </View>
+                {progress && (
+                  <Text style={styles.journeyGoal}>
+                    {t('streak_today', { xp: progress.today_xp, goal: progress.daily_goal })}
+                  </Text>
+                )}
               </View>
               <Pulse to={1.15} duration={900}>
                 <Ionicons name="flame" size={32} color="#fff" />
@@ -268,7 +273,7 @@ export default function HomeScreen({ T, navigation }) {
 
         {/* Learn Quran entry */}
         <Reveal index={3} style={[styles.heroWrapper, { marginTop: 12 }]}>
-          <PressableScale onPress={() => navigation.navigate('LearnHome')}>
+          <PressableScale onPress={() => navigation.navigate('Path')}>
             <View style={[styles.learnCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
               <View style={[styles.learnIcon, { backgroundColor: T.accent + '22' }]}>
                 <Ionicons name="mic" size={22} color={T.accentDeep} />
@@ -458,6 +463,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
+  journeyGoal: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '700', marginTop: 4 },
   journeyInfo: {
     flex: 1,
   },

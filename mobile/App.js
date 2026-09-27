@@ -41,8 +41,8 @@ import ProfileScreen from './src/screens/ProfileScreen';
 import PlannerScreen from './src/screens/PlannerScreen';
 import AlphabetScreen from './src/screens/AlphabetScreen';
 import AlphabetExerciseScreen from './src/screens/AlphabetExerciseScreen';
-import LearnHomeScreen from './src/screens/learn/LearnHomeScreen';
-import CourseScreen from './src/screens/learn/CourseScreen';
+import PathScreen from './src/screens/path/PathScreen';
+import LeaguesScreen from './src/screens/path/LeaguesScreen';
 import RecitationScreen from './src/screens/learn/RecitationScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
 import MushafScreen from './src/screens/MushafScreen';
@@ -310,11 +310,11 @@ function NavigationRoot() {
                   <Stack.Screen name="KidsProfiles">
                     {(props) => <KidsProfilesScreen {...props} T={T} />}
                   </Stack.Screen>
-                  <Stack.Screen name="LearnHome">
-                    {(props) => <LearnHomeScreen {...props} T={T} />}
+                  <Stack.Screen name="Path">
+                    {(props) => <PathScreen {...props} T={T} />}
                   </Stack.Screen>
-                  <Stack.Screen name="LearnCourse">
-                    {(props) => <CourseScreen {...props} T={T} />}
+                  <Stack.Screen name="Leagues" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}>
+                    {(props) => <LeaguesScreen {...props} T={T} />}
                   </Stack.Screen>
                   <Stack.Screen name="Recitation" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical', gestureEnabled: false }}>
                     {(props) => <RecitationScreen {...props} T={T} />}

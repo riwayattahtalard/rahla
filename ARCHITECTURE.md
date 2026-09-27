@@ -98,6 +98,13 @@ Versioned SQL in `backend/migrations/NNNN_name.sql`, embedded and applied at sta
 - Animations use the kit in `src/components/motion.js` (Reanimated 3; see why not v4 in the project notes).
 - Lint: `npm run lint` must report **0 errors**. Tests: `npm test`.
 
+### The Path (gamification)
+- **XP is awarded only by the server**, in `AnalyticsService.RecordEvent` → `ProgressService.AwardForEvent`. What each activity is worth lives in `domain.XPForEvent`, with daily caps on the sources that could be farmed. A recitation session records a `learn_session` event with its mode, pass status and ayah count.
+- **One daily goal, one streak** (`user_progress`), in the user's timezone. Freezes are earned every 7 streak days, 2 at most. The award runs on the locked progress row, so two events can't both "reach" the goal.
+- **Leagues reward consistency**: 5+ goal days in a week moves you up, 0–1 moves you down. They are rolled over lazily on the next visit, with no cron job. There are no global leaderboards, only circle tables.
+- **The map** (`GET /learn/path`) is built by `domain.BuildPath`: courses become sections, lessons become units, with the steps listen → read → memory. Mastered units carry a strength that fades from the spaced-repetition state. A section challenge (≥ 85% from memory) opens the next section. A mode is ticked only when passed.
+- Mobile: `src/path/` holds pure geometry (tested), the vector league icons, the landscapes and the nodes. `PathScreen` replaces the old Learn home.
+
 ### Kids mode (Noorani Qaida)
 - The curriculum is **generated** by `domain.QaidaCurriculum()` (letters, shapes, harakat, tanween, sukun, madd, words) and served by `GET /kids/curriculum`. Lesson keys (`letters-1`…) are stable and progress rows reference them. Changing the course means changing that function and its tests, never the database.
 - Children have no account: `kid_profiles` belong to the parent, and every `/kids/:id` call goes through `kidOf` (another family's child gives a 404). Lessons unlock in course order, and the server enforces it.
