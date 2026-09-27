@@ -30,7 +30,15 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
         Alert.alert(t('login_failed'), t('invalid_credentials'));
       }
     } catch (error) {
-      Alert.alert(t('login_failed'), t('check_connection'));
+      // A server answer (wrong password, validation…) is not a connection problem.
+      console.warn('login failed:', error?.status, error?.message);
+      if (error?.status === 401 || error?.status === 400) {
+        Alert.alert(t('login_failed'), t('invalid_credentials'));
+      } else if (error?.status) {
+        Alert.alert(t('login_failed'), error.message);
+      } else {
+        Alert.alert(t('login_failed'), t('check_connection'));
+      }
     } finally {
       setLoading(false);
     }

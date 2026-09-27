@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -117,5 +118,23 @@ func TestAdminRevocationIsImmediate(t *testing.T) {
 	user.IsAdmin = false
 	if got := do(); got != fiber.StatusForbidden {
 		t.Fatalf("after revoke: status = %d, want 403 with the same token", got)
+	}
+}
+
+func TestRequestLoggerSeesTheRealErrorStatus(t *testing.T) {
+	calls := 0
+	app := fiber.New(fiber.Config{ErrorHandler: func(c *fiber.Ctx, err error) error {
+		calls++
+		return c.Status(fiber.StatusNotFound).SendString(err.Error())
+	}})
+	app.Use(RequestLogger())
+	app.Get("/x", func(c *fiber.Ctx) error { return errors.New("nope") })
+
+	resp, err := app.Test(httptest.NewRequest("GET", "/x", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != fiber.StatusNotFound || calls != 1 {
+		t.Fatalf("status %d, error handler calls %d: want 404 and one call", resp.StatusCode, calls)
 	}
 }

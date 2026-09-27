@@ -21,6 +21,14 @@ func RequestLogger() fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		start := time.Now()
 		err := c.Next()
+		// Run the error handler now, so the logged status is the one sent to the
+		// client (otherwise every failed request was logged as 200).
+		if err != nil {
+			if herr := c.App().ErrorHandler(c, err); herr != nil {
+				_ = c.SendStatus(fiber.StatusInternalServerError)
+			}
+			err = nil
+		}
 		logger.Info().
 			Str("method", c.Method()).
 			Str("path", c.Path()).
