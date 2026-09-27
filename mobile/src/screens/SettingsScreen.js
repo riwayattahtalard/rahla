@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert, Modal, FlatList, Switch } from 'react-native';
+import KeyboardAware from '../components/KeyboardAware';
 import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { placeFromCity } from '../prayer/settings';
 import Animated, { SlideInDown } from 'react-native-reanimated';
@@ -220,6 +221,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
   const renderSelector = (title, data, onSelect, visible, setVisible) => (
     <Modal visible={visible} animationType="fade" transparent={true}>
+      <KeyboardAware>
       <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
         <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
           <View style={styles.modalHeader}>
@@ -255,6 +257,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           />
         </Animated.View>
       </View>
+      </KeyboardAware>
     </Modal>
   );
 
@@ -519,6 +522,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
       {/* Delete account */}
       <Modal visible={showDelete} animationType="fade" transparent onRequestClose={() => setShowDelete(false)}>
+        <KeyboardAware>
         <View style={[styles.modalOverlay, { backgroundColor: 'rgba(0,0,0,0.55)' }]}>
           <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.modalContent, { backgroundColor: T.page }]}>
             <View style={styles.modalHeader}>
@@ -550,6 +554,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             </Touchable>
           </Animated.View>
         </View>
+        </KeyboardAware>
       </Modal>
 
       {/* Selector Modals */}

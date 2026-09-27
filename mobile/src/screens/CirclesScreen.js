@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Modal, TextInput, ActivityIndicator, Alert, Platform } from 'react-native';
+import KeyboardAware from '../components/KeyboardAware';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
@@ -109,6 +110,7 @@ export default function CirclesScreen({ T, navigation }) {
 
       {/* Action Modal */}
       <Modal visible={modalVisible} transparent animationType="fade">
+        <KeyboardAware>
         <View style={styles.modalOverlay}>
           <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
             <View style={styles.modalHeader}>
@@ -158,6 +160,7 @@ export default function CirclesScreen({ T, navigation }) {
             </Touchable>
           </Animated.View>
         </View>
+        </KeyboardAware>
       </Modal>
     </Page>
   );

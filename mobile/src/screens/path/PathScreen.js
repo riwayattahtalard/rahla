@@ -2,8 +2,8 @@
 // landscape, each surah (unit) a khatam star on a winding trail, and each
 // section ends with a challenge gate. Streak, daily goal, league and quests
 // live in the header so every visit starts with "what do I do now?".
-import React, { useCallback, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, useWindowDimensions, RefreshControl } from 'react-native';
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, useWindowDimensions, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
@@ -15,7 +15,10 @@ import { api } from '../../api';
 import { FONTS } from '../../fonts';
 import LeagueIcon from '../../path/LeagueIcon';
 import Ring from '../../path/Ring';
-import { windingPositions, smoothPath, focusIndex } from '../../path/geometry';
+import {
+  windingPositions, smoothPath, focusIndex, sectionHeight, sectionOffsets, focusOffset,
+  MAP_ROW as ROW, MAP_TOP, MAP_GATE_ROOM as GATE_ROOM, SECTION_BANNER, SECTION_GAP,
+} from '../../path/geometry';
 import { Scenery, sectionTheme } from '../../path/scenery';
 import { UnitNode, ChallengeGate } from '../../path/nodes';
 import { UnitSheet, ChallengeSheet, GoalSheet, StreakSheet, LeagueChangeModal, QuestsCard, EngineSheet, tierKey } from '../../path/sheets';
@@ -23,10 +26,6 @@ import { syncReviewReminder } from '../../learn/reminders';
 import { NotificationService } from '../../notificationService';
 import { updateStreakWidget } from '../../widgets';
 
-const ROW = 124;
-const MAP_TOP = 70;
-const GATE_ROOM = 190;
-const BANNER_HEIGHT = 128;
 
 function deviceTimezone() {
   try {
@@ -37,7 +36,8 @@ function deviceTimezone() {
 }
 
 // ── One section: banner + landscape + winding trail ─────────────────────────
-function Section({ section, index, width, t, lang, onUnit, onChallenge, onLayout }) {
+// Memoised: the map holds ~160 surahs, and opening a sheet must not redraw them.
+const Section = memo(function Section({ section, index, width, t, lang, onUnit, onChallenge }) {
   const theme = sectionTheme(index);
   const units = section.units;
   const points = windingPositions(units.length, { width, rowHeight: ROW, top: MAP_TOP, phase: index * 1.3 });
@@ -51,11 +51,11 @@ function Section({ section, index, width, t, lang, onUnit, onChallenge, onLayout
   const on = section.unlocked ? theme.onAccent : theme.ink;
 
   return (
-    <View onLayout={(e) => onLayout(index, e.nativeEvent.layout.y)} style={{ backgroundColor: theme.bg }}>
+    <View style={{ backgroundColor: theme.bg, height: sectionHeight(units.length) }}>
       <View style={[styles.banner, { backgroundColor: section.unlocked ? theme.accent : theme.locked }]}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.bannerKicker, { color: on }]}>{t('path_section', { n: index + 1 })} · {t(`level_${course.level}`)}</Text>
-          <Text style={[styles.bannerTitle, { color: on }]} numberOfLines={2}>{lang === 'ar' && course.title_ar ? course.title_ar : course.title}</Text>
+          <Text style={[styles.bannerTitle, { color: on }]} numberOfLines={1} adjustsFontSizeToFit>{lang === 'ar' && course.title_ar ? course.title_ar : course.title}</Text>
           {section.unlocked ? (
             <>
               <ProgressBar progress={section.mastered / units.length} color={on} track={on + '4D'} height={6} style={{ marginTop: 10 }} />
@@ -85,7 +85,8 @@ function Section({ section, index, width, t, lang, onUnit, onChallenge, onLayout
             <UnitNode unit={unit} theme={theme} startLabel={unit.steps.some((s) => s.done) ? t('path_continue_caps') : t('path_start_caps')}
               bubbleSide={points[i].x > width / 2 ? 'left' : 'right'} onPress={() => onUnit(unit, index)} />
             <Text style={[styles.nodeLabel, { color: theme.ink }]} numberOfLines={1}>{unit.lesson.surah_name_ar}</Text>
-            <Text style={[styles.nodeSub, { color: theme.muted }]} numberOfLines={1}>{unit.lesson.surah_name_en}</Text>
+            {/* The lesson title carries the verse range when a surah is split (Al-Fatiha 1–4 / 5–7). */}
+            <Text style={[styles.nodeSub, { color: theme.muted }]} numberOfLines={1}>{unit.lesson.title || unit.lesson.surah_name_en}</Text>
           </View>
         ))}
         <View style={[styles.nodeWrap, { left: gate.x - 60, top: gate.y - 50 }]}>
@@ -94,7 +95,7 @@ function Section({ section, index, width, t, lang, onUnit, onChallenge, onLayout
       </View>
     </View>
   );
-}
+});
 
 export default function PathScreen({ T, navigation }) {
   const { t, lang } = useLanguage();
@@ -110,8 +111,8 @@ export default function PathScreen({ T, navigation }) {
   const [streakOpen, setStreakOpen] = useState(false);
   const [leagueChange, setLeagueChange] = useState(0);
   const [engineOpen, setEngineOpen] = useState(false);
-  const scroll = useRef(null);
-  const sectionY = useRef({});
+  const list = useRef(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const scrolled = useRef(false);
   const tzSent = useRef(false);
 
@@ -149,18 +150,27 @@ export default function PathScreen({ T, navigation }) {
     setRefreshing(false);
   };
 
-  // Scroll to where the learner is, once the sections have been laid out.
-  const onSectionLayout = (index, y) => {
-    sectionY.current[index] = y;
-    if (scrolled.current || !path) return;
+  // Section sizes are known in advance, so the list can render lazily and
+  // still jump straight to where the learner is.
+  const unitCounts = useMemo(() => (path?.sections || []).map((s) => s.units.length), [path]);
+  const offsets = useMemo(() => sectionOffsets(unitCounts), [unitCounts]);
+  const getItemLayout = useCallback((_, index) => ({
+    length: sectionHeight(unitCounts[index]), offset: headerHeight + offsets[index], index,
+  }), [unitCounts, offsets, headerHeight]);
+
+  const onHeaderLayout = (e) => {
+    const h = e.nativeEvent.layout.height;
+    setHeaderHeight(h);
+    if (scrolled.current || !path?.sections.length) return;
+    scrolled.current = true;
     const target = path.sections.findIndex((s) => s.unlocked && s.units.some((u) => u.state !== 'mastered'));
     const si = target >= 0 ? target : path.sections.length - 1;
-    if (sectionY.current[si] == null) return;
-    scrolled.current = true;
-    const ui = focusIndex(path.sections[si].units);
-    const y0 = sectionY.current[si] + BANNER_HEIGHT + MAP_TOP + ui * ROW - 260;
-    setTimeout(() => scroll.current?.scrollTo({ y: Math.max(0, y0), animated: true }), 250);
+    const y = focusOffset(unitCounts, si, focusIndex(path.sections[si].units), h);
+    setTimeout(() => list.current?.scrollToOffset({ offset: y, animated: true }), 300);
   };
+
+  const openUnit = useCallback((unit, index) => setUnitSheet({ unit, index }), []);
+  const openChallenge = useCallback((section, index) => setChallengeSheet({ section, index }), []);
 
   const startUnit = (steps) => {
     const lesson = unitSheet.unit.lesson;
@@ -228,49 +238,54 @@ export default function PathScreen({ T, navigation }) {
       {!path ? (
         <ActivityIndicator color={T.accent} style={{ flex: 1 }} />
       ) : (
-        <ScrollView ref={scroll} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 80 }}
-          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.accent} />}>
-          <View style={styles.top}>
-            <Reveal index={0}>
-              <Text style={[styles.title, { color: T.ink }]}>{t('path_title')}</Text>
-              <Text style={[styles.subtitle, { color: T.muted }]}>{t('path_subtitle')}</Text>
-            </Reveal>
-
-            <Reveal index={1} style={styles.actions}>
-              <Touchable haptic disabled={!dueCount} onPress={() => navigation.navigate('Recitation', { reviewItems: review.items })}
-                style={[styles.action, { backgroundColor: dueCount ? '#FF8A1F' : T.surface, borderColor: dueCount ? '#FF8A1F' : T.hairline }]}>
-                <Ionicons name="refresh-circle" size={26} color={dueCount ? '#fff' : T.muted} />
-                <Text style={[styles.actionTitle, { color: dueCount ? '#fff' : T.ink }]}>{t('path_daily_review')}</Text>
-                <Text style={[styles.actionSub, { color: dueCount ? 'rgba(255,255,255,0.9)' : T.muted }]}>
-                  {dueCount ? t('path_due_count', { n: dueCount }) : t('path_nothing_due')}
-                </Text>
-              </Touchable>
-              <Touchable haptic disabled={!mistakes.length} onPress={() => navigation.navigate('Recitation', { reviewItems: mistakes })}
-                style={[styles.action, { backgroundColor: T.surface, borderColor: mistakes.length ? '#E5484D' : T.hairline }]}>
-                <Ionicons name="bandage" size={24} color={mistakes.length ? '#E5484D' : T.muted} />
-                <Text style={[styles.actionTitle, { color: T.ink }]}>{t('path_mistakes')}</Text>
-                <Text style={[styles.actionSub, { color: T.muted }]}>
-                  {mistakes.length ? t('path_mistakes_count', { n: mistakes.length }) : t('path_no_mistakes')}
-                </Text>
-              </Touchable>
-            </Reveal>
-
-            <Reveal index={2}>
-              <QuestsCard quests={progress?.quests} T={T} t={t} onClaim={claimQuest} />
-            </Reveal>
-          </View>
-
-          {path.sections.length === 0 ? (
-            <Text style={[styles.empty, { color: T.muted }]}>{t('path_empty')}</Text>
-          ) : (
-            path.sections.map((section, i) => (
-              <Section key={section.course.id} section={section} index={i} width={width} t={t} lang={lang}
-                onUnit={(unit, index) => setUnitSheet({ unit, index })}
-                onChallenge={(s, index) => setChallengeSheet({ section: s, index })}
-                onLayout={onSectionLayout} />
-            ))
+        <FlatList
+          ref={list}
+          data={path.sections}
+          keyExtractor={(s) => String(s.course.id)}
+          renderItem={({ item, index }) => (
+            <Section section={item} index={index} width={width} t={t} lang={lang} onUnit={openUnit} onChallenge={openChallenge} />
           )}
-        </ScrollView>
+          getItemLayout={getItemLayout}
+          initialNumToRender={1}
+          maxToRenderPerBatch={1}
+          windowSize={3}
+          removeClippedSubviews
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 80 }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.accent} />}
+          ListEmptyComponent={<Text style={[styles.empty, { color: T.muted }]}>{t('path_empty')}</Text>}
+          ListHeaderComponent={
+            <View style={styles.top} onLayout={onHeaderLayout}>
+              <Reveal index={0}>
+                <Text style={[styles.title, { color: T.ink }]}>{t('path_title')}</Text>
+                <Text style={[styles.subtitle, { color: T.muted }]}>{t('path_subtitle')}</Text>
+              </Reveal>
+
+              <Reveal index={1} style={styles.actions}>
+                <Touchable haptic disabled={!dueCount} onPress={() => navigation.navigate('Recitation', { reviewItems: review.items })}
+                  style={[styles.action, { backgroundColor: dueCount ? '#FF8A1F' : T.surface, borderColor: dueCount ? '#FF8A1F' : T.hairline }]}>
+                  <Ionicons name="refresh-circle" size={26} color={dueCount ? '#fff' : T.muted} />
+                  <Text style={[styles.actionTitle, { color: dueCount ? '#fff' : T.ink }]}>{t('path_daily_review')}</Text>
+                  <Text style={[styles.actionSub, { color: dueCount ? 'rgba(255,255,255,0.9)' : T.muted }]}>
+                    {dueCount ? t('path_due_count', { n: dueCount }) : t('path_nothing_due')}
+                  </Text>
+                </Touchable>
+                <Touchable haptic disabled={!mistakes.length} onPress={() => navigation.navigate('Recitation', { reviewItems: mistakes })}
+                  style={[styles.action, { backgroundColor: T.surface, borderColor: mistakes.length ? '#E5484D' : T.hairline }]}>
+                  <Ionicons name="bandage" size={24} color={mistakes.length ? '#E5484D' : T.muted} />
+                  <Text style={[styles.actionTitle, { color: T.ink }]}>{t('path_mistakes')}</Text>
+                  <Text style={[styles.actionSub, { color: T.muted }]}>
+                    {mistakes.length ? t('path_mistakes_count', { n: mistakes.length }) : t('path_no_mistakes')}
+                  </Text>
+                </Touchable>
+              </Reveal>
+
+              <Reveal index={2}>
+                <QuestsCard quests={progress?.quests} T={T} t={t} onClaim={claimQuest} />
+              </Reveal>
+            </View>
+          }
+        />
       )}
 
       {unitSheet && (
@@ -303,7 +318,7 @@ const styles = StyleSheet.create({
   actionTitle: { fontSize: 15, fontWeight: '900', marginTop: 4 },
   actionSub: { fontSize: 12, fontWeight: '600' },
   empty: { textAlign: 'center', padding: 40, fontSize: 15 },
-  banner: { minHeight: BANNER_HEIGHT, marginHorizontal: 16, marginTop: 18, borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  banner: { height: SECTION_BANNER, marginHorizontal: 16, marginTop: SECTION_GAP, borderRadius: 24, padding: 18, flexDirection: 'row', alignItems: 'center', gap: 10 },
   bannerKicker: { opacity: 0.85, fontSize: 11, fontWeight: '900', letterSpacing: 1.4, textTransform: 'uppercase' },
   bannerTitle: { fontSize: 20, fontWeight: '900', marginTop: 4 },
   bannerMeta: { opacity: 0.9, fontSize: 12, fontWeight: '700', marginTop: 6 },

@@ -50,3 +50,13 @@ test('arch path is closed and fits its box', () => {
   const d = archPath(80, 100);
   assert.ok(d.startsWith('M0 100') && d.endsWith('Z'));
 });
+
+test('section heights and offsets add up, focus lands on the unit', async () => {
+  const { sectionHeight, sectionOffsets, focusOffset, SECTION_GAP, SECTION_BANNER, MAP_TOP, MAP_ROW } = await import('../geometry.js');
+  const counts = [5, 10, 3];
+  const off = sectionOffsets(counts);
+  assert.deepEqual(off, [0, sectionHeight(5), sectionHeight(5) + sectionHeight(10)]);
+  const y = focusOffset(counts, 1, 2, 400, 0);
+  assert.equal(y, 400 + sectionHeight(5) + SECTION_GAP + SECTION_BANNER + MAP_TOP + 2 * MAP_ROW);
+  assert.equal(focusOffset(counts, 0, 0, 0, 1000), 0, 'never negative');
+});

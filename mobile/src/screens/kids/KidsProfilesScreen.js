@@ -2,6 +2,7 @@
 // button that hands the phone over to a child.
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Modal, Alert, ActivityIndicator } from 'react-native';
+import KeyboardAware from '../../components/KeyboardAware';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { Page } from '../../theme';
@@ -128,6 +129,7 @@ export default function KidsProfilesScreen({ T, navigation }) {
       </ScrollView>
 
       <Modal visible={!!editing} transparent animationType="slide" onRequestClose={() => setEditing(null)}>
+        <KeyboardAware>
         <View style={styles.backdrop}>
           <View style={[styles.sheet, { backgroundColor: T.page }]}>
             <Text style={[styles.sheetTitle, { color: T.ink }]}>{editing?.id ? t('kids_edit') : t('kids_add')}</Text>
@@ -163,6 +165,7 @@ export default function KidsProfilesScreen({ T, navigation }) {
             </View>
           </View>
         </View>
+        </KeyboardAware>
       </Modal>
     </Page>
   );

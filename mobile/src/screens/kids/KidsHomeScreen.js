@@ -5,6 +5,7 @@ import { View, Text, StyleSheet, ScrollView, ActivityIndicator, BackHandler } fr
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import { Touchable, Pulse, Reveal } from '../../components/motion';
 import { useLanguage } from '../../context/LanguageContext';
 import { useKidsMode } from '../../kids/KidsModeContext';
@@ -45,6 +46,8 @@ export default function KidsHomeScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.page} edges={['top']}>
+      {/* Dark icons: the kids space is light whatever the app theme. */}
+      <StatusBar style="dark" />
       <View style={styles.topBar}>
         <Text style={styles.avatar}>{AVATARS[activeKid.avatar] || '🙂'}</Text>
         <Text style={styles.kidName} numberOfLines={1}>{activeKid.name}</Text>

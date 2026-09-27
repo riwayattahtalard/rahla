@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, Modal, TextInput, Alert } from 'react-native';
+import KeyboardAware from '../components/KeyboardAware';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Touchable, Reveal, ProgressBar, CountUp, Pulse } from '../components/motion';
@@ -295,6 +296,7 @@ export default function JourneyScreen({ T, navigation }) {
 
       {/* Goal Setting Modal */}
       <Modal visible={showGoalModal} transparent animationType="fade">
+        <KeyboardAware>
         <View style={styles.modalOverlay}>
            <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
               <View style={styles.modalHeader}>
@@ -343,6 +345,7 @@ export default function JourneyScreen({ T, navigation }) {
               </Touchable>
            </Animated.View>
         </View>
+        </KeyboardAware>
       </Modal>
     </Page>
 

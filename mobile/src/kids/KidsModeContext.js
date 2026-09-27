@@ -9,7 +9,7 @@ const STORAGE_KEY = 'kidsModeKid';
 const KidsModeContext = createContext({ activeKid: null, ready: false, enterKidsMode: async () => {}, exitKidsMode: async () => {} });
 
 export function KidsModeProvider({ children }) {
-  const { isAuthed } = useAuth();
+  const { isAuthed, loading: authLoading } = useAuth();
   const [activeKid, setActiveKid] = useState(null);
   const [ready, setReady] = useState(false);
 
@@ -25,10 +25,12 @@ export function KidsModeProvider({ children }) {
     await SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => {});
   }, []);
 
-  // Kids mode belongs to the signed-in parent: signing out ends it.
+  // Kids mode belongs to the signed-in parent: signing out ends it. Wait for the
+  // sign-in state to load first: at start-up isAuthed is briefly false, and
+  // exiting then let a child leave kids mode just by restarting the app.
   useEffect(() => {
-    if (ready && !isAuthed && activeKid) exitKidsMode();
-  }, [ready, isAuthed, activeKid, exitKidsMode]);
+    if (ready && !authLoading && !isAuthed && activeKid) exitKidsMode();
+  }, [ready, authLoading, isAuthed, activeKid, exitKidsMode]);
 
   const enterKidsMode = useCallback(async (kid) => {
     const session = { id: kid.id, name: kid.name, avatar: kid.avatar };

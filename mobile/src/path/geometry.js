@@ -63,3 +63,31 @@ export function focusIndex(units) {
   const open = units.findIndex((u) => u.state !== 'mastered');
   return open >= 0 ? open : units.length - 1;
 }
+
+// ── Map layout (the Path screen renders sections lazily, so it needs their
+// heights before they are drawn) ─────────────────────────────────────────────
+export const MAP_ROW = 146;          // vertical distance between two surahs (node + two label lines)
+export const MAP_TOP = 70;           // room above the first surah
+export const MAP_GATE_ROOM = 190;    // room for the challenge gate
+export const SECTION_BANNER = 176;   // fixed banner height
+export const SECTION_GAP = 18;       // space above each banner
+
+/** Full height of a section with `units` surahs (gap + banner + map). */
+export const sectionHeight = (units) => SECTION_GAP + SECTION_BANNER + MAP_TOP + units * MAP_ROW + MAP_GATE_ROOM;
+
+/** Offsets of each section from the top of the list of sections. */
+export function sectionOffsets(unitCounts) {
+  const offsets = [];
+  let y = 0;
+  for (const n of unitCounts) {
+    offsets.push(y);
+    y += sectionHeight(n);
+  }
+  return offsets;
+}
+
+/** Scroll position that shows unit `ui` of section `si` a third down the screen. */
+export function focusOffset(unitCounts, si, ui, headerHeight, screenPad = 260) {
+  const top = headerHeight + sectionOffsets(unitCounts)[si] + SECTION_GAP + SECTION_BANNER + MAP_TOP + ui * MAP_ROW;
+  return Math.max(0, top - screenPad);
+}

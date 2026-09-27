@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Modal, ScrollView, TextInput, ActivityIndicator, Alert } from 'react-native';
+import KeyboardAware from './KeyboardAware';
 import { useFocusEffect } from '@react-navigation/native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
@@ -131,6 +132,7 @@ function AssignSheet({ T, t, circleId, onClose, onDone }) {
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onClose}>
+      <KeyboardAware>
       <Touchable activeOpacity={1} style={styles.overlay} onPress={onClose}>
         <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.sheet, { backgroundColor: T.page }]}>
           <Touchable activeOpacity={1} onPress={() => {}}>
@@ -186,6 +188,7 @@ function AssignSheet({ T, t, circleId, onClose, onDone }) {
           </Touchable>
         </Animated.View>
       </Touchable>
+      </KeyboardAware>
     </Modal>
   );
 }

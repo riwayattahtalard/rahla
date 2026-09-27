@@ -49,7 +49,7 @@ export default function LeaguesScreen({ T, navigation }) {
               <Text style={[styles.heroTitle, { color: T.ink }]}>{t(`league_${LEAGUES[tier].key}`)}</Text>
               <View style={[styles.weekBox, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                 <View style={styles.rowBetween}>
-                  <Text style={[styles.weekLabel, { color: T.ink }]}>{t('league_week_days', { n: daysMet })}</Text>
+                  <Text style={[styles.weekLabel, { color: T.ink }]}>{daysMet === 1 ? t('league_week_day_one') : t('league_week_days', { n: daysMet })}</Text>
                   <Text style={[styles.weekLabel, { color: T.accent }]}>{daysMet}/7</Text>
                 </View>
                 <View style={styles.dots}>

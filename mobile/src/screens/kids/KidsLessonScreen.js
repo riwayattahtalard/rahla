@@ -4,6 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import Animated, { ZoomIn, FadeIn, FadeOut } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Ionicons } from '@expo/vector-icons';
@@ -280,6 +281,8 @@ export default function KidsLessonScreen({ navigation, route }) {
 
   return (
     <SafeAreaView style={styles.page}>
+      {/* Dark icons: the kids space is light whatever the app theme. */}
+      <StatusBar style="dark" />
       <View style={styles.top}>
         <Touchable onPress={() => navigation.goBack()} style={styles.close}>
           <Ionicons name="close" size={28} color={KID.muted} />

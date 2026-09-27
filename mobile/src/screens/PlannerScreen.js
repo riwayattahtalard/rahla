@@ -1,5 +1,6 @@
 import React, { useState, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, Modal, TextInput, ActivityIndicator } from 'react-native';
+import KeyboardAware from '../components/KeyboardAware';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
@@ -118,6 +119,7 @@ export default function PlannerScreen({ T, navigation }) {
       )}
 
       <Modal visible={modalVisible} animationType="fade" transparent>
+        <KeyboardAware>
         <View style={styles.modalOverlay}>
           <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.surface }]}>
             <Text style={[styles.modalTitle, { color: T.ink }]}>{t('new_habit')}</Text>
@@ -156,6 +158,7 @@ export default function PlannerScreen({ T, navigation }) {
             </View>
           </Animated.View>
         </View>
+        </KeyboardAware>
       </Modal>
     </Page>
   );
