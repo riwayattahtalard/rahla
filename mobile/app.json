@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "Rahla",
-    "slug": "quran",
+    "slug": "rahla",
+    "scheme": "rahla",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -13,20 +14,43 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.safraououssema.quarn2"
+      "bundleIdentifier": "app.rahla"
     },
     "android": {
-      "package": "com.safraououssema.quarn2",
+      "package": "app.rahla",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#113123"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.ACTIVITY_RECOGNITION",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
       "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Rahla uses your location on the device to calculate prayer times and the Qibla direction.",
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Rahla uses the camera only for the AR Qibla view; no image is recorded.",
+          "recordAudioAndroid": false
+        }
+      ],
       [
         "expo-speech-recognition",
         {
@@ -87,7 +111,8 @@
             }
           ]
         }
-      ]
+      ],
+      "./plugins/withoutLocationService"
     ],
     "newArchEnabled": false
   }

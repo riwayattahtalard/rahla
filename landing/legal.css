@@ -1,0 +1,24 @@
+/* Legal pages: plain reading layout in the landing's palette. */
+:root { --night: #04140F; --gold: #E2B458; --fg: #EFE7D6; --muted: rgba(239,231,214,.68); --line: rgba(239,231,214,.14); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--night); color: var(--fg); font: 16px/1.7 'Manrope', 'IBM Plex Sans Arabic', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+[dir="rtl"] body { font-family: 'IBM Plex Sans Arabic', 'Manrope', system-ui, sans-serif; }
+a { color: var(--gold); }
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 700; }
+.brand img { border-radius: 8px; }
+.lang { display: flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.lang button { font: 700 12px/1 inherit; color: var(--fg); background: none; border: 0; padding: 7px 11px; border-radius: 999px; opacity: .6; cursor: pointer; }
+.lang button.on { background: var(--gold); color: var(--night); opacity: 1; }
+main { max-width: 760px; margin: 0 auto; padding: 56px 16px 80px; }
+h1 { font: 400 clamp(38px, 6vw, 60px)/1.05 'Instrument Serif', 'Amiri', serif; margin-bottom: 18px; }
+[dir="rtl"] h1 { font-family: 'Amiri', serif; font-weight: 700; line-height: 1.4; }
+.intro { color: var(--muted); font-size: 18px; margin-bottom: 36px; }
+section { padding: 22px 0; border-top: 1px solid var(--line); }
+h2 { font-size: 17px; margin-bottom: 6px; }
+section p, ol { color: var(--muted); }
+ol { padding-inline-start: 22px; }
+.mail { margin-top: 10px; font-weight: 700; }
+.meta { margin-top: 28px; font-size: 14px; color: var(--muted); }
+.back { display: inline-block; margin: 0 16px; font-size: 14px; }
+footer { text-align: center; padding: 0 16px 40px; }

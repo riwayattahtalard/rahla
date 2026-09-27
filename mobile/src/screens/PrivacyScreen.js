@@ -19,8 +19,8 @@ const POLICY = {
     intro: 'Rahla is an app for reading, listening to and learning the Quran. This page explains which data it uses, why, and how to delete it.',
     sections: [
       ['Your account', 'Email address, name and password (stored only as a secure hash). Used to sign you in and to send password-reset emails through our email provider (Mailtrap).'],
-      ['Your practice', 'Reading progress, bookmarks, favourites, dhikr counts, streaks, goals, habits, and your Quran recitation results (score per word and the text recognised). Used to show your progress, schedule reviews and power the Journey, Garden and Circles features.'],
-      ['Microphone', 'Only while you press the microphone in a learning exercise. Speech is turned into text by your phone\'s speech recognition service (Apple or Google), which may process audio on their servers under their own privacy policies. The app does not record or upload your audio; only the recognised text and its score are saved.'],
+      ['Your practice', 'Reading progress, bookmarks, favourites, dhikr counts, streaks, goals, habits, and your Quran recitation results (score per word and the text recognised). Used to show your progress, schedule reviews and power the Path (XP, streak, quests, leagues), the Garden and Circles.'],
+      ['Microphone', 'Only while you press the microphone in a learning exercise. Your recitation is turned into text by our own speech-recognition server (a Quran model we host ourselves) or, when it is unavailable, by your phone\'s speech service (Google or Apple), which may process audio under its own privacy policy. On our server the recording is transcribed in memory and discarded at once: it is never stored or listened to. Only the recognised text and its score are saved.'],
       ['Location', 'Your location is used on the device only: prayer times and the Qibla direction are calculated on your phone, and your coordinates are never sent to our server. The city and country shown in your profile are saved to your account. The "Ummah Pulse" shares your country anonymously.'],
       ['Camera', 'Used only for the AR Qibla view, on the device. No image is recorded or sent.'],
       ['Circles', 'If you join a circle, its members can see your name, your activity in the circle and your reflections.'],
@@ -39,8 +39,8 @@ const POLICY = {
     intro: 'Rahla est une application pour lire, écouter et apprendre le Coran. Cette page explique quelles données elle utilise, pourquoi, et comment les supprimer.',
     sections: [
       ['Votre compte', 'Adresse e-mail, nom et mot de passe (conservé uniquement sous forme de hachage sécurisé). Utilisés pour vous connecter et pour envoyer les e-mails de réinitialisation du mot de passe via notre prestataire d\'e-mail (Mailtrap).'],
-      ['Votre pratique', 'Progression de lecture, signets, favoris, compteurs de dhikr, séries, objectifs, habitudes, et résultats de vos récitations du Coran (score par mot et texte reconnu). Utilisés pour afficher votre progression, planifier les révisions et faire fonctionner le Parcours, le Jardin et les Cercles.'],
-      ['Micro', 'Uniquement quand vous appuyez sur le micro dans un exercice. La parole est transformée en texte par le service de reconnaissance vocale de votre téléphone (Apple ou Google), qui peut traiter l\'audio sur ses serveurs selon sa propre politique de confidentialité. L\'application n\'enregistre ni n\'envoie votre voix : seuls le texte reconnu et son score sont conservés.'],
+      ['Votre pratique', 'Progression de lecture, signets, favoris, compteurs de dhikr, séries, objectifs, habitudes, et résultats de vos récitations du Coran (score par mot et texte reconnu). Utilisés pour afficher votre progression, planifier les révisions et faire fonctionner le Chemin (XP, série, quêtes, ligues), le Jardin et les Cercles.'],
+      ['Micro', 'Uniquement quand vous appuyez sur le micro dans un exercice. Votre récitation est transformée en texte par notre propre serveur de reconnaissance vocale (un modèle coranique que nous hébergeons nous-mêmes) ou, s\'il est indisponible, par le service vocal de votre téléphone (Google ou Apple), qui peut traiter l\'audio selon sa propre politique de confidentialité. Sur notre serveur, l\'enregistrement est transcrit en mémoire puis effacé aussitôt : il n\'est jamais conservé ni écouté. Seuls le texte reconnu et son score sont conservés.'],
       ['Localisation', 'Votre position est utilisée uniquement sur le téléphone : les horaires de prière et la direction de la Qibla y sont calculés, et vos coordonnées ne sont jamais envoyées à notre serveur. La ville et le pays de votre profil sont enregistrés dans votre compte. Le « Pouls de l\'Oumma » partage votre pays de façon anonyme.'],
       ['Caméra', 'Utilisée uniquement pour la Qibla en réalité augmentée, sur le téléphone. Aucune image n\'est enregistrée ni envoyée.'],
       ['Cercles', 'Si vous rejoignez un cercle, ses membres voient votre nom, votre activité dans le cercle et vos réflexions.'],
@@ -54,11 +54,32 @@ const POLICY = {
     contact: 'Contact',
     updated: 'Dernière mise à jour',
   },
+  ar: {
+    title: 'سياسة الخصوصية',
+    intro: 'رحلة تطبيق لقراءة القرآن والاستماع إليه وتعلّمه. توضّح هذه الصفحة البيانات التي يستخدمها، ولماذا، وكيف تحذفها.',
+    sections: [
+      ['حسابك', 'البريد الإلكتروني والاسم وكلمة المرور (تُحفظ فقط بصيغة مُعمّاة آمنة). تُستخدم لتسجيل دخولك ولإرسال رسائل إعادة تعيين كلمة المرور عبر مزوّد البريد لدينا (Mailtrap).'],
+      ['ممارستك', 'تقدّم القراءة، والعلامات، والمفضلة، وعدّادات الذكر، والسلاسل، والأهداف، والعادات، ونتائج تلاواتك (درجة كل كلمة والنص المتعرَّف عليه). تُستخدم لعرض تقدّمك، وجدولة المراجعات، وتشغيل الطريق (النقاط، السلسلة، المهام، الدوريات) والحديقة والحلقات.'],
+      ['الميكروفون', 'فقط عندما تضغط على الميكروفون في تمرين. تُحوَّل تلاوتك إلى نص عبر خادم التعرّف على الكلام الخاص بنا (نموذج قرآني نستضيفه بأنفسنا)، أو عند تعذّره عبر خدمة الكلام في هاتفك (Google أو Apple) التي قد تعالج الصوت وفق سياسة الخصوصية الخاصة بها. على خادمنا يُحوَّل التسجيل إلى نص في الذاكرة ثم يُحذف فورًا: لا يُخزَّن ولا يُستمع إليه أبدًا. لا يُحفظ إلا النص المتعرَّف عليه ودرجته.'],
+      ['الموقع', 'يُستخدم موقعك على الهاتف فقط: تُحسب مواقيت الصلاة واتجاه القبلة على جهازك، ولا تُرسل إحداثياتك إلى خادمنا أبدًا. تُحفظ المدينة والبلد الظاهران في ملفك الشخصي في حسابك. ويشارك «نبض الأمة» بلدك دون الكشف عن هويتك.'],
+      ['الكاميرا', 'تُستخدم فقط لعرض القبلة بالواقع المعزّز، على الجهاز. لا تُسجَّل أي صورة ولا تُرسل.'],
+      ['الحلقات', 'إذا انضممت إلى حلقة، يرى أعضاؤها اسمك ونشاطك فيها وتأملاتك.'],
+      ['الإشعارات', 'تُجدوَل تذكيرات الصلاة والمراجعة محليًا على هاتفك.'],
+      ['تقارير الأخطاء', 'عند حدوث خطأ، يرسل التطبيق إلى خادمنا رسالة الخطأ، ومكان حدوثه في الشيفرة، وإصدار التطبيق، وإصدار نظام الهاتف — مرتبطةً بحسابك إن كنت مسجّل الدخول — لكي نصلحه. لا لقطات شاشة ولا محتوى شخصي.'],
+      ['ما لا نفعله', 'لا إعلانات، ولا بيع أو مشاركة للبيانات مع المعلنين، ولا تتبّع من أطراف ثالثة.'],
+      ['الأطفال (وضع الأطفال)', 'ليس للأطفال حسابات. يمكن للوالد إنشاء ما يصل إلى ستة ملفات أطفال في حسابه: اسم أول، وصورة حيوان، ودروس القاعدة ونجوم الطفل. لا يُطلب من الطفل شيء آخر، ولا توجد في مساحة الأطفال أي ميزة اجتماعية، ولا يُخرج منها إلا بسؤال الوالدين. تُحذف الملفات مع حساب الوالد، أو واحدًا تلو الآخر من مساحة الأطفال.'],
+      ['نسخة من بياناتك', 'الإعدادات ← تصدير بياناتي يمنحك ملفًا (JSON) فيه كل ما يحفظه الخادم عنك وعن ملفات أطفالك، يمكنك الاحتفاظ به أو نقله.'],
+      ['حذف بياناتك', 'الإعدادات ← حذف حسابي يحذف حسابك وكل البيانات المرتبطة به نهائيًا. تنتقل الحلقات التي تملكها إلى عضو آخر، أو تُحذف إن كنت وحدك فيها.'],
+    ],
+    contact: 'التواصل',
+    updated: 'آخر تحديث',
+  },
 };
 
 export default function PrivacyScreen({ T, navigation }) {
   const { lang } = useLanguage();
   const p = POLICY[lang] || POLICY.en;
+  const rtl = lang === 'ar' ? { textAlign: 'right', writingDirection: 'rtl' } : null;
 
   return (
     <Page T={T} pad={false} scroll={false}>
@@ -68,16 +89,13 @@ export default function PrivacyScreen({ T, navigation }) {
         </Touchable>
         <Reveal index={0}>
           <Ionicons name="shield-checkmark" size={34} color={T.accent} style={{ marginTop: 18 }} />
-          <Text style={[styles.title, { color: T.ink }]}>{p.title}</Text>
-          {lang === 'ar' && (
-            <Text style={[styles.note, { color: T.muted }]}>النص العربي قيد الترجمة — English version below.</Text>
-          )}
-          <Text style={[styles.intro, { color: T.muted }]}>{p.intro}</Text>
+          <Text style={[styles.title, { color: T.ink }, rtl && { fontFamily: FONTS.arabic }, rtl]}>{p.title}</Text>
+          <Text style={[styles.intro, { color: T.muted }, rtl]}>{p.intro}</Text>
         </Reveal>
         {p.sections.map(([heading, text], i) => (
           <Reveal key={heading} index={i + 1} delay={40} style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-            <Text style={[styles.heading, { color: T.ink }]}>{heading}</Text>
-            <Text style={[styles.text, { color: T.muted }]}>{text}</Text>
+            <Text style={[styles.heading, { color: T.ink }, rtl]}>{heading}</Text>
+            <Text style={[styles.text, { color: T.muted }, rtl]}>{text}</Text>
           </Reveal>
         ))}
         {!!PRIVACY_CONTACT && (
@@ -93,7 +111,6 @@ const styles = StyleSheet.create({
   body: { padding: 22, paddingBottom: 60 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 30, fontFamily: FONTS.serifItalic, marginTop: 8 },
-  note: { fontSize: 13, marginTop: 6 },
   intro: { fontSize: 15, lineHeight: 22, marginTop: 10, marginBottom: 8 },
   card: { borderRadius: 18, borderWidth: 1, padding: 16, marginTop: 12 },
   heading: { fontSize: 15, fontWeight: '700', marginBottom: 6 },

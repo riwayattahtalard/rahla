@@ -435,3 +435,4 @@ img { display: block; }
 .rm .manifesto-text .mw { opacity: 1; }
 .bubbles { --k: 1.35; }
 @media (max-width: 900px) { .bubbles { --k: 1; } }
+.footer-links { display: flex; gap: 20px; flex-wrap: wrap; }

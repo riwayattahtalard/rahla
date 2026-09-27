@@ -47,7 +47,7 @@ window.RAHLA_I18N = {
     final_body: 'Rahla arrive bientôt sur Android. Gratuit, sans publicité, en français, en anglais et en arabe.',
     final_cta: 'Bientôt sur Google Play',
     footer_note: 'Fait avec soin, pour la Oumma.',
-    footer_top: 'Retour en haut',
+    footer_top: 'Retour en haut', footer_privacy: 'Confidentialité', footer_delete: 'Supprimer mon compte',
   },
   en: {
     meta_title: 'Rahla — your journey through the Quran',
@@ -95,7 +95,7 @@ window.RAHLA_I18N = {
     final_body: 'Rahla is coming soon to Android. Free, ad-free, in English, French and Arabic.',
     final_cta: 'Soon on Google Play',
     footer_note: 'Made with care, for the Ummah.',
-    footer_top: 'Back to top',
+    footer_top: 'Back to top', footer_privacy: 'Privacy', footer_delete: 'Delete my account',
   },
   ar: {
     meta_title: 'رحلة — رحلتك مع القرآن',
@@ -143,6 +143,6 @@ window.RAHLA_I18N = {
     final_body: 'رحلة قريبًا على أندرويد. مجانية، بلا إعلانات، بالعربية والفرنسية والإنجليزية.',
     final_cta: 'قريبًا على Google Play',
     footer_note: 'صُنع بعناية، للأمّة.',
-    footer_top: 'إلى الأعلى',
+    footer_top: 'إلى الأعلى', footer_privacy: 'الخصوصية', footer_delete: 'حذف حسابي',
   },
 };

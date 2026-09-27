@@ -181,7 +181,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     setExporting(true);
     try {
       const data = await api.exportMyData();
-      const uri = `${FileSystem.cacheDirectory}quarn-data-${new Date().toISOString().slice(0, 10)}.json`;
+      const uri = `${FileSystem.cacheDirectory}rahla-data-${new Date().toISOString().slice(0, 10)}.json`;
       await FileSystem.writeAsStringAsync(uri, JSON.stringify(data, null, 2));
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: 'application/json', dialogTitle: t('export_data') });
