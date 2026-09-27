@@ -129,7 +129,10 @@ export default function HomeScreen({ T, navigation }) {
     } catch (e) {
       console.log('Error computing prayer times:', e);
     } finally {
-      api.getProgress().then(setProgress);
+      api.getProgress().then((p) => {
+        setProgress(p);
+        NotificationService.scheduleStreakGuard(p, lang).catch(() => {});
+      });
       // The journey feeds the smart reminders.
       api.getUserJourney().then(data => {
         if (data && !data.error) {

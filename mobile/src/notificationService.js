@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { streakReminderPlan } from './path/reminder';
 
 // Which reminders the user wants (chosen at sign-up, editable in Settings).
 const PREFS_KEY = 'reminderPrefs';
@@ -56,6 +57,21 @@ const SMART_COPY = {
   }
 };
 
+const STREAK_COPY = {
+  en: {
+    danger: ['Your streak is in danger 🔥', (n, left) => `${n} days in a row! ${left} XP left to reach today's goal — one short session is enough.`],
+    goal: ['Your daily goal is waiting ✨', (n, left) => `${left} XP to go today. A few verses and your streak begins.`],
+  },
+  fr: {
+    danger: ['Ta série est en danger 🔥', (n, left) => `${n} jours d'affilée ! Encore ${left} XP pour l'objectif du jour — une courte séance suffit.`],
+    goal: ["Ton objectif du jour t'attend ✨", (n, left) => `Encore ${left} XP aujourd'hui. Quelques versets et ta série commence.`],
+  },
+  ar: {
+    danger: ['سلسلتك في خطر 🔥', (n, left) => `${n} أيام متتالية! بقي ${left} نقطة لهدف اليوم — جلسة قصيرة تكفي.`],
+    goal: ['هدفك اليومي بانتظارك ✨', (n, left) => `بقي ${left} نقطة اليوم. آيات قليلة وتبدأ سلسلتك.`],
+  },
+};
+
 const REVIEW_COPY = {
   en: { title: 'Time to review 📖', body: (n) => `${n > 1 ? `${n} verses are` : 'A verse is'} waiting for review. A few minutes keep them in your heart.` },
   fr: { title: 'C\'est l\'heure de réviser 📖', body: (n) => `${n > 1 ? `${n} versets vous attendent` : 'Un verset vous attend'}. Quelques minutes suffisent pour les ancrer.` },
@@ -67,7 +83,8 @@ const REVIEW_COPY = {
 // others (the old code cancelled *everything* whenever prayers were rescheduled).
 const ID = {
   prayer: (name) => `prayer-${name}`,
-  streak: 'smart-streak',
+  streak: 'smart-streak', // legacy daily reminder, replaced by streakGuard
+  streakGuard: 'streak-guard',
   circle: 'smart-circle',
   review: 'learn-review',
 };
@@ -144,20 +161,12 @@ export const NotificationService = {
 
   scheduleSmartReminders: async (journeyData, lang = 'en') => {
     const copy = SMART_COPY[lang] || SMART_COPY.en;
-    const { current_streak } = journeyData;
 
-    // 1. Streak Reminder (daily at 8 PM)
-    await Notifications.scheduleNotificationAsync({
-      identifier: ID.streak,
-      content: {
-        title: copy.streak_title,
-        body: copy.streak_body(current_streak),
-        data: { type: 'streak' },
-      },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: 20, minute: 0 },
-    });
+    // The old "daily at 8 PM whatever happens" streak reminder is replaced by
+    // scheduleStreakGuard (only when the goal isn't met): remove it from devices.
+    await Notifications.cancelScheduledNotificationAsync(ID.streak).catch(() => {});
 
-    // 2. Circle Prompt (every 3 days). Without an explicit `type` the old
+    // Circle prompt (every 3 days). Without an explicit `type` the old
     // trigger was treated as "deliver now", firing on every Home screen visit.
     await Notifications.scheduleNotificationAsync({
       identifier: ID.circle,
@@ -171,6 +180,25 @@ export const NotificationService = {
         seconds: 60 * 60 * 24 * 3,
         repeats: true,
       },
+    });
+  },
+
+  /**
+   * "Streak in danger": one reminder in the evening while today's goal isn't met
+   * (see path/reminder.js). Refreshed whenever progress is loaded.
+   */
+  scheduleStreakGuard: async (progress, lang = 'en') => {
+    await Notifications.cancelScheduledNotificationAsync(ID.streakGuard).catch(() => {});
+    const plan = streakReminderPlan(progress);
+    if (!plan) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const copy = (STREAK_COPY[lang] || STREAK_COPY.en)[plan.kind];
+    const metToday = progress.today_xp >= progress.daily_goal;
+    const left = metToday ? progress.daily_goal : progress.daily_goal - progress.today_xp;
+    await Notifications.scheduleNotificationAsync({
+      identifier: ID.streakGuard,
+      content: { title: copy[0], body: copy[1](progress.streak.current, left), data: { type: 'streak' } },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: plan.when },
     });
   },
 

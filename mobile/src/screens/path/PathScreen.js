@@ -20,6 +20,7 @@ import { Scenery, sectionTheme } from '../../path/scenery';
 import { UnitNode, ChallengeGate } from '../../path/nodes';
 import { UnitSheet, ChallengeSheet, GoalSheet, StreakSheet, LeagueChangeModal, QuestsCard, EngineSheet, tierKey } from '../../path/sheets';
 import { syncReviewReminder } from '../../learn/reminders';
+import { NotificationService } from '../../notificationService';
 
 const ROW = 124;
 const MAP_TOP = 70;
@@ -122,6 +123,7 @@ export default function PathScreen({ T, navigation }) {
     const [p, prog, rq, mk] = await Promise.all([api.getLearnPath(), api.getProgress(), api.getReviewQueue(20), api.getMistakes(10)]);
     setPath(p || { sections: [], due_total: 0 });
     setProgress(prog);
+    NotificationService.scheduleStreakGuard(prog, lang).catch(() => {});
     setReview(rq);
     if (rq && !rq.error) syncReviewReminder(lang, rq);
     setMistakes(mk);

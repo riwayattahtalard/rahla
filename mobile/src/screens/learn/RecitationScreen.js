@@ -9,6 +9,7 @@ import { Touchable, ProgressBar, Pulse, CountUp, Burst, Feedback } from '../../c
 import { useLanguage } from '../../context/LanguageContext';
 import { useAudio } from '../../context/AudioContext';
 import { api } from '../../api';
+import { NotificationService } from '../../notificationService';
 import { alignRecitation } from '../../learn/alignment';
 import { getRecitationEngine, resolveRecitationEngine } from '../../learn/engine';
 import { resolveSurahAudioUrl, reciterOffset, playSegment } from '../../learn/audio';
@@ -257,6 +258,7 @@ export default function RecitationScreen({ T, navigation, route }) {
           streak: after.streak.current,
         });
         progressBefore.current = after;
+        NotificationService.scheduleStreakGuard(after, lang).catch(() => {});
       });
       if (res.next_reviews?.length) syncReviewReminder(lang);
       Haptics.notificationAsync(res.passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning).catch(() => {});
