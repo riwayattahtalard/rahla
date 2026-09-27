@@ -192,10 +192,10 @@ function MainTabs({ T, themeKey, setThemeKey }) {
       <Tab.Screen name="Tasbih" options={{ tabBarLabel: t('tasbih') }}>
         {(props) => <TasbihScreen {...props} T={T} />}
       </Tab.Screen>
-      <Tab.Screen name="Planner" options={{ tabBarLabel: 'Planner' }}>
+      <Tab.Screen name="Planner" options={{ tabBarLabel: t('planner') }}>
         {(props) => <PlannerScreen {...props} T={T} />}
       </Tab.Screen>
-      <Tab.Screen name="Settings" options={{ tabBarLabel: 'Settings' }}>
+      <Tab.Screen name="Settings" options={{ tabBarLabel: t('settings') }}>
         {() => <MoreStack T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={(val) => !val && logout()} />}
       </Tab.Screen>
     </Tab.Navigator>

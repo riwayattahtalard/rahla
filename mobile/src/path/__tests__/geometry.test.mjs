@@ -60,3 +60,16 @@ test('section heights and offsets add up, focus lands on the unit', async () => 
   assert.equal(y, 400 + sectionHeight(5) + SECTION_GAP + SECTION_BANNER + MAP_TOP + 2 * MAP_ROW);
   assert.equal(focusOffset(counts, 0, 0, 0, 1000), 0, 'never negative');
 });
+
+test('focusTarget: the Path opens on work to do, never on a locked section', async () => {
+  const { focusTarget } = await import('../geometry.js');
+  const u = (...states) => states.map((state) => ({ state }));
+  const done = { unlocked: true, units: u('mastered', 'mastered'), challenge: { state: 'passed' } };
+  const locked = { unlocked: false, units: u('locked', 'locked'), challenge: { state: 'locked' } };
+  // a surah in progress
+  assert.deepEqual(focusTarget([done, { unlocked: true, units: u('mastered', 'active', 'locked'), challenge: { state: 'locked' } }, locked]), { si: 1, ui: 1 });
+  // every surah mastered but the challenge not passed yet: the gate
+  assert.deepEqual(focusTarget([{ unlocked: true, units: u('mastered', 'mastered'), challenge: { state: 'available' } }, locked, locked]), { si: 0, ui: 2 });
+  // everything unlocked is finished: the last unlocked section, not the end of the map
+  assert.deepEqual(focusTarget([done, done, locked]), { si: 1, ui: 1 });
+});

@@ -1,6 +1,15 @@
 const axios = require('axios');
 const { Client } = require('pg');
 
+// Quran.com returns footnote markers (<sup foot_note=…>1</sup>) and some
+// markup: the app shows plain text, so drop the markers and strip the tags.
+// Same rule as migration 0015_clean_translations.sql.
+const cleanTranslation = (text) => text
+  .replace(/<sup[^>]*>.*?<\/sup>/g, '')
+  .replace(/<[^>]+>/g, '')
+  .replace(/\s{2,}/g, ' ')
+  .trim();
+
 // Prefer the same DB_URL the Go backend uses; fall back to the local docker defaults.
 const DB_CONFIG = process.env.DB_URL ? { connectionString: process.env.DB_URL } : {
   user: 'quarn_user',
@@ -56,7 +65,7 @@ async function syncTranslations(langCode) {
                VALUES ($1, $2, $3, $4) 
                ON CONFLICT (ayah_id, language_code) 
                DO UPDATE SET translation_text = EXCLUDED.translation_text`,
-              [ayahId, langCode, tr.text, 'Quran.com v4']
+              [ayahId, langCode, cleanTranslation(tr.text), 'Quran.com v4']
             );
           }
         }

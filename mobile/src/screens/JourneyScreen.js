@@ -16,6 +16,7 @@ import SpiritualAnalytics from '../components/SpiritualAnalytics';
 import { useAuth } from '../context/AuthContext';
 import { fmt } from '../learn/format';
 import { FONTS } from '../fonts';
+import { intlLocale } from '../utils/intl';
 
 
 const { width } = Dimensions.get('window');
@@ -215,7 +216,7 @@ export default function JourneyScreen({ T, navigation }) {
                   </View>
                   <Text style={[styles.badgeName, { color: T.ink }]}>{badge.name}</Text>
                   <Text style={[styles.badgeDate, { color: T.muted }]}>
-                    {new Date(badge.awarded_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                    {new Date(badge.awarded_at).toLocaleDateString(intlLocale(lang), { month: 'short', day: 'numeric' })}
                   </Text>
                 </Reveal>
               ))

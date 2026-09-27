@@ -16,7 +16,7 @@ import { FONTS } from '../../fonts';
 import LeagueIcon from '../../path/LeagueIcon';
 import Ring from '../../path/Ring';
 import {
-  windingPositions, smoothPath, focusIndex, sectionHeight, sectionOffsets, focusOffset,
+  windingPositions, smoothPath, focusTarget, sectionHeight, sectionOffsets, focusOffset,
   MAP_ROW as ROW, MAP_TOP, MAP_GATE_ROOM as GATE_ROOM, SECTION_BANNER, SECTION_GAP,
 } from '../../path/geometry';
 import { Scenery, sectionTheme } from '../../path/scenery';
@@ -163,9 +163,8 @@ export default function PathScreen({ T, navigation }) {
     setHeaderHeight(h);
     if (scrolled.current || !path?.sections.length) return;
     scrolled.current = true;
-    const target = path.sections.findIndex((s) => s.unlocked && s.units.some((u) => u.state !== 'mastered'));
-    const si = target >= 0 ? target : path.sections.length - 1;
-    const y = focusOffset(unitCounts, si, focusIndex(path.sections[si].units), h);
+    const { si, ui } = focusTarget(path.sections);
+    const y = focusOffset(unitCounts, si, ui, h);
     setTimeout(() => list.current?.scrollToOffset({ offset: y, animated: true }), 300);
   };
 

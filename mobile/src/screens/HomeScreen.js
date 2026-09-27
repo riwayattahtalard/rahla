@@ -17,6 +17,7 @@ import { computePrayerTimes } from '../prayer/times';
 import { getPlace, getPrayerSettings, placeFromCity } from '../prayer/settings';
 import { FONTS } from '../fonts';
 import RamadanCard from '../components/RamadanCard';
+import { intlLocale } from '../utils/intl';
 
 const { width } = Dimensions.get('window');
 
@@ -201,7 +202,7 @@ export default function HomeScreen({ T, navigation }) {
           <Animated.View style={[styles.header, headerStyle]}>
             <View style={styles.headerTop}>
               <Text style={[styles.dateText, { color: T.muted }]}>
-                {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+                {now.toLocaleDateString(intlLocale(lang), { weekday: 'long', month: 'long', day: 'numeric' })}
               </Text>
               <PressableScale onPress={() => navigation.navigate('Search')} scaleTo={0.85} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]}>
                 <Ionicons name="search" size={18} color={T.ink} />

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, TextInput, ScrollView } from 'react-native';
-import Animated, { Easing, FadeInDown, ZoomIn, interpolateColor, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, ZoomIn, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Drift } from './motion';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { IslamicPattern } from './IslamicDesign';
-import Svg, { Path, Circle, G } from 'react-native-svg';
+import RahlaMark from './RahlaMark';
 import { FONTS } from '../fonts';
 
 export function AuthShell({ T, children }) {
@@ -65,33 +65,12 @@ export function Brand({ T }) {
   return (
     <View style={styles.brandContainer}>
       <Animated.View entering={ZoomIn.springify().damping(12)}>
-      <SlowSpin>
-      <Svg width="72" height="72" viewBox="0 0 72 72">
-        <G fill="none" stroke={T.accent} strokeWidth="1">
-          <Path d="M36 6 L43 21 L58 21 L50 36 L58 51 L43 51 L36 66 L29 51 L14 51 L22 36 L14 21 L29 21 Z" opacity="0.45" />
-          <G transform="rotate(22.5 36 36)">
-            <Path d="M36 13 L41 28 L56 28 L47 38 L52 52 L41 48 L36 60 L31 48 L20 52 L25 38 L16 28 L31 28 Z" opacity="0.7" />
-          </G>
-          <Circle cx="36" cy="36" r="11" />
-        </G>
-        <Circle cx="36" cy="36" r="2.5" fill={T.accent} />
-      </Svg>
-      </SlowSpin>
+      <RahlaMark size={76} />
       </Animated.View>
       <Text style={[styles.brandArabic, { color: T.accent }]}>رِحلة</Text>
       <Text style={[styles.brandEnglish, { color: T.ink }]}>Rahla</Text>
     </View>
   );
-}
-
-// The brand star turns very slowly, like a gently moving compass rose.
-function SlowSpin({ children }) {
-  const r = useSharedValue(0);
-  useEffect(() => {
-    r.value = withRepeat(withTiming(360, { duration: 60000, easing: Easing.linear }), -1, false);
-  }, []);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${r.value}deg` }] }));
-  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 const styles = StyleSheet.create({

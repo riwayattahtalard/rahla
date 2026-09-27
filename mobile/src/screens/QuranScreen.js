@@ -98,12 +98,15 @@ export default function QuranScreen({ T, navigation }) {
 
       {/* Last Read Card */}
       <Touchable 
-        onPress={() => progress && navigation.navigate('QuranReader', { 
-            n: progress.surah_number, 
+        onPress={() => (progress
+          ? navigation.navigate('QuranReader', {
+            n: progress.surah_number,
             title: lastReadSurah?.name_en || 'Surah',
             startAyah: progress.ayah_number,
-            startAudioPos: progress.audio_position
-        })}
+            startAudioPos: progress.audio_position,
+          })
+          // Nothing read yet: the card starts at the beginning.
+          : navigation.navigate('QuranReader', { n: 1, title: 'Al-Fatiha' }))}
         style={styles.lastReadWrapper}
       >
         <View style={[styles.lastReadCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
@@ -111,8 +114,8 @@ export default function QuranScreen({ T, navigation }) {
           <View style={styles.lastReadContent}>
             <Text style={[styles.label, { color: T.muted }]}>{t('continue_reading_caps')}</Text>
             <View style={styles.surahRow}>
-              <Text style={[styles.surahEn, { color: T.ink }]}>{lastReadSurah?.name_en || 'Quran'}</Text>
-              <Text style={[styles.surahAr, { color: T.accentDeep }]}>{lastReadSurah?.name_ar || ''}</Text>
+              <Text style={[styles.surahEn, { color: T.ink }]}>{lastReadSurah?.name_en || 'Al-Fatiha'}</Text>
+              <Text style={[styles.surahAr, { color: T.accentDeep }]}>{lastReadSurah?.name_ar || (progress ? '' : 'الفاتحة')}</Text>
             </View>
             <Text style={[styles.verseInfo, { color: T.muted }]}>
               {progress ? fmt(t('verse_juz'), { a: progress.ayah_number, j: progress.juz_number }) : t('start_journey')}
@@ -159,7 +162,7 @@ export default function QuranScreen({ T, navigation }) {
                 </View>
                 <View style={styles.surahDetails}>
                   <Text style={[styles.enName, { color: T.ink }]}>{s.name_en}</Text>
-                  <Text style={[styles.subName, { color: T.muted }]}>{s.revelation_type?.toUpperCase()} · {s.ayahs_count} v</Text>
+                  <Text style={[styles.subName, { color: T.muted }]}>{t(`revelation_${(s.revelation_type || '').toLowerCase()}`).toUpperCase()} · {s.ayahs_count} {t('verses_short')}</Text>
                 </View>
                 <Text style={[styles.arName, { color: T.ink }]}>{s.name_ar}</Text>
               </Touchable>

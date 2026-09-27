@@ -57,6 +57,24 @@ export function ringDash(r, fraction) {
 }
 
 /** Index of the node to scroll to: the first active unit, else the first unmastered. */
+/**
+ * Where the Path opens: the first unlocked section with a surah still to work
+ * on, or whose end challenge is waiting (then the gate itself, index =
+ * units.length). Otherwise the last unlocked section — never a locked one.
+ */
+export function focusTarget(sections) {
+  const si = sections.findIndex((s) => s.unlocked
+    && (s.units.some((u) => u.state !== 'mastered') || s.challenge?.state === 'available'));
+  if (si >= 0) {
+    const { units } = sections[si];
+    const pending = units.some((u) => u.state !== 'mastered');
+    return { si, ui: pending ? focusIndex(units) : units.length };
+  }
+  let last = 0;
+  sections.forEach((s, i) => { if (s.unlocked) last = i; });
+  return { si: last, ui: focusIndex(sections[last]?.units || []) };
+}
+
 export function focusIndex(units) {
   const active = units.findIndex((u) => u.state === 'active');
   if (active >= 0) return active;

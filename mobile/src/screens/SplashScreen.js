@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { View, StyleSheet, Animated, Text, Easing } from 'react-native';
 import { Touchable } from '../components/motion';
-import Svg, { G, Path, Circle } from 'react-native-svg';
+import RahlaMark from '../components/RahlaMark';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
@@ -112,15 +112,7 @@ export default function SplashScreen({ T, onDone }) {
           opacity: iconOpacity,
           transform: [{ scale: iconScale }, { rotate: spin }]
         }}>
-          <Svg width="180" height="180" viewBox="0 0 180 180">
-            <G fill="none" stroke={T.accent} strokeWidth="1">
-              <Path d="M90 18 L108 54 L144 54 L126 90 L144 126 L108 126 L90 162 L72 126 L36 126 L54 90 L36 54 L72 54 Z" opacity="0.5" />
-              <Path d="M90 30 L101 65 L136 65 L116 90 L136 115 L101 115 L90 150 L79 115 L44 115 L64 90 L44 65 L79 65 Z" />
-              <Circle cx="90" cy="90" r="28" opacity="0.3" />
-              <Circle cx="90" cy="90" r="18" />
-            </G>
-            <Circle cx="90" cy="90" r="4" fill={T.accent} />
-          </Svg>
+          <RahlaMark size={170} />
         </Animated.View>
 
         {/* Pulse effect */}

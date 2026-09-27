@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Alert, FlatList } from 'react-native';
 import Animated, { FadeInDown, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Touchable, Skeleton, Reveal } from '../components/motion';
@@ -61,12 +61,21 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const [downloadProgress, setDownloadProgress] = useState(0);
   const [isOfflineReady, setIsOfflineReady] = useState(false);
   const flatListRef = React.useRef(null);
+  // Arabic name of the surah for the header card (the list is cached).
+  const [surahAr, setSurahAr] = useState(null);
+  useEffect(() => {
+    if (juz) return;
+    let alive = true;
+    api.getSurahs().then((list) => { if (alive) setSurahAr(list.find((s) => s.number === Number(n))?.name_ar || null); });
+    return () => { alive = false; };
+  }, [n, juz]);
 
 
   const fetchContent = async () => {
     setLoading(true);
     try {
-      const lang = await SecureStore.getItemAsync('selectedLanguage') || 'en';
+      // The translation follows the app language until the reader picks one.
+      const lang = await SecureStore.getItemAsync('selectedLanguage') || (appLang === 'fr' ? 'fr' : 'en');
       setSelectedLanguage(lang);
       
       const data = juz 
@@ -271,7 +280,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
           <Text style={[styles.title, { color: T.ink }]}>{title || 'Quran'}</Text>
           <Touchable onPress={() => setShowReciters(true)}>
             <Text style={[styles.subtitle, { color: T.accent, fontWeight: '600' }]}>
-              {selectedReciter?.name || (juz ? `Juz ${juz}` : `Surah ${n}`)}
+              {selectedReciter?.name || (juz ? t("juz_n", { n: juz }) : `${t("surah")} ${n}`)}
             </Text>
           </Touchable>
         </View>
@@ -317,10 +326,10 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                 <IslamicPattern color={T.accent} opacity={0.07} size={36} />
                 <View style={styles.ornamentContent}>
                   <Text style={[styles.arabicSurah, { color: T.ink }]}>
-                    {n === 1 ? 'ٱلۡفَاتِحَةِ' : (verses[0]?.text_ar?.split(' ')[0] || title)}
+                    {surahAr || title}
                   </Text>
                   <Ornament color={T.accent} width={80} style={{ marginVertical: 10, alignSelf: 'center', opacity: 0.6 }} />
-                  <Text style={[styles.metaText, { color: T.muted }]}>{verses.length} VERSES · AUTHENTIC TEXT</Text>
+                  <Text style={[styles.metaText, { color: T.muted }]}>{t('reader_meta', { n: verses.length })}</Text>
                 </View>
               </View>
 
