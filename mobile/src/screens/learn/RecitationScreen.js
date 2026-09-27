@@ -9,6 +9,7 @@ import { Touchable, ProgressBar, Pulse, CountUp, Burst, Feedback } from '../../c
 import { useLanguage } from '../../context/LanguageContext';
 import { useAudio } from '../../context/AudioContext';
 import { api } from '../../api';
+import LiveListening, { METER_BARS } from '../../learn/LiveListening';
 import { NotificationService } from '../../notificationService';
 import { updateStreakWidget } from '../../widgets';
 import { alignRecitation } from '../../learn/alignment';
@@ -62,6 +63,9 @@ export default function RecitationScreen({ T, navigation, route }) {
   const [idx, setIdx] = useState(0);
   const [phase, setPhase] = useState('idle'); // idle | recording | result
   const [transcript, setTranscript] = useState('');
+  // Live feedback while recording: recogniser state and microphone levels.
+  const [micStatus, setMicStatus] = useState('starting');
+  const [levels, setLevels] = useState([]);
   const [results, setResults] = useState({}); // ayah index → final alignment + transcript
   const [hinted, setHinted] = useState(new Set());
   const [refPlaying, setRefPlaying] = useState(false);
@@ -193,6 +197,8 @@ export default function RecitationScreen({ T, navigation, route }) {
     audioRef.current?.stop();
     if (globalPlaying) stopPlayback(); // the microphone would hear it
     setTranscript('');
+    setMicStatus('starting');
+    setLevels([]);
     setPhase('recording');
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     sessionRef.current = engine.start({
@@ -203,6 +209,8 @@ export default function RecitationScreen({ T, navigation, route }) {
         setError(e.code === 'language-not-supported' || e.code === 'language-unavailable' ? t('learn_arabic_missing') : e.message);
       },
       onProcessing: () => setPhase('processing'),
+      onStatus: setMicStatus,
+      onVolume: (v) => setLevels((l) => [...l.slice(-(METER_BARS - 1)), v]),
       onEnd: (text) => finish(text),
     });
     timerRef.current = setTimeout(() => sessionRef.current?.stop(), MAX_RECORDING_MS);
@@ -392,11 +400,9 @@ export default function RecitationScreen({ T, navigation, route }) {
           </View>
         </Animated.View>
 
-        {/* Live transcript */}
+        {/* Live: microphone level, recogniser state, words heard so far */}
         {phase === 'recording' && (
-          <Animated.Text entering={FadeIn} style={[styles.transcript, { color: T.muted }]} numberOfLines={3}>
-            {transcript || '…'}
-          </Animated.Text>
+          <LiveListening T={T} t={t} status={micStatus} levels={levels} transcript={transcript} />
         )}
 
         {/* Result */}

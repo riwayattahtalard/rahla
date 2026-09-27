@@ -96,3 +96,51 @@ test('abort (leaving the screen) never calls onEnd', () => {
   speech.emit('end');
   assert.deepEqual(ended, []);
 });
+
+test('live feedback: status and microphone level reach the screen', () => {
+  const speech = fakeSpeech();
+  const statuses = [];
+  const levels = [];
+  let started = null;
+  speech.start = (opts) => { started = opts; };
+  startDeviceSession(speech, { continuous: false, onStatus: (s) => statuses.push(s), onVolume: (v) => levels.push(v), onEnd: () => {} });
+  assert.equal(started.continuous, false, 'continuous is chosen by the caller (Android 12-)');
+  assert.equal(started.volumeChangeEventOptions.enabled, true);
+  speech.emit('audiostart', {});
+  speech.emit('volumechange', { value: 6.5 });
+  speech.emit('speechstart');
+  speech.emit('volumechange', {});
+  assert.deepEqual(statuses, ['starting', 'listening', 'speech']);
+  assert.deepEqual(levels, [6.5, -2]);
+});
+
+test('android mode: recognition restarts after each pause until stop, keeping the words', () => {
+  const speech = fakeSpeech();
+  let starts = 0;
+  speech.start = () => { starts++; };
+  const ended = [];
+  const s = startDeviceSession(speech, { continuous: false, restartOnEnd: true, onEnd: (t) => ended.push(t) });
+  speech.emit('result', { isFinal: true, results: [{ transcript: 'الحمد لله' }] });
+  speech.emit('end'); // pause: listen again
+  assert.equal(starts, 2);
+  assert.deepEqual(ended, []);
+  speech.emit('result', { isFinal: false, results: [{ transcript: 'رب العالمين' }] });
+  s.stop();
+  assert.deepEqual(ended, ['الحمد لله رب العالمين'], 'stop ends it with everything heard');
+  assert.equal(starts, 2, 'no restart after stop');
+});
+
+test('android mode: silence rounds keep listening, a start failure ends cleanly', () => {
+  const speech = fakeSpeech();
+  let starts = 0;
+  speech.start = () => { starts++; if (starts === 3) throw new Error('busy'); };
+  const ended = [];
+  const errors = [];
+  startDeviceSession(speech, { restartOnEnd: true, onEnd: (t) => ended.push(t), onError: (e) => errors.push(e.code) });
+  speech.emit('error', { error: 'no-speech' });
+  speech.emit('end');
+  assert.equal(starts, 2);
+  speech.emit('end');
+  assert.deepEqual(errors, ['start']);
+  assert.deepEqual(ended, ['']);
+});

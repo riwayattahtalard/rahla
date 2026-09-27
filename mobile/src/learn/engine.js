@@ -6,6 +6,7 @@
 //   engine.requestPermission()    → Promise<boolean>
 //   engine.start({ expectedText, onTranscript(text, { final }), onError(err), onEnd(text) })
 //                                 → { stop(), abort() }
+import { Platform } from 'react-native';
 import { Audio } from 'expo-av';
 import * as SecureStore from 'expo-secure-store';
 import { contextualWords } from './alignment';
@@ -30,7 +31,7 @@ const deviceEngine = {
     return !!res?.granted;
   },
 
-  start({ expectedText, onTranscript, onError, onEnd }) {
+  start({ expectedText, onTranscript, onError, onEnd, onStatus, onVolume }) {
     if (!Speech) {
       onError?.({ code: 'unavailable', message: 'Speech recognition needs a development build (not Expo Go).' });
       onEnd?.('');
@@ -39,7 +40,12 @@ const deviceEngine = {
     // Robust session: ends even when the phone never confirms (see deviceSession.js).
     return startDeviceSession(Speech, {
       contextualStrings: contextualWords(expectedText).slice(0, 100),
-      onTranscript, onError, onEnd,
+      // iOS: continuous listening. Android: online recognition restarted after
+      // each pause (continuous mode needs the offline Arabic pack, else it
+      // silently returns nothing — see deviceSession.js).
+      continuous: Platform.OS === 'ios',
+      restartOnEnd: Platform.OS !== 'ios',
+      onTranscript, onError, onEnd, onStatus, onVolume,
     });
   },
 };
@@ -55,7 +61,7 @@ const serverEngine = {
     return !!res?.granted;
   },
 
-  start({ onTranscript, onError, onEnd, onProcessing }) {
+  start({ onTranscript, onError, onEnd, onProcessing, onStatus, onVolume }) {
     let recording = null;
     let stopRequested = false;
     let done = false;
@@ -79,8 +85,16 @@ const serverEngine = {
     (async () => {
       try {
         await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
-        const created = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+        onStatus?.('starting');
+        // Metering feeds the live level meter (dBFS → the recogniser's -2..10 scale).
+        const created = await Audio.Recording.createAsync(
+          { ...Audio.RecordingOptionsPresets.HIGH_QUALITY, isMeteringEnabled: true },
+          // -60 dBFS (room noise) … -10 dBFS (loud voice) spans the whole meter.
+          (st) => { if (st.isRecording && typeof st.metering === 'number') onVolume?.(((st.metering + 60) / 50) * 12 - 2); },
+          120,
+        );
         recording = created.recording;
+        onStatus?.('listening');
         if (stopRequested) finish();
       } catch (e) {
         onError?.({ code: 'record', message: e.message });
@@ -96,12 +110,18 @@ const serverEngine = {
 };
 
 export const ENGINE_PREF_KEY = 'recitationEngine'; // 'auto' | 'device' | 'server'
-let serverUp = null; // cached per app session
+// Whether our own Quran model answers. Cached briefly: it used to be cached for
+// the whole app session, so one check while the server was down (or the phone
+// offline) kept the app on the phone's recogniser for good.
+const SERVER_CHECK_TTL_MS = 30000;
+let serverUp = null;
+let checkedAt = 0;
 
 export async function serverAvailable({ refresh = false } = {}) {
-  if (serverUp === null || refresh) {
+  if (serverUp === null || refresh || Date.now() - checkedAt > SERVER_CHECK_TTL_MS) {
     const res = await api.getRecitationStatus().catch(() => null);
     serverUp = !!res?.server_asr;
+    checkedAt = Date.now();
   }
   return serverUp;
 }

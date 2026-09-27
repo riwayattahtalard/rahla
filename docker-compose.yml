@@ -44,6 +44,7 @@ services:
   # Start with: docker compose --profile asr up -d   (needs ~1 GB RAM)
   asr:
     profiles: ["asr"]
+    image: quarn-asr   # reuse the built image (1.9 GB) instead of rebuilding it
     build:
       context: ./asr
     container_name: quarn_asr
