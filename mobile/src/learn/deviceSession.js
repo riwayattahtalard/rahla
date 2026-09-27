@@ -1,0 +1,85 @@
+// One on-device speech recognition session (expo-speech-recognition), made
+// robust: some phones never send the final "end" event (recogniser error,
+// continuous mode unsupported, service stopped on its own), which left the
+// screen stuck on "Listening… tap to stop". Pure: the Speech module and the
+// timers are injected, so it is unit-tested with a fake recogniser.
+
+export const STOP_TIMEOUT_MS = 1500;
+
+// Silence or our own abort: not worth an error message.
+const QUIET_ERRORS = new Set(['no-speech', 'nomatch', 'aborted']);
+
+export function startDeviceSession(Speech, { contextualStrings = [], onTranscript, onError, onEnd } = {}, {
+  stopTimeoutMs = STOP_TIMEOUT_MS, setTimer = setTimeout, clearTimer = clearTimeout,
+} = {}) {
+  // Android (continuous mode) delivers one final result per spoken segment;
+  // iOS delivers a growing transcript. Committing finals and appending the
+  // current interim text handles both.
+  let committed = '';
+  let latest = '';
+  let finished = false;
+  let watchdog = null;
+  const subs = [];
+
+  const release = () => {
+    clearTimer(watchdog);
+    subs.forEach((s) => s.remove());
+    subs.length = 0;
+  };
+  // Ends the session exactly once, with what was heard so far.
+  const done = () => {
+    if (finished) return;
+    finished = true;
+    release();
+    onEnd?.(latest);
+  };
+  const abortRecogniser = () => { try { Speech.abort(); } catch (_e) { /* already stopped */ } };
+
+  subs.push(Speech.addListener('result', (ev) => {
+    const text = ev?.results?.[0]?.transcript || '';
+    if (ev?.isFinal) {
+      committed = `${committed} ${text}`.trim();
+      latest = committed;
+    } else {
+      latest = `${committed} ${text}`.trim();
+    }
+    onTranscript?.(latest, { final: !!ev?.isFinal });
+  }));
+  subs.push(Speech.addListener('error', (ev) => {
+    if (QUIET_ERRORS.has(ev?.error)) return;
+    onError?.({ code: ev?.error || 'error', message: ev?.message || String(ev?.error) });
+    // Don't wait for an "end" that may never come.
+    abortRecogniser();
+    done();
+  }));
+  subs.push(Speech.addListener('end', done));
+
+  try {
+    Speech.start({
+      lang: 'ar-SA',
+      interimResults: true,
+      continuous: true,
+      maxAlternatives: 1,
+      addsPunctuation: false,
+      contextualStrings, // bias the recogniser towards the words of this ayah
+    });
+  } catch (e) {
+    onError?.({ code: 'start', message: e?.message || 'speech recognition failed to start' });
+    done();
+  }
+
+  return {
+    stop() {
+      if (finished) return;
+      try { Speech.stop(); } catch (_e) { /* handled by the watchdog */ }
+      // If the phone never confirms, close the session ourselves.
+      clearTimer(watchdog);
+      watchdog = setTimer(() => { abortRecogniser(); done(); }, stopTimeoutMs);
+    },
+    abort() {
+      finished = true;
+      release();
+      abortRecogniser();
+    },
+  };
+}

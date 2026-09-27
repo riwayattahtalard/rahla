@@ -9,6 +9,7 @@
 import { Audio } from 'expo-av';
 import * as SecureStore from 'expo-secure-store';
 import { contextualWords } from './alignment';
+import { startDeviceSession } from './deviceSession';
 import { api } from '../api';
 
 let Speech = null;
@@ -32,54 +33,14 @@ const deviceEngine = {
   start({ expectedText, onTranscript, onError, onEnd }) {
     if (!Speech) {
       onError?.({ code: 'unavailable', message: 'Speech recognition needs a development build (not Expo Go).' });
+      onEnd?.('');
       return { stop() {}, abort() {} };
     }
-
-    // Android (continuous mode) delivers one final result per spoken segment;
-    // iOS delivers a growing transcript. Committing finals and appending the
-    // current interim text handles both.
-    let committed = '';
-    let latest = '';
-    let finished = false;
-    const subs = [];
-    const cleanup = () => { subs.forEach(s => s.remove()); subs.length = 0; };
-
-    subs.push(Speech.addListener('result', (ev) => {
-      const text = ev?.results?.[0]?.transcript || '';
-      if (ev.isFinal) {
-        committed = `${committed} ${text}`.trim();
-        latest = committed;
-      } else {
-        latest = `${committed} ${text}`.trim();
-      }
-      onTranscript?.(latest, { final: ev.isFinal });
-    }));
-    subs.push(Speech.addListener('error', (ev) => {
-      // "no-speech"/"nomatch" just mean silence; report them as an empty result.
-      if (ev?.error === 'no-speech' || ev?.error === 'nomatch' || ev?.error === 'aborted') return;
-      onError?.({ code: ev?.error || 'error', message: ev?.message || String(ev?.error) });
-    }));
-    subs.push(Speech.addListener('end', () => {
-      if (finished) return;
-      finished = true;
-      cleanup();
-      onEnd?.(latest);
-    }));
-
-    Speech.start({
-      lang: 'ar-SA',
-      interimResults: true,
-      continuous: true,
-      maxAlternatives: 1,
-      addsPunctuation: false,
-      // Bias the recogniser towards the words of this ayah.
+    // Robust session: ends even when the phone never confirms (see deviceSession.js).
+    return startDeviceSession(Speech, {
       contextualStrings: contextualWords(expectedText).slice(0, 100),
+      onTranscript, onError, onEnd,
     });
-
-    return {
-      stop() { Speech.stop(); },
-      abort() { finished = true; cleanup(); Speech.abort(); },
-    };
   },
 };
 

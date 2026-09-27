@@ -171,6 +171,13 @@ export default function RecitationScreen({ T, navigation, route }) {
   const finish = (text) => {
     clearTimeout(timerRef.current);
     sessionRef.current = null;
+    // Nothing heard (microphone muted, recogniser error, stopped at once):
+    // back to the start with a message rather than a 0% score.
+    if (!text || !text.trim()) {
+      setPhase('idle');
+      setError((current) => current || t('learn_nothing_heard'));
+      return;
+    }
     const alignment = applyHints(alignRecitation(ayah.text_ar, text), hintedRef.current);
     setResults(r => ({ ...r, [idx]: { alignment, transcript: text } }));
     setPhase('result');
@@ -191,7 +198,10 @@ export default function RecitationScreen({ T, navigation, route }) {
     sessionRef.current = engine.start({
       expectedText: ayah.text_ar,
       onTranscript: (text) => setTranscript(text),
-      onError: (e) => { setError(e.message); },
+      onError: (e) => {
+        // The most common device problem gets an actionable message.
+        setError(e.code === 'language-not-supported' || e.code === 'language-unavailable' ? t('learn_arabic_missing') : e.message);
+      },
       onProcessing: () => setPhase('processing'),
       onEnd: (text) => finish(text),
     });
