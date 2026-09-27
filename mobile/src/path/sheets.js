@@ -84,14 +84,17 @@ export function UnitSheet({ unit, theme, T, t, lang, onStart, onClose }) {
 export function ChallengeSheet({ section, theme, T, t, onStart, onClose }) {
   if (!section) return null;
   const ch = section.challenge;
-  const locked = ch.state === 'locked';
+  const testOut = ch.state === 'locked' && ch.can_test_out; // placement: skip a section already known
+  const locked = ch.state === 'locked' && !testOut;
   return (
     <Sheet visible onClose={onClose} T={T}>
       <View style={[styles.trophy, { backgroundColor: ch.state === 'passed' ? '#F2B92C' : theme.accent }]}>
         <Ionicons name="trophy" size={38} color={ch.state === 'passed' ? '#fff' : theme.onAccent} />
       </View>
-      <Text style={[styles.sheetTitle, { color: T.ink, textAlign: 'center' }]}>{t('path_challenge')}</Text>
-      <Text style={[styles.sheetSub, { color: T.muted, textAlign: 'center' }]}>{t('path_challenge_desc', { n: ch.ayahs?.length || 8 })}</Text>
+      <Text style={[styles.sheetTitle, { color: T.ink, textAlign: 'center' }]}>{testOut ? t('path_test_out_title') : t('path_challenge')}</Text>
+      <Text style={[styles.sheetSub, { color: T.muted, textAlign: 'center' }]}>
+        {t(testOut ? 'path_test_out_desc' : 'path_challenge_desc', { n: ch.ayahs?.length || 8 })}
+      </Text>
       {ch.best_score > 0 && (
         <Text style={[styles.hint, { color: T.muted, textAlign: 'center' }]}>{t('path_best', { p: Math.round(ch.best_score * 100) })}</Text>
       )}

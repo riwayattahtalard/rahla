@@ -58,6 +58,12 @@ function Section({ section, index, width, t, lang, onUnit, onChallenge, onLayout
             <>
               <ProgressBar progress={section.mastered / units.length} color={on} track={on + '4D'} height={6} style={{ marginTop: 10 }} />
               <Text style={[styles.bannerMeta, { color: on }]}>{t('path_mastered_count', { n: section.mastered, total: units.length })}</Text>
+              {section.challenge.can_test_out && (
+                <Touchable haptic onPress={() => onChallenge(section, index)} style={[styles.skipBtn, { borderColor: on }]}>
+                  <Ionicons name="play-skip-forward" size={13} color={on} />
+                  <Text style={[styles.skipText, { color: on }]}>{t('path_test_out')}</Text>
+                </Touchable>
+              )}
             </>
           ) : (
             <Text style={[styles.bannerMeta, { color: on }]}>🔒 {t('path_section_locked')}</Text>
@@ -298,6 +304,8 @@ const styles = StyleSheet.create({
   bannerTitle: { fontSize: 20, fontWeight: '900', marginTop: 4 },
   bannerMeta: { opacity: 0.9, fontSize: 12, fontWeight: '700', marginTop: 6 },
   bannerAr: { fontFamily: FONTS.arabicBold, fontSize: 22, lineHeight: 40, maxWidth: 110, textAlign: 'center' },
+  skipBtn: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5, marginTop: 10 },
+  skipText: { fontSize: 12, fontWeight: '900' },
   nodeWrap: { position: 'absolute', width: 120, alignItems: 'center' },
   nodeLabel: { fontFamily: FONTS.arabicBold, fontSize: 16, lineHeight: 26, marginTop: 2 },
   nodeSub: { fontSize: 10, fontWeight: '700', letterSpacing: 0.3 },

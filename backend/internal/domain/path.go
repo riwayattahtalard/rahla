@@ -11,7 +11,8 @@ import (
 // a unit with three steps (listen → read → memory). Mastered units keep a
 // "strength" that fades as their ayahs fall due for review, and turn gold once
 // every ayah has survived three spaced reviews. A section ends with a
-// challenge; passing it opens the next section.
+// challenge; passing it opens the next section. The challenge can also be
+// taken early from an open section ("test out") to skip what one already knows.
 
 const (
 	UnitLocked   = "locked"
@@ -52,9 +53,12 @@ type AyahKey struct {
 }
 
 type PathChallenge struct {
-	State     string    `json:"state"`
-	BestScore float64   `json:"best_score"`
-	Ayahs     []AyahKey `json:"ayahs,omitempty"` // drawn when available or passed (to replay)
+	State     string  `json:"state"`
+	BestScore float64 `json:"best_score"`
+	// CanTestOut: the section is open but not finished, and the challenge can be
+	// taken early to skip it (placement for learners who already know it).
+	CanTestOut bool      `json:"can_test_out"`
+	Ayahs      []AyahKey `json:"ayahs,omitempty"` // drawn whenever the challenge can be taken
 }
 
 type PathSection struct {
@@ -151,12 +155,14 @@ func BuildPath(courses []LearnCourse, lessons map[int][]LearnLesson, reviews map
 			continue // an empty course would be an impassable gate
 		}
 		sec := PathSection{Course: c, Unlocked: previousPassed}
+		ch := challenges[c.ID]
 		previousMastered := true
 		var ayahs []AyahKey
 		for _, l := range ls {
 			u := buildUnit(l, reviews, now)
 			if u.State != UnitMastered {
-				if sec.Unlocked && previousMastered {
+				// A section passed by its challenge (e.g. tested out) opens all its surahs.
+				if sec.Unlocked && (previousMastered || ch.Passed) {
 					u.State = UnitActive
 				} else {
 					u.State = UnitLocked
@@ -170,7 +176,6 @@ func BuildPath(courses []LearnCourse, lessons map[int][]LearnLesson, reviews map
 			sec.Units = append(sec.Units, u)
 		}
 
-		ch := challenges[c.ID]
 		sec.Challenge = PathChallenge{State: ChallengeLocked, BestScore: ch.BestScore}
 		switch {
 		case ch.Passed:
@@ -178,7 +183,8 @@ func BuildPath(courses []LearnCourse, lessons map[int][]LearnLesson, reviews map
 		case sec.Mastered == len(ls):
 			sec.Challenge.State = ChallengeAvailable
 		}
-		if sec.Challenge.State != ChallengeLocked {
+		sec.Challenge.CanTestOut = sec.Unlocked && sec.Challenge.State == ChallengeLocked
+		if sec.Challenge.State != ChallengeLocked || sec.Challenge.CanTestOut {
 			sec.Challenge.Ayahs = drawAyahs(ayahs, challengeAyahs, rng)
 		}
 		previousPassed = ch.Passed
