@@ -1,0 +1,30 @@
+# HTTPS certificates are obtained and renewed automatically (Let's Encrypt).
+{
+	email {$ACME_EMAIL}
+}
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+# The API used by the mobile app (and its static audio / uploads).
+{$DOMAIN} {
+	import security_headers
+	encode zstd gzip
+	reverse_proxy backend:8080
+}
+
+# The admin panel (a static build calling the API above).
+{$ADMIN_DOMAIN} {
+	import security_headers
+	header X-Frame-Options "DENY"
+	encode zstd gzip
+	root * /srv/admin
+	try_files {path} /index.html
+	file_server
+}
