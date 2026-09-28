@@ -54,24 +54,28 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
       try {
         const response = await api.register(email, password, fullName);
 
-        if (response.access_token) {
-          // Store the session first so the follow-up calls are authenticated.
-          await saveTokens(response.access_token, response.refresh_token);
-          await saveReminderPrefs(habits);
-          if (city.trim() && country.trim()) {
-            await api.updateLocation(city.trim(), country.trim()).catch(() => {});
-            // Prayer times are computed on the phone: store where the user is.
-            // (The phone's geocoder is the last resort: it needs the location permission.)
-            const coords = gpsCoords || await coordsOf(country.trim(), city.trim());
-            if (coords) savePlace({ ...coords, city: city.trim(), country: country.trim() }).catch(() => {});
-            else placeFromCity(city.trim(), country.trim()).catch(() => {});
-          }
-          onAuthed(response.access_token, response.refresh_token);
-        } else {
-          Alert.alert(t('registration_failed'), response.error || t('check_connection'));
+        // api.register throws on any non-2xx response (see api.js `request`),
+        // so a resolved call always carries the tokens.
+        await saveTokens(response.access_token, response.refresh_token);
+        await saveReminderPrefs(habits);
+        if (city.trim() && country.trim()) {
+          await api.updateLocation(city.trim(), country.trim()).catch(() => {});
+          // Prayer times are computed on the phone: store where the user is.
+          // (The phone's geocoder is the last resort: it needs the location permission.)
+          const coords = gpsCoords || await coordsOf(country.trim(), city.trim());
+          if (coords) savePlace({ ...coords, city: city.trim(), country: country.trim() }).catch(() => {});
+          else placeFromCity(city.trim(), country.trim()).catch(() => {});
         }
+        onAuthed(response.access_token, response.refresh_token);
       } catch (error) {
-        Alert.alert(t('registration_failed'), t('check_connection'));
+        // A server answer (duplicate email, weak password, rate limit…) is not
+        // a connection problem — show what the server actually said.
+        console.warn('register failed:', error?.status, error?.message);
+        if (error?.status) {
+          Alert.alert(t('registration_failed'), error.message);
+        } else {
+          Alert.alert(t('registration_failed'), t('check_connection'));
+        }
       } finally {
         setLoading(false);
       }
