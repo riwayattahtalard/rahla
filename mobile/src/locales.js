@@ -701,6 +701,9 @@ export const translations = {
     method_auto: "Automatic (from your country)",
     time_adjustments: "Adjust times",
     time_adjustments_hint: "Add or remove minutes to match your mosque.",
+    exact_alarms_title: "Reminders on the exact minute",
+    exact_alarms_body: "Without “Alarms & reminders”, Android may delay a prayer reminder by several minutes.",
+    exact_alarms_allow: "Allow",
   },
   fr: {
     home: 'Accueil',
@@ -1404,6 +1407,9 @@ export const translations = {
     method_auto: "Automatique (selon votre pays)",
     time_adjustments: "Ajuster les horaires",
     time_adjustments_hint: "Ajoutez ou retirez des minutes pour suivre votre mosquée.",
+    exact_alarms_title: "Rappels à la minute près",
+    exact_alarms_body: "Sans « Alarmes et rappels », Android peut retarder un rappel de prière de plusieurs minutes.",
+    exact_alarms_allow: "Autoriser",
   },
   ar: {
     home: 'الرئيسية',
@@ -2107,5 +2113,8 @@ export const translations = {
     method_auto: "تلقائي (حسب بلدك)",
     time_adjustments: "تعديل المواقيت",
     time_adjustments_hint: "أضف دقائق أو أنقصها لتوافق مسجدك.",
+    exact_alarms_title: "تنبيهات في الدقيقة نفسها",
+    exact_alarms_body: "دون إذن «المنبّهات والتذكيرات» قد يؤخّر أندرويد تنبيه الصلاة عدة دقائق.",
+    exact_alarms_allow: "سماح",
   }
 };

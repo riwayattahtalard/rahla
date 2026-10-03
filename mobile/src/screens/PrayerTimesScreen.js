@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Modal, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Modal, Dimensions, AppState } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import * as Haptics from 'expo-haptics';
@@ -16,6 +16,7 @@ import { resolveSettings, methodForCountry, countryCodeOf } from '../prayer/meth
 import { toHijri, formatHijri } from '../prayer/hijri';
 import { FONTS } from '../fonts';
 import { updatePrayerWidget } from '../widgets';
+import { canScheduleExactAlarms, openExactAlarmSettings } from '../../modules/exact-alarms';
 
 // Prayers whose time can be nudged to match the local mosque.
 const ADJUSTABLE = PRAYERS.filter((p) => !p.nonFard);
@@ -32,6 +33,23 @@ export default function PrayerTimesScreen({ T, navigation }) {
   const [showSettings, setShowSettings] = useState(false);
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   useEffect(() => { getReminderPrefs().then(p => setRemindersEnabled(p.adhan)); }, []);
+
+  // Android 12+: without "Alarms & reminders", a reminder can arrive many
+  // minutes late. Ask once it's needed; reschedule when the user comes back
+  // from the settings with it granted (alarms already set stay inexact).
+  const [exactAlarms, setExactAlarms] = useState(canScheduleExactAlarms());
+  const latest = React.useRef({});
+  latest.current = { place, settings, lang, exactAlarms };
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return;
+      const ok = canScheduleExactAlarms();
+      const { place: where, settings: s, lang: l, exactAlarms: was } = latest.current;
+      if (ok && !was && where) NotificationService.schedulePrayerNotifications(where, s, l);
+      setExactAlarms(ok);
+    });
+    return () => sub.remove();
+  }, []);
 
   const toggleReminders = async () => {
     Haptics.selectionAsync();
@@ -203,6 +221,19 @@ export default function PrayerTimesScreen({ T, navigation }) {
         <View style={{ height: 40 }} />
       </ScrollView>
 
+      {remindersEnabled && !exactAlarms && (
+        <View style={[styles.exactBox, { backgroundColor: T.surface, borderColor: T.accent + '55' }]}>
+          <Ionicons name="alarm-outline" size={18} color={T.accentDeep} />
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: T.ink, fontWeight: '700', fontSize: 13 }}>{t('exact_alarms_title')}</Text>
+            <Text style={{ color: T.muted, fontSize: 12, marginTop: 2, lineHeight: 17 }}>{t('exact_alarms_body')}</Text>
+          </View>
+          <Touchable onPress={openExactAlarmSettings} style={[styles.exactBtn, { backgroundColor: T.accent }]}>
+            <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{t('exact_alarms_allow')}</Text>
+          </Touchable>
+        </View>
+      )}
+
       {/* Reminder Bar */}
       <View style={styles.reminderWrapper}>
         <Touchable
@@ -308,6 +339,8 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center' },
   stepBtn: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   methodRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1 },
+  exactBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 22, marginBottom: 10, padding: 12, borderRadius: 14, borderWidth: 1 },
+  exactBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   adjustRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, gap: 8 },
   stepBtnSmall: { width: 32, height: 32, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: {

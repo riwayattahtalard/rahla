@@ -187,19 +187,22 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   }, [n, isRTL, appLang]);
 
   // ── Opening at a verse ──────────────────────────────────────────────────
-  useEffect(() => {
-    if (loading || !startAyah || !verses.length) return;
+  // The list is mounted once the verses are there, with every row up to the
+  // target already rendered, so the jump lands at once (rows have no fixed
+  // height to compute it from).
+  const startIdx = useMemo(() => {
+    if (!startAyah || !verses.length) return -1;
     const surah = params.startSurah ? Number(params.startSurah) : n;
-    const idx = verses.findIndex(v => Number(v.number_in_surah) === startAyah && Number(v.surah_number || n) === surah);
-    if (idx === -1) return;
-    const timer = setTimeout(() => {
-      try {
-        flatListRef.current?.scrollToIndex({ index: idx, animated: false, viewPosition: 0.1 });
-      } catch (e) { /* retried by onScrollToIndexFailed */ }
-    }, 600);
-    return () => clearTimeout(timer);
+    return verses.findIndex(v => Number(v.number_in_surah) === startAyah && Number(v.surah_number || n) === surah);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, verses]);
+  }, [verses.length > 0]);
+  useEffect(() => {
+    if (startIdx < 1) return;
+    const timer = setTimeout(() => {
+      flatListRef.current?.scrollToIndex({ index: startIdx, animated: false, viewPosition: 0.05 });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [startIdx]);
 
   // ── Reading position ("Continue reading") ───────────────────────────────
   // Saved from what is on screen when reading silently, from the recited verse
@@ -432,20 +435,23 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       </View>
 
       <FlatList
+        key={verses.length ? 'verses' : 'loading'}
         ref={flatListRef}
         data={verses}
         keyExtractor={(item, index) => item.id?.toString() || index.toString()}
         renderItem={renderItem}
-        initialNumToRender={8}
+        initialNumToRender={Math.max(8, startIdx + 3)}
         maxToRenderPerBatch={6}
         windowSize={9}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
         onScrollToIndexFailed={(info) => {
-          // Auto-recovery for unmeasured items
+          // The verse isn't laid out yet: jump near it by the average row
+          // height (rendering the rows on the way), then aim precisely.
+          flatListRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
           setTimeout(() => {
             flatListRef.current?.scrollToIndex({ index: info.index, animated: false, viewPosition: 0.1 });
-          }, 500);
+          }, 300);
         }}
         ListHeaderComponent={header}
         ListEmptyComponent={loading ? <VerseSkeleton T={T} /> : null}
@@ -522,13 +528,22 @@ const VerseRow = React.memo(function VerseRow({
               <Ionicons name="bookmark" size={11} color={T.accentDeep} style={styles.bookmarkMark} />
             )}
           </Touchable>
-          <View style={styles.arabicVerseContainer}>
+          {/* One text per verse, a span per word: Arabic shapes and wraps
+              naturally, and the recited word only changes colour, so lines
+              never reflow (and thousands of words stay cheap to render). */}
+          <Text style={[styles.arabicVerse, { color: isActive ? T.accentDeep : T.ink }]}>
             {words.map((word, wIdx) => (
               // word_timings use 1-based indexing for words
-              <KaraokeWord key={wIdx} word={word} active={activeWord === wIdx + 1} verseActive={isActive} T={T}
-                onPress={() => onWord(v, words, wIdx)} />
+              <Text
+                key={wIdx}
+                suppressHighlighting
+                onPress={() => onWord(v, words, wIdx)}
+                style={activeWord === wIdx + 1 ? { color: T.accent, backgroundColor: T.accent + '26' } : null}
+              >
+                {word}{wIdx < words.length - 1 ? ' ' : ''}
+              </Text>
             ))}
-          </View>
+          </Text>
         </View>
         <Text
           onPress={() => onSelect(index)}
@@ -642,10 +657,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
   },
-  wordPill: {
-    borderRadius: 8,
-    paddingHorizontal: 2,
-  },
   verseRow: {
     flexDirection: 'row-reverse',
     direction: 'ltr', // word order is handled by row-reverse; keep it under RTL layout
@@ -690,17 +701,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontFamily: FONTS.arabic,
   },
-  arabicVerseContainer: {
-    flex: 1,
-    flexDirection: 'row-reverse',
-    direction: 'ltr', // word order is handled by row-reverse; keep it under RTL layout
-    flexWrap: 'wrap',
-    justifyContent: 'flex-start',
-  },
   arabicVerse: {
+    flex: 1,
     fontSize: 26,
     lineHeight: 52,
     textAlign: 'right',
+    writingDirection: 'rtl',
     fontFamily: FONTS.quran,
   },
   englishVerse: {
@@ -770,25 +776,6 @@ function VerseCard({ active, T, index, children }) {
   }));
   const card = <Animated.View style={[styles.verseItem, style]}>{children}</Animated.View>;
   return index < 8 ? <Reveal index={index} delay={60}>{card}</Reveal> : card;
-}
-
-// One recited word: color + soft highlight pill cross-fade instead of resizing,
-// so lines don't reflow on every word.
-function KaraokeWord({ word, active, verseActive, T, onPress }) {
-  const p = useSharedValue(active ? 1 : 0);
-  React.useEffect(() => {
-    p.value = withTiming(active ? 1 : 0, { duration: active ? 120 : 260 });
-  }, [active]);
-  const base = verseActive ? T.accentDeep : T.ink;
-  const style = useAnimatedStyle(() => ({
-    color: interpolateColor(p.value, [0, 1], [base, T.accent]),
-    backgroundColor: interpolateColor(p.value, [0, 1], [T.accent + '00', T.accent + '26']),
-  }), [base]);
-  return (
-    <Animated.Text onPress={onPress} suppressHighlighting style={[styles.arabicVerse, styles.wordPill, { fontWeight: verseActive ? '600' : '400' }, style]}>
-      {word}{' '}
-    </Animated.Text>
-  );
 }
 
 function VerseSkeleton({ T }) {

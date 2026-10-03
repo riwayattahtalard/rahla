@@ -75,7 +75,7 @@ export default function SearchScreen({ T, navigation }) {
   );
 
   return (
-    <Page T={T} pad={false}>
+    <Page T={T} pad={false} scroll={false}>
       {/* Search Bar */}
       <View style={styles.header}>
         <Touchable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={t('back')}>
