@@ -1,5 +1,5 @@
-# Build stage
-FROM golang:alpine AS builder
+# Build stage (Go version pinned to go.mod)
+FROM golang:1.26-alpine AS builder
 
 WORKDIR /app
 
@@ -8,10 +8,10 @@ RUN go mod download
 
 COPY . .
 
-RUN CGO_ENABLED=0 GOOS=linux go build -o main .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o main .
 
 # Run stage
-FROM alpine:3.19
+FROM alpine:3.20
 
 WORKDIR /app
 
@@ -24,6 +24,11 @@ COPY sync_translations.js .
 
 # Secrets (.env) are NOT baked into the image — compose passes them via env_file.
 COPY --from=builder /app/main .
+
+# Run as an unprivileged user. /app/uploads is created here, owned by it, so
+# a named volume mounted there starts with the right owner.
+RUN adduser -D -H -u 10001 app && mkdir -p /app/uploads && chown app /app/uploads
+USER app
 
 EXPOSE 8080
 

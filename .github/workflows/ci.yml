@@ -15,11 +15,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
+          # Latest patch of the go.mod version: security fixes of the
+          # standard library come with patch releases.
           go-version-file: backend/go.mod
+          check-latest: true
           cache-dependency-path: backend/go.sum
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go build ./...
       - run: go vet ./...
+      - run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
       - run: go test ./...
+      - name: Known vulnerabilities reachable from our code
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
   mobile:
     runs-on: ubuntu-latest
@@ -34,7 +42,9 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
-      # Recitation alignment unit tests
+      # 0 errors required (warnings are tracked debt, see ARCHITECTURE.md)
+      - run: npm run lint
+      # Recitation alignment, prayer times, the Path, the reader…
       - run: npm test
       # Catches syntax errors and unresolved imports across the whole app
       - run: npx expo export --platform android --output-dir /tmp/expo-export
@@ -55,3 +65,5 @@ jobs:
           cache-dependency-path: admin/package-lock.json
       - run: npm ci
       - run: npx vite build
+      # The panel's runtime dependencies (build tools are not shipped)
+      - run: npm audit --omit=dev --audit-level=high

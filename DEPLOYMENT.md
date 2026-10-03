@@ -41,6 +41,7 @@ Audio (`backend/static`, `backend/uploads`) is served by Caddy directly from dis
 ## 2. Backups
 
 - The `backup` service dumps the database at start-up, then **every day at `BACKUP_HOUR` (UTC)**, into `deploy/backups/quarn-<date>.sql.gz`, and keeps `BACKUP_KEEP_DAYS` days (14 by default). A dump is written to a temporary name and checked before it replaces anything.
+- Audio uploaded from the admin panel lives in the `uploads` Docker volume (the API runs as an unprivileged user and writes there), not in the database dumps: include it in the off-site copy, e.g. `docker run --rm -v quarn_uploads:/u -v "$PWD/backups":/b alpine tar czf /b/uploads.tgz -C /u .`
 - **Copy the backups off the server** (the server's disk is a single point of failure). For example, a nightly `rclone copy deploy/backups remote:quarn-backups` from cron.
 - Backup now: `docker compose -f docker-compose.prod.yml exec backup sh /backup.sh once`.
 - Restore: `./restore.sh backups/<file>.sql.gz`. It stops the API, replaces the database and restarts. **Test a restore every few months**: a backup you have never restored is a hope, not a backup.

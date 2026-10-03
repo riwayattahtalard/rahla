@@ -1,13 +1,16 @@
-# Quarn Application - Technical Documentation
+# Rahla — رحلة
+
+*Your journey through the Quran.* Public name **Rahla** (package `app.rahla`); the code base and Go module keep the internal name *Quarn*.
 
 ## 🌟 Philosophy
-Quarn is a premium spiritual companion app designed with a focus on high-performance architecture (Go Backend) and a stunning, native-first user experience (React Native).
+Rahla is a premium spiritual companion app designed with a focus on high-performance architecture (Go Backend) and a stunning, native-first user experience (React Native).
 
 ## 🏗️ Architecture
 The project follows **Clean Architecture** principles to ensure the code is testable, decoupled, and horizontally scalable.
 
 > Layers, conventions and quality gates for contributors: see [ARCHITECTURE.md](ARCHITECTURE.md).
 > Running it in production (HTTPS, backups, store builds): see [DEPLOYMENT.md](DEPLOYMENT.md).
+> Older notes (April 2026 status, session logs, the Raspberry Pi plan) are kept in [docs/history/](docs/history/).
 
 ### Backend (Go)
 - **Entities**: Core business models (User, Token, Zikr, Quran) defined in the `domain` package.

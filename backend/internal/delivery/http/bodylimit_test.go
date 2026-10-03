@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"io"
 	"mime/multipart"
+	"net"
+	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"testing"
@@ -27,16 +29,26 @@ func TestBodySizeLimit(t *testing.T) {
 	app.Post("/json", echo)
 	app.Post("/upload", echo)
 
+	// A real listener: app.Test can't send a chunked body (it writes a
+	// Content-Length header for it).
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go app.Listener(ln) //nolint:errcheck // stopped by Shutdown below
+	defer app.Shutdown()
+	base := "http://" + ln.Addr().String()
+
 	send := func(path string, size int, chunked bool) int {
-		req := httptest.NewRequest("POST", path, bytes.NewReader(make([]byte, size)))
-		if chunked {
-			req.ContentLength = -1
-			req.TransferEncoding = []string{"chunked"}
+		var body io.Reader = bytes.NewReader(make([]byte, size))
+		if chunked { // a reader of unknown length: the client sends it chunked
+			body = io.MultiReader(body)
 		}
-		resp, err := app.Test(req)
+		resp, err := http.Post(base+path, "application/octet-stream", body)
 		if err != nil {
-			t.Fatalf("%s %d: %v", path, size, err)
+			return 0 // the server closed the connection after answering 413 mid-upload
 		}
+		defer resp.Body.Close()
 		io.Copy(io.Discard, resp.Body)
 		return resp.StatusCode
 	}

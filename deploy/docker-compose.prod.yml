@@ -38,7 +38,9 @@ services:
         condition: service_healthy
     volumes:
       - ../backend/static:/app/static:ro
-      - ../backend/uploads:/app/uploads
+      # Uploaded audio: a named volume, writable by the API's unprivileged
+      # user (a host folder would need a chown on every server).
+      - uploads:/app/uploads
     expose:
       - "8080"
     healthcheck:
@@ -64,7 +66,7 @@ services:
       - ../admin/dist:/srv/admin:ro
       # Audio served by Caddy itself (see the Caddyfile).
       - ../backend/static:/srv/backend/static:ro
-      - ../backend/uploads:/srv/backend/uploads:ro
+      - uploads:/srv/backend/uploads:ro
       - ../landing:/srv/site:ro
       - caddy_data:/data
       - caddy_config:/config
@@ -100,5 +102,6 @@ services:
 
 volumes:
   db_data:
+  uploads:
   caddy_data:
   caddy_config:

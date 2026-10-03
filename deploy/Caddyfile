@@ -46,10 +46,13 @@
 	}
 }
 
-# The admin panel (a static build calling the API above).
+# The admin panel (a static build calling the API above). The CSP only lets
+# it load its own code and talk to the API: an injected script could not
+# send the admin's session anywhere else.
 {$ADMIN_DOMAIN} {
 	import security_headers
 	header X-Frame-Options "DENY"
+	header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; media-src 'self' https:; connect-src 'self' https://{$DOMAIN}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 	encode zstd gzip
 	root * /srv/admin
 	try_files {path} /index.html
