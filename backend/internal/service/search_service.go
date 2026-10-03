@@ -5,5 +5,5 @@ import (
 )
 
 type SearchService interface {
-	Search(query string) ([]domain.SearchResult, error)
+	Search(query, lang string) ([]domain.SearchResult, error)
 }

@@ -2,6 +2,7 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { streakReminderPlan } from './path/reminder';
+import { prayerSchedule } from './prayer/schedule';
 
 // Which reminders the user wants (chosen at sign-up, editable in Settings).
 const PREFS_KEY = 'reminderPrefs';
@@ -42,19 +43,10 @@ const ADHAN_COPY = {
   }
 };
 
-const SMART_COPY = {
-  en: {
-    streak_title: "Don't Break Your Streak!",
-    streak_body: (days) => `You are on a ${days}-day spiritual streak. Read a few verses now to keep it alive!`,
-    circle_title: "Spiritual Community",
-    circle_body: "Your circle is growing! Check in to see how your brothers and sisters are progressing.",
-  },
-  fr: {
-    streak_title: "Ne brisez pas votre série !",
-    streak_body: (days) => `Vous avez une série spirituelle de ${days} jours. Lisez quelques versets maintenant pour la maintenir !`,
-    circle_title: "Communauté Spirituelle",
-    circle_body: "Votre cercle s'agrandit ! Connectez-vous pour voir les progrès des autres membres.",
-  }
+const CIRCLE_COPY = {
+  en: ['Your circle 🤝', 'See how your circle is doing this week, and encourage each other.'],
+  fr: ['Votre cercle 🤝', 'Voyez où en est votre cercle cette semaine, et encouragez-vous.'],
+  ar: ['حلقتك 🤝', 'اطّلع على تقدّم حلقتك هذا الأسبوع، وتشجّعوا معًا.'],
 };
 
 const STREAK_COPY = {
@@ -82,13 +74,17 @@ const REVIEW_COPY = {
 // notification, so each kind of reminder can be refreshed without wiping the
 // others (the old code cancelled *everything* whenever prayers were rescheduled).
 const ID = {
-  prayer: (name) => `prayer-${name}`,
+  prayer: (name) => `prayer-${name}`, // legacy daily reminders (one per prayer, fixed time)
   streak: 'smart-streak', // legacy daily reminder, replaced by streakGuard
   streakGuard: 'streak-guard',
   circle: 'smart-circle',
   review: 'learn-review',
 };
 const PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+// Android channel of the prayer reminders. The first one ('adhan') was created
+// with a sound file that was never bundled; a channel's sound can't change, so
+// it is replaced (and deleted) rather than reused.
+const PRAYER_CHANNEL = 'prayer-times';
 
 
 Notifications.setNotificationHandler({
@@ -111,70 +107,66 @@ export const NotificationService = {
     if (finalStatus !== 'granted') return false;
 
     if (Platform.OS === 'android') {
-      Notifications.setNotificationChannelAsync('adhan', {
-        name: 'Adhan Reminders',
+      await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL, {
+        name: 'Prayer times',
         importance: Notifications.AndroidImportance.MAX,
-        sound: 'adhan.wav', // Only works if adhan.wav is in android/app/src/main/res/raw
+        sound: 'default',
         vibrationPattern: [0, 250, 250, 250],
-      });
+      }).catch(() => {});
+      Notifications.deleteNotificationChannelAsync('adhan').catch(() => {});
     }
     return true;
   },
 
-  schedulePrayerNotifications: async (prayers, lang = 'en') => {
-    await Promise.all(PRAYERS.map(p => Notifications.cancelScheduledNotificationAsync(ID.prayer(p)).catch(() => {})));
-    if (!(await getReminderPrefs()).adhan) return;
+  /** Removes every prayer reminder (the dated ones and the old daily ones). */
+  cancelPrayerNotifications: async () => {
+    const pending = await Notifications.getAllScheduledNotificationsAsync().catch(() => []);
+    const ids = new Set([...PRAYERS.map(ID.prayer), ...pending.map((n) => n.identifier).filter((id) => id.startsWith('prayer-'))]);
+    await Promise.all([...ids].map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
+  },
+
+  /**
+   * One dated reminder per prayer for the next days (prayer/schedule.js), each
+   * computed for its own date: no drift, right across clock changes. Called
+   * whenever the app shows prayer times, so the window keeps moving forward.
+   */
+  schedulePrayerNotifications: async (place, settings, lang = 'en') => {
+    await NotificationService.cancelPrayerNotifications();
+    if (!place || !(await getReminderPrefs()).adhan) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
 
     const copy = ADHAN_COPY[lang] || ADHAN_COPY.en;
-    let count = 0;
-
-    for (const prayer of prayers) {
-      // Map names if needed (e.g. if prayer.name is 'Fajr')
-      const pName = prayer.name;
-      const pAr = prayer.ar || '';
-
-      const [hours, minutes] = prayer.time.split(':').map(Number);
-
-      // Daily trigger: keeps reminding even if the app isn't opened for a few
-      // days (times drift slightly until the next refresh from the Home screen).
+    for (const p of prayerSchedule(place, settings)) {
       await Notifications.scheduleNotificationAsync({
-        identifier: ID.prayer(pName),
+        identifier: p.id,
         content: {
-          title: copy.title(pName, pAr),
-          body: copy.body(pName),
-          // No adhan recording is bundled yet: use the system sound so the
-          // reminder is never silent. (Add a licensed adhan file to use it here.)
+          title: copy.title(p.en, p.ar),
+          body: copy.body(p.en),
+          // No adhan recording is bundled yet: the system sound, never silent.
           sound: 'default',
-          data: { prayer: pName },
+          data: { type: 'prayer', prayer: p.key },
         },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: hours, minute: minutes, channelId: 'adhan' },
-      });
-      count++;
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: PRAYER_CHANNEL },
+      }).catch(() => {});
     }
-    
-    console.log(`Scheduled ${count} localized notifications in ${lang}`);
   },
 
   cancelAll: async () => {
     await Notifications.cancelAllScheduledNotificationsAsync();
   },
 
-  scheduleSmartReminders: async (journeyData, lang = 'en') => {
-    const copy = SMART_COPY[lang] || SMART_COPY.en;
-
+  /** A gentle look-in every 3 days, only for members of a circle. */
+  scheduleCircleReminder: async (circleCount, lang = 'en') => {
     // The old "daily at 8 PM whatever happens" streak reminder is replaced by
     // scheduleStreakGuard (only when the goal isn't met): remove it from devices.
     await Notifications.cancelScheduledNotificationAsync(ID.streak).catch(() => {});
-
-    // Circle prompt (every 3 days). Without an explicit `type` the old
-    // trigger was treated as "deliver now", firing on every Home screen visit.
+    await Notifications.cancelScheduledNotificationAsync(ID.circle).catch(() => {});
+    if (!circleCount) return;
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    const [title, body] = CIRCLE_COPY[lang] || CIRCLE_COPY.en;
     await Notifications.scheduleNotificationAsync({
       identifier: ID.circle,
-      content: {
-        title: copy.circle_title,
-        body: copy.circle_body,
-        data: { type: 'circle' },
-      },
+      content: { title, body, data: { type: 'circle' } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
         seconds: 60 * 60 * 24 * 3,

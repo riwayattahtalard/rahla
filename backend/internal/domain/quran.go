@@ -1,5 +1,11 @@
 package domain
 
+import (
+	"strconv"
+	"strings"
+	"time"
+)
+
 type Surah struct {
 	Number         int    `json:"number" db:"number"`
 	NameAr         string `json:"name_ar" db:"name_ar"`
@@ -41,9 +47,31 @@ type Juz struct {
 }
 
 type Bookmark struct {
-	UserID     string `json:"user_id"`
-	EntityType string `json:"entity_type"` // 'surah', 'ayah'
-	EntityID   string `json:"entity_id"`
+	EntityType string    `json:"entity_type" db:"entity_type"` // 'surah', 'ayah'
+	EntityID   string    `json:"entity_id" db:"entity_id"`     // "36" or "2:255"
+	CreatedAt  time.Time `json:"created_at" db:"created_at"`
+	// What the list shows, joined from the Quran text.
+	SurahNumber int    `json:"surah_number" db:"surah_number"`
+	AyahNumber  int    `json:"ayah_number" db:"ayah_number"` // 0 for a surah bookmark
+	SurahNameEn string `json:"surah_name_en" db:"name_en"`
+	SurahNameAr string `json:"surah_name_ar" db:"name_ar"`
+	TextAr      string `json:"text_ar" db:"text_ar"`
+}
+
+// ValidBookmark checks a bookmark reference: a surah ("36") or an ayah ("2:255").
+func ValidBookmark(entityType, entityID string) bool {
+	parts := strings.Split(entityID, ":")
+	num := func(s string, max int) bool {
+		n, err := strconv.Atoi(s)
+		return err == nil && n >= 1 && n <= max && strconv.Itoa(n) == s
+	}
+	switch entityType {
+	case "surah":
+		return len(parts) == 1 && num(parts[0], TotalSurahs)
+	case "ayah":
+		return len(parts) == 2 && num(parts[0], TotalSurahs) && num(parts[1], 286)
+	}
+	return false
 }
 
 type QuranProgress struct {

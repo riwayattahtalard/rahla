@@ -145,7 +145,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     if (key === 'adhan') {
       // Prayer reminders are rebuilt from today's times on the Home screen;
       // turning them off cancels them right away.
-      if (!next.adhan) await NotificationService.schedulePrayerNotifications([], lang);
+      if (!next.adhan) await NotificationService.cancelPrayerNotifications();
     } else {
       await NotificationService.scheduleHabitReminders(lang);
     }

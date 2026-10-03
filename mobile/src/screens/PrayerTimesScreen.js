@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Modal, Dimensions } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import * as Haptics from 'expo-haptics';
@@ -10,15 +10,17 @@ import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
 import { NotificationService , getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
-import { computePrayerTimes, METHODS, DEFAULT_SETTINGS } from '../prayer/times';
+import { computePrayerTimes, METHODS, DEFAULT_SETTINGS, PRAYERS } from '../prayer/times';
 import { getPlace, getPrayerSettings, savePrayerSettings, placeFromGPS } from '../prayer/settings';
+import { resolveSettings, methodForCountry, countryCodeOf } from '../prayer/methods';
 import { toHijri, formatHijri } from '../prayer/hijri';
 import { FONTS } from '../fonts';
 import { updatePrayerWidget } from '../widgets';
 
-// The notification service expects { name, ar, time }; this screen's rows also
-// include Sunrise, which isn't a prayer to be called to.
-const toSchedule = (list) => list.filter(p => !p.nonFard).map(p => ({ name: p.en, ar: p.ar, time: p.t }));
+// Prayers whose time can be nudged to match the local mosque.
+const ADJUSTABLE = PRAYERS.filter((p) => !p.nonFard);
+const MAX_ADJUST = 30;
+const SHEET_MAX = Dimensions.get('window').height * 0.75;
 
 export default function PrayerTimesScreen({ T, navigation }) {
   const { t, lang } = useLanguage();
@@ -42,15 +44,13 @@ export default function PrayerTimesScreen({ T, navigation }) {
       }
       setRemindersEnabled(true);
       await saveReminderPrefs({ ...(await getReminderPrefs()), adhan: true });
-      if (prayers.length > 0) {
-        await NotificationService.schedulePrayerNotifications(toSchedule(prayers), lang);
-      }
+      if (place) await NotificationService.schedulePrayerNotifications(place, settings, lang);
       Alert.alert(t('adhan_reminders'), t('adhan_enabled'));
     } else {
       setRemindersEnabled(false);
       // Only the prayer reminders: review and azkar reminders stay scheduled.
       await saveReminderPrefs({ ...(await getReminderPrefs()), adhan: false });
-      await NotificationService.schedulePrayerNotifications([], lang);
+      await NotificationService.cancelPrayerNotifications();
     }
   };
 
@@ -58,12 +58,13 @@ export default function PrayerTimesScreen({ T, navigation }) {
   const recompute = (where, s) => {
     const list = computePrayerTimes(where, s).map(p => ({ ...p, label: p.nonFard ? t('sunrise') : undefined }));
     setPrayers(list);
-    NotificationService.schedulePrayerNotifications(toSchedule(list), lang);
+    NotificationService.schedulePrayerNotifications(where, s, lang);
   };
 
   const fetchData = async () => {
     try {
-      const [where, s] = await Promise.all([getPlace(), getPrayerSettings()]);
+      const where = await getPlace();
+      const s = await getPrayerSettings(where);
       setPlace(where);
       setSettings(s);
       recompute(where, s);
@@ -80,13 +81,21 @@ export default function PrayerTimesScreen({ T, navigation }) {
     }, [])
   );
 
+  // Saves what the user chose; the method/madhab left on "auto" follow the place's country.
   const updateSettings = async (patch) => {
-    const next = { ...settings, ...patch };
+    const saved = { ...settings, ...patch };
+    const next = resolveSettings(saved, place, DEFAULT_SETTINGS);
     setSettings(next);
-    await savePrayerSettings(next);
+    await savePrayerSettings(saved);
     if (place) recompute(place, next);
     updatePrayerWidget(lang);
     Haptics.selectionAsync().catch(() => {});
+  };
+
+  const adjust = (key, delta) => {
+    const adj = { ...DEFAULT_SETTINGS.adjustments, ...(settings.adjustments || {}) };
+    adj[key] = Math.max(-MAX_ADJUST, Math.min(MAX_ADJUST, (adj[key] || 0) + delta));
+    updateSettings({ adjustments: adj });
   };
 
   const useGPS = async () => {
@@ -98,7 +107,10 @@ export default function PrayerTimesScreen({ T, navigation }) {
         return;
       }
       setPlace(where);
-      recompute(where, settings);
+      // A new country may mean another default method.
+      const next = resolveSettings(settings, where, DEFAULT_SETTINGS);
+      setSettings(next);
+      recompute(where, next);
       updatePrayerWidget(lang);
       // Keep the profile in sync for Circles / the pulse map.
       if (where.city && where.country) api.updateLocation(where.city, where.country).catch(() => {});
@@ -213,12 +225,13 @@ export default function PrayerTimesScreen({ T, navigation }) {
         <Touchable activeOpacity={1} style={styles.overlay} onPress={() => setShowSettings(false)}>
           <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.sheet, { backgroundColor: T.page }]}>
             <Touchable activeOpacity={1} onPress={() => {}}>
+              <ScrollView style={{ maxHeight: SHEET_MAX }} showsVerticalScrollIndicator={false}>
               <Text style={[styles.sheetTitle, { color: T.ink }]}>{t('calculation_settings')}</Text>
 
               <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('asr_madhab')}</Text>
               <View style={styles.segment}>
                 {[['shafi', t('madhab_shafi')], ['hanafi', t('madhab_hanafi')]].map(([k, label]) => (
-                  <Touchable key={k} onPress={() => updateSettings({ madhab: k })}
+                  <Touchable key={k} onPress={() => updateSettings({ madhab: k, madhabSource: 'user' })}
                     style={[styles.segmentBtn, { borderColor: T.hairlineStrong }, settings.madhab === k && { backgroundColor: T.accent, borderColor: T.accent }]}>
                     <Text style={{ color: settings.madhab === k ? '#fff' : T.ink, fontWeight: '600', fontSize: 13 }}>{label}</Text>
                   </Touchable>
@@ -240,13 +253,41 @@ export default function PrayerTimesScreen({ T, navigation }) {
               </View>
 
               <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('calculation_method')}</Text>
-              <ScrollView style={{ maxHeight: 260 }}>
+              <View>
+                <Touchable onPress={() => updateSettings({ methodSource: 'auto', madhabSource: 'auto' })} style={[styles.methodRow, { borderBottomColor: T.hairline }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: T.ink, fontWeight: '600' }}>{t('method_auto')}</Text>
+                    <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{METHODS[methodForCountry(countryCodeOf(place))]}</Text>
+                  </View>
+                  {settings.methodSource !== 'user' && <Ionicons name="checkmark-circle" size={18} color={T.accent} />}
+                </Touchable>
                 {Object.entries(METHODS).map(([k, label]) => (
-                  <Touchable key={k} onPress={() => updateSettings({ method: k })} style={[styles.methodRow, { borderBottomColor: T.hairline }]}>
+                  <Touchable key={k} onPress={() => updateSettings({ method: k, methodSource: 'user' })} style={[styles.methodRow, { borderBottomColor: T.hairline }]}>
                     <Text style={{ color: T.ink, flex: 1 }}>{label}</Text>
-                    {settings.method === k && <Ionicons name="checkmark-circle" size={18} color={T.accent} />}
+                    {settings.methodSource === 'user' && settings.method === k && <Ionicons name="checkmark-circle" size={18} color={T.accent} />}
                   </Touchable>
                 ))}
+              </View>
+
+              <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('time_adjustments')}</Text>
+              <Text style={{ color: T.muted, fontSize: 12, marginBottom: 6 }}>{t('time_adjustments_hint')}</Text>
+              {ADJUSTABLE.map((p) => {
+                const v = settings.adjustments?.[p.key] || 0;
+                return (
+                  <View key={p.key} style={[styles.adjustRow, { borderBottomColor: T.hairline }]}>
+                    <Text style={{ color: T.ink, flex: 1 }}>{p.en} <Text style={{ color: T.muted }}>{p.ar}</Text></Text>
+                    <Touchable onPress={() => adjust(p.key, -1)} style={[styles.stepBtnSmall, { borderColor: T.hairlineStrong }]} accessibilityLabel={`${p.en} −1`}>
+                      <Ionicons name="remove" size={15} color={T.ink} />
+                    </Touchable>
+                    <Text style={{ color: v ? T.accentDeep : T.muted, fontWeight: '700', minWidth: 54, textAlign: 'center' }}>
+                      {v > 0 ? '+' : ''}{v} min
+                    </Text>
+                    <Touchable onPress={() => adjust(p.key, 1)} style={[styles.stepBtnSmall, { borderColor: T.hairlineStrong }]} accessibilityLabel={`${p.en} +1`}>
+                      <Ionicons name="add" size={15} color={T.ink} />
+                    </Touchable>
+                  </View>
+                );
+              })}
               </ScrollView>
             </Touchable>
           </Animated.View>
@@ -267,6 +308,8 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center' },
   stepBtn: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   methodRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1 },
+  adjustRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, gap: 8 },
+  stepBtnSmall: { width: 32, height: 32, borderRadius: 10, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   topBar: {
     paddingHorizontal: 22,
     paddingTop: 56,

@@ -6,9 +6,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { openReader, openDhikr } from '../navigation/links';
+
+const ICONS = { surah: 'book-outline', ayah: 'document-text-outline', azkar: 'heart-outline' };
 
 export default function SearchScreen({ T, navigation }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -21,29 +24,40 @@ export default function SearchScreen({ T, navigation }) {
 
     const delayDebounce = setTimeout(async () => {
       setLoading(true);
-      const data = await api.globalSearch(query);
+      const data = await api.globalSearch(query.trim(), lang);
       setResults(data || []);
       setLoading(false);
     }, 400);
 
     return () => clearTimeout(delayDebounce);
-  }, [query]);
+  }, [query, lang]);
+
+  const open = async (item) => {
+    const meta = item.metadata || {};
+    if (item.type === 'surah') {
+      openReader(navigation, { n: meta.surah || Number(item.id), title: item.title_en });
+    } else if (item.type === 'ayah') {
+      const [surah, ayah] = item.id.split(':').map(Number);
+      openReader(navigation, { n: surah, startAyah: ayah });
+    } else if (item.type === 'azkar') {
+      // Open the whole list the dhikr belongs to, at that dhikr.
+      const data = await api.getAzkar();
+      const cat = (data.categories || []).find((c) => String(c.id) === String(meta.category_id));
+      if (!cat) return;
+      const index = Math.max(0, (cat.items || []).findIndex((i) => i.id === meta.item_id));
+      openDhikr(navigation, { id: cat.id, title: cat.name_en, items: cat.items || [], lastIndex: index });
+    }
+  };
 
   const renderItem = ({ item, index }) => (
     <Reveal index={index} delay={40}>
     <Touchable 
       style={[styles.item, { borderBottomColor: T.hairline }]}
-      onPress={() => {
-        if (item.type === 'surah') {
-          navigation.navigate('Quran', { screen: 'QuranReader', params: { n: parseInt(item.id), title: item.title_en } });
-        } else if (item.type === 'azkar') {
-          navigation.navigate('Azkar', { screen: 'DhikrReader', params: { title: item.title_en } });
-        }
-      }}
+      onPress={() => open(item)}
     >
       <View style={[styles.iconBox, { backgroundColor: T.surface }]}>
          <Ionicons 
-            name={item.type === 'surah' ? 'book-outline' : 'heart-outline'} 
+            name={ICONS[item.type] || 'search'} 
             size={18} 
             color={T.accent} 
          />
@@ -64,7 +78,7 @@ export default function SearchScreen({ T, navigation }) {
     <Page T={T} pad={false}>
       {/* Search Bar */}
       <View style={styles.header}>
-        <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityLabel={t('back')}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
         </Touchable>
         <View style={[styles.searchBox, { backgroundColor: T.surface, borderColor: T.hairlineStrong }]}>
@@ -90,7 +104,7 @@ export default function SearchScreen({ T, navigation }) {
         ListEmptyComponent={() => (
           <View style={styles.empty}>
             <Text style={[styles.emptyText, { color: T.muted }]}>
-              {query.length < 2 ? t('start_typing') : t('no_results')}
+              {query.trim().length < 2 ? t('start_typing') : (loading ? '' : t('no_results'))}
             </Text>
           </View>
         )}

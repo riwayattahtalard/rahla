@@ -16,8 +16,7 @@ func NewSearchHandler(router fiber.Router, service service.SearchService) {
 }
 
 func (h *SearchHandler) Search(c *fiber.Ctx) error {
-	query := c.Query("q")
-	results, err := h.service.Search(query)
+	results, err := h.service.Search(c.Query("q"), c.Query("lang", "en"))
 	if err != nil {
 		return err
 	}

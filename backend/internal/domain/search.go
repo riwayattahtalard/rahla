@@ -10,5 +10,7 @@ type SearchResult struct {
 }
 
 type SearchRepository interface {
-	GlobalSearch(query string) ([]SearchResult, error)
+	// GlobalSearch looks up surahs, azkar and ayahs; lang picks the
+	// translation searched and shown for ayahs.
+	GlobalSearch(query, lang string) ([]SearchResult, error)
 }

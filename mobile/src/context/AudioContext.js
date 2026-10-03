@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useRef, useEffect } from 'react';
+import React, { createContext, useState, useContext, useRef, useEffect, useCallback } from 'react';
 import { Audio } from 'expo-av';
 import * as SecureStore from 'expo-secure-store';
 import { CacheManager } from '../utils/CacheManager';
@@ -6,7 +6,6 @@ import { api } from '../api';
 import { BACKEND_BASE } from '../config';
 
 const AudioContext = createContext();
-
 
 export const AudioProvider = ({ children }) => {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -17,6 +16,14 @@ export const AudioProvider = ({ children }) => {
   const [duration, setDuration] = useState(0);
   const [selectedReciter, setSelectedReciter] = useState(null); // { id, name, slug }
   const soundRef = useRef(null);
+  // The playing track and its end callback, read by the status listener. They
+  // live in refs: the listener is created once per sound, and state captured
+  // at that moment would be the *previous* track.
+  const trackRef = useRef(null);
+  const onFinishRef = useRef(null);
+  // Each playTrack call gets a number; a slower, older call that finishes
+  // loading after a newer one unloads its sound instead of playing over it.
+  const loadSeq = useRef(0);
 
   useEffect(() => {
     // Load saved reciter
@@ -47,61 +54,73 @@ export const AudioProvider = ({ children }) => {
     await SecureStore.setItemAsync('selectedReciter', JSON.stringify(reciter));
   };
 
-
-  const onPlaybackStatusUpdate = (status) => {
-    if (status.isLoaded) {
-      setPosition(status.positionMillis || 0);
-      setDuration(status.durationMillis || 0);
-      if (status.didJustFinish) {
-        setIsPlaying(false);
-        setPosition(0);
-        // Log completion for badges
-        if (currentTrack?.id) {
-           api.logEvent('complete_audio', 'surah', currentTrack.id);
-        }
-      }
+  const onPlaybackStatusUpdate = useCallback((status) => {
+    if (!status.isLoaded) return;
+    setPosition(status.positionMillis || 0);
+    setDuration(status.durationMillis || 0);
+    if (status.didJustFinish) {
+      setIsPlaying(false);
+      setPosition(0);
+      const track = trackRef.current;
+      // Feeds listening goals and audio badges (surahs only).
+      if (track?.id) api.logEvent('complete_audio', 'surah', track.id);
+      const onFinish = onFinishRef.current;
+      onFinishRef.current = null;
+      onFinish?.(track);
     }
-  };
+  }, []);
 
+  /**
+   * Plays url (a backend path or a full URL). `id` is the surah number for
+   * Quran recitation ('' for other audio). `onFinish(track)` runs when the
+   * track plays to its end (e.g. to continue with the next surah of a juz).
+   */
+  const playTrack = async (url, title, subtitle, startPositionMillis = 0, id = '', { onFinish } = {}) => {
+    const fullUrl = url && url.startsWith('/') ? `${BACKEND_BASE}${url}` : url;
 
-  const playTrack = async (url, title, subtitle, startPositionMillis = 0, id = '') => {
-    try {
-
-      let fullUrl = url;
-      if (url && url.startsWith('/')) {
-        fullUrl = `${BACKEND_BASE}${url}`;
-      }
-
-      // Check Cache
-      const cachedUri = await CacheManager.isCached(fullUrl);
-      const audioUri = cachedUri ? CacheManager.getLocalPath(fullUrl) : fullUrl;
-
-      if (currentTrack?.url === fullUrl && soundRef.current) {
+    if (currentTrack?.url === fullUrl && soundRef.current) {
+      if (!startPositionMillis) {
         togglePlayback();
         return;
       }
+      // Same file, another place in it ("play from this verse"): just seek.
+      onFinishRef.current = onFinish || null;
+      await soundRef.current.setPositionAsync(startPositionMillis).catch(() => {});
+      await soundRef.current.playAsync().catch(() => {});
+      setIsPlaying(true);
+      return;
+    }
 
-      if (soundRef.current) {
-        await soundRef.current.unloadAsync();
-      }
+    const seq = ++loadSeq.current;
+    try {
+      const cachedUri = await CacheManager.isCached(fullUrl);
+      const audioUri = cachedUri ? CacheManager.getLocalPath(fullUrl) : fullUrl;
 
+      const previous = soundRef.current;
+      soundRef.current = null;
+      if (previous) await previous.unloadAsync().catch(() => {});
+
+      const track = { id: String(id || ''), url: fullUrl, localUri: cachedUri ? audioUri : null, title, subtitle };
+      trackRef.current = track;
+      onFinishRef.current = onFinish || null;
       setIsLoading(true);
-      setCurrentTrack({ id, url: fullUrl, localUri: cachedUri ? audioUri : null, title, subtitle });
-      
-      const { sound } = await Audio.Sound.createAsync(
+      setCurrentTrack(track);
 
+      const { sound } = await Audio.Sound.createAsync(
         { uri: audioUri },
         { shouldPlay: true, isMuted, positionMillis: startPositionMillis },
         onPlaybackStatusUpdate
       );
-
-      
+      if (seq !== loadSeq.current) { // a newer track was asked for meanwhile
+        sound.unloadAsync().catch(() => {});
+        return;
+      }
       soundRef.current = sound;
       setIsPlaying(true);
-      setIsLoading(false);
     } catch (e) {
-      console.log("Global Audio Error:", e);
-      setIsLoading(false);
+      console.log('Global Audio Error:', e);
+    } finally {
+      if (seq === loadSeq.current) setIsLoading(false);
     }
   };
 
@@ -125,6 +144,9 @@ export const AudioProvider = ({ children }) => {
   };
 
   const stopPlayback = async () => {
+    loadSeq.current++; // cancels a track still loading
+    onFinishRef.current = null;
+    trackRef.current = null;
     if (soundRef.current) {
       try {
         await soundRef.current.unloadAsync();
@@ -134,27 +156,27 @@ export const AudioProvider = ({ children }) => {
       soundRef.current = null;
     }
     setIsPlaying(false);
+    setIsLoading(false);
     setCurrentTrack(null);
     setPosition(0);
     setDuration(0);
   };
 
   return (
-    <AudioContext.Provider value={{ 
-      isPlaying, 
-      isMuted, 
-      currentTrack, 
+    <AudioContext.Provider value={{
+      isPlaying,
+      isMuted,
+      currentTrack,
       isLoading,
       position,
       duration,
       selectedReciter,
-      playTrack, 
-      togglePlayback, 
+      playTrack,
+      togglePlayback,
       toggleMute,
       stopPlayback,
       changeReciter
     }}>
-
       {children}
     </AudioContext.Provider>
   );

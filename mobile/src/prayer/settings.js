@@ -3,6 +3,7 @@
 import * as SecureStore from 'expo-secure-store';
 import * as Location from 'expo-location';
 import { DEFAULT_SETTINGS, DEFAULT_PLACE } from './times';
+import { resolveSettings } from './methods';
 
 const SETTINGS_KEY = 'prayerSettings';
 const PLACE_KEY = 'prayerPlace';
@@ -16,7 +17,11 @@ async function readJSON(key, fallback) {
   }
 }
 
-export const getPrayerSettings = () => readJSON(SETTINGS_KEY, DEFAULT_SETTINGS);
+/** What the user chose (method/madhab sources, adjustments, hijri offset). */
+export const getSavedPrayerSettings = () => readJSON(SETTINGS_KEY, DEFAULT_SETTINGS);
+/** The settings to compute with: the method follows the place's country until the user picks one. */
+export const getPrayerSettings = async (place) =>
+  resolveSettings(await getSavedPrayerSettings(), place || await getPlace(), DEFAULT_SETTINGS);
 export const savePrayerSettings = (s) => SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(s));
 
 /** Saved place, or Tunis with `isDefault: true` if the user never set one. */
@@ -28,13 +33,14 @@ export async function placeFromGPS() {
   const { status } = await Location.requestForegroundPermissionsAsync();
   if (status !== 'granted') return null;
   const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Low });
-  let city = '', country = '';
+  let city = '', country = '', countryCode = '';
   try {
     const [g] = await Location.reverseGeocodeAsync(pos.coords);
     city = g?.city || g?.subregion || g?.region || '';
     country = g?.country || '';
+    countryCode = g?.isoCountryCode || '';
   } catch (e) { /* names are optional */ }
-  const place = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, city, country };
+  const place = { latitude: pos.coords.latitude, longitude: pos.coords.longitude, city, country, countryCode };
   await savePlace(place);
   return place;
 }

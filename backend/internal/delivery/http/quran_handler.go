@@ -140,7 +140,7 @@ func (h *QuranHandler) ToggleBookmark(c *fiber.Ctx) error {
 		ID   string `json:"id"`
 	}{}
 	if err := c.BodyParser(&payload); err != nil {
-		return err
+		return apperror.BadRequest("invalid request body")
 	}
 
 	isBookmarked, err := h.service.ToggleBookmark(userID, payload.Type, payload.ID)

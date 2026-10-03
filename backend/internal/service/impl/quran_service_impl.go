@@ -51,6 +51,9 @@ func (u *quranService) GetJuzList() ([]domain.Juz, error) {
 }
 
 func (u *quranService) ToggleBookmark(userID, entityType, entityID string) (bool, error) {
+	if !domain.ValidBookmark(entityType, entityID) {
+		return false, apperror.Validation("a bookmark is a surah (\"36\") or an ayah (\"2:255\")")
+	}
 	return u.repo.ToggleBookmark(userID, entityType, entityID)
 }
 

@@ -99,7 +99,7 @@ export default function HomeScreen({ T, navigation }) {
   // Prayer times are computed on the phone (adhan-js): no network needed.
   const fetchData = async () => {
     try {
-      let [where, settings] = await Promise.all([getPlace(), getPrayerSettings()]);
+      let where = await getPlace();
       const profile = await api.getProfile().catch(() => null);
       if (profile && !profile.error) setUser(profile);
 
@@ -107,6 +107,7 @@ export default function HomeScreen({ T, navigation }) {
       if (where.isDefault && profile?.city && profile?.country) {
         where = (await placeFromCity(profile.city, profile.country).catch(() => null)) || where;
       }
+      const settings = await getPrayerSettings(where);
       setPlace(where);
 
       const rows = computePrayerTimes(where, settings);
@@ -122,7 +123,7 @@ export default function HomeScreen({ T, navigation }) {
 
       const hasPermission = await NotificationService.requestPermissions();
       if (hasPermission) {
-        NotificationService.schedulePrayerNotifications(list, lang);
+        NotificationService.schedulePrayerNotifications(where, settings, lang);
         NotificationService.scheduleHabitReminders(lang);
       }
 
@@ -138,12 +139,8 @@ export default function HomeScreen({ T, navigation }) {
         NotificationService.scheduleStreakGuard(p, lang).catch(() => {});
         updateStreakWidget(p, lang);
       });
-      // The journey feeds the smart reminders.
-      api.getUserJourney().then(data => {
-        if (data && !data.error) {
-          NotificationService.scheduleSmartReminders(data, lang);
-        }
-      }).catch(console.log);
+      // Circle members get a look-in reminder every few days.
+      api.getCircles().then((circles) => NotificationService.scheduleCircleReminder(circles.length, lang)).catch(() => {});
       setLoading(false);
     }
   };

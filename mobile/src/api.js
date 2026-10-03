@@ -215,7 +215,8 @@ export const api = {
   getGoals: () => get('/goals', []),
   setGoal: (type, target, freq) => fire('POST', '/goals', { goal_type: type, target_value: target, frequency: freq }),
 
-  globalSearch: (query) => get(`/search?q=${encodeURIComponent(query)}`, []),
+  // lang: the translation searched and shown for verses.
+  globalSearch: (query, lang = 'en') => get(`/search?q=${encodeURIComponent(query)}&lang=${lang}`, []),
 
   // ── Circles ──
   getCircles: () => get('/circles', []),

@@ -142,39 +142,38 @@ func (r *quranRepository) GetJuzList() ([]domain.Juz, error) {
 	return juzs, rows.Err()
 }
 
+// ToggleBookmark removes the bookmark if it exists, else adds it, and reports
+// whether it is now set.
 func (r *quranRepository) ToggleBookmark(userID, entityType, entityID string) (bool, error) {
-	// Check if exists
-	var exists bool
-	err := r.db.QueryRow("SELECT EXISTS(SELECT 1 FROM user_bookmarks WHERE user_id = $1 AND entity_type = $2 AND entity_id = $3)", userID, entityType, entityID).Scan(&exists)
+	res, err := r.db.Exec(`DELETE FROM user_bookmarks WHERE user_id = $1 AND entity_type = $2 AND entity_id = $3`, userID, entityType, entityID)
 	if err != nil {
 		return false, err
 	}
-
-	if exists {
-		_, err = r.db.Exec("DELETE FROM user_bookmarks WHERE user_id = $1 AND entity_type = $2 AND entity_id = $3", userID, entityType, entityID)
+	if n, err := res.RowsAffected(); err != nil || n > 0 {
 		return false, err
-	} else {
-		_, err = r.db.Exec("INSERT INTO user_bookmarks (user_id, entity_type, entity_id) VALUES ($1, $2, $3)", userID, entityType, entityID)
-		return true, err
 	}
+	_, err = r.db.Exec(`INSERT INTO user_bookmarks (user_id, entity_type, entity_id) VALUES ($1, $2, $3)
+		ON CONFLICT DO NOTHING`, userID, entityType, entityID)
+	return err == nil, err
 }
 
+// GetBookmarks lists the user's bookmarks, newest first, with the surah names
+// and the ayah text. The CASE keeps malformed old ids from failing the cast.
 func (r *quranRepository) GetBookmarks(userID string) ([]domain.Bookmark, error) {
-	rows, err := r.db.Query("SELECT user_id, entity_type, entity_id FROM user_bookmarks WHERE user_id = $1", userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var bookmarks []domain.Bookmark
-	for rows.Next() {
-		var b domain.Bookmark
-		if err := rows.Scan(&b.UserID, &b.EntityType, &b.EntityID); err != nil {
-			return nil, err
-		}
-		bookmarks = append(bookmarks, b)
-	}
-	return bookmarks, rows.Err()
+	bookmarks := []domain.Bookmark{}
+	err := r.db.Select(&bookmarks, `
+		SELECT b.entity_type, b.entity_id, b.created_at,
+		       s.number AS surah_number, s.name_en, s.name_ar,
+		       COALESCE(a.number_in_surah, 0) AS ayah_number, COALESCE(a.text_ar, '') AS text_ar
+		FROM user_bookmarks b
+		JOIN surahs s ON s.number = CASE WHEN b.entity_id ~ '^[0-9]+(:[0-9]+)?$'
+		                                 THEN split_part(b.entity_id, ':', 1)::int END
+		LEFT JOIN ayahs a ON b.entity_type = 'ayah' AND a.surah_number = s.number
+		     AND a.number_in_surah = CASE WHEN b.entity_id ~ '^[0-9]+:[0-9]+$'
+		                                  THEN split_part(b.entity_id, ':', 2)::int END
+		WHERE b.user_id = $1
+		ORDER BY b.created_at DESC`, userID)
+	return bookmarks, err
 }
 
 func (r *quranRepository) CreateSurah(s *domain.Surah) error {

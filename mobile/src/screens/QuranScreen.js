@@ -187,17 +187,33 @@ export default function QuranScreen({ T, navigation }) {
               </Reveal>
             ))}
 
+            {tab === 'bookmark' && !loading && bookmarks.length === 0 && (
+              <View style={styles.emptyBox}>
+                <Ionicons name="bookmark-outline" size={40} color={T.hairlineStrong} />
+                <Text style={[styles.emptyText, { color: T.muted }]}>{t('bookmarks_empty')}</Text>
+              </View>
+            )}
+
             {tab === 'bookmark' && bookmarks.map((b, idx) => (
-              <Reveal key={idx} index={idx} delay={35}>
-              <Touchable 
-                onPress={() => navigation.navigate('QuranReader', { n: b.entity_id.split(':')[0], title: 'Bookmark' })}
+              <Reveal key={`${b.entity_type}-${b.entity_id}`} index={idx} delay={35}>
+              <Touchable
+                onPress={() => navigation.navigate('QuranReader', {
+                  n: b.surah_number,
+                  title: b.surah_name_en,
+                  startAyah: b.ayah_number || undefined,
+                })}
                 style={[styles.listItem, { borderBottomColor: T.hairline }]}
               >
                 <Ionicons name="bookmark" size={20} color={T.accent} />
                 <View style={styles.surahDetails}>
-                  <Text style={[styles.enName, { color: T.ink }]}>{fmt(t('bookmark_label'), { k: b.entity_type === 'surah' ? t('surah') : t('ayah') })}</Text>
-                  <Text style={[styles.subName, { color: T.muted }]}>Location: {b.entity_id}</Text>
+                  <Text style={[styles.enName, { color: T.ink }]}>
+                    {b.ayah_number ? `${b.surah_name_en} · ${b.ayah_number}` : b.surah_name_en}
+                  </Text>
+                  {!!b.text_ar && (
+                    <Text numberOfLines={1} style={[styles.bookmarkAr, { color: T.muted }]}>{b.text_ar}</Text>
+                  )}
                 </View>
+                <Text style={[styles.bookmarkSurahAr, { color: T.accentDeep }]}>{b.surah_name_ar}</Text>
                 <Ionicons name="chevron-forward" size={16} color={T.muted} />
               </Touchable>
               </Reveal>
@@ -212,6 +228,10 @@ export default function QuranScreen({ T, navigation }) {
 
 
 const styles = StyleSheet.create({
+  emptyBox: { alignItems: 'center', paddingVertical: 48, paddingHorizontal: 40, gap: 12 },
+  emptyText: { fontSize: 14, lineHeight: 21, textAlign: 'center' },
+  bookmarkAr: { fontSize: 15, fontFamily: FONTS.quran, textAlign: 'right', marginTop: 4 },
+  bookmarkSurahAr: { fontSize: 16, fontFamily: FONTS.arabic, marginRight: 8 },
   topBar: {
     paddingHorizontal: 22,
     paddingTop: 56,

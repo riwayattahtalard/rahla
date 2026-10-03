@@ -241,7 +241,7 @@ export default function AzkarScreen({ T, navigation }) {
                         id: key, 
                         title: cat?.name_en || fallback.en, 
                         items: cat?.items || [], 
-                        last_index: cat?.last_index || 0 
+                        lastIndex: cat?.last_index || 0 
                       })}
                       style={[styles.item, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}
                     >
