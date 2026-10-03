@@ -2,6 +2,7 @@ import * as SecureStore from 'expo-secure-store';
 import { BASE_URL, BACKEND_BASE } from './config';
 import { readThrough } from './offline';
 import { offlineStore } from './offlineStore';
+import { deviceTimezone } from './utils/intl';
 
 // No request waits forever on a bad network: a call that hasn't answered in
 // REQUEST_TIMEOUT_MS fails like an offline one (uploads get longer).
@@ -36,6 +37,7 @@ let onSessionExpired = null;
 export const setOnSessionExpired = (cb) => { onSessionExpired = cb; };
 
 export const saveTokens = async (access, refresh) => {
+  tzSynced = false; // a (new) account: tell it the phone's time zone again
   await SecureStore.setItemAsync('userToken', access);
   if (refresh) await SecureStore.setItemAsync('refreshToken', refresh);
 };
@@ -102,6 +104,17 @@ const handleResponse = async (response) => {
   return data;
 };
 
+// ── Guest mode ───────────────────────────────────────────────────────────────
+// Without an account (AuthContext), personal calls are not sent: the reading
+// position is kept on the phone and handed to the account once one exists.
+let guest = false;
+export const setGuestMode = (on) => { guest = !!on; };
+// Streaks and daily goals count days in the user's time zone: the server
+// learns it from the phone once per session (it used to only when the Path
+// was opened, so others had their days counted in UTC).
+let tzSynced = false;
+const GUEST_PROGRESS = 'guestQuranProgress';
+
 // ── Request helpers ──────────────────────────────────────────────────────────
 // Three shapes cover every call, so each API method is one line of intent:
 //   get(path, fallback)   reads; never throws, returns `fallback` on any failure
@@ -154,10 +167,15 @@ export const api = {
     return data || { categories: [], streak: { current_streak: 0 } };
   },
   // Closes a session of adhkar; the server records it for goals, badges and circles.
-  completeAzkar: (categoryId) => send('POST', '/azkar/complete', { category_id: categoryId ? String(categoryId) : '' }),
+  completeAzkar: async (categoryId) => {
+    if (guest) return; // no account: nothing to count
+    await send('POST', '/azkar/complete', { category_id: categoryId ? String(categoryId) : '' });
+  },
   toggleFavorite: (azkarId) => send('POST', '/azkar/favorite', { azkar_id: azkarId }),
   getFavorites: () => get('/azkar/favorites', []),
-  updateProgress: (azkarId, index) => fire('POST', '/azkar/progress', { azkar_id: azkarId, index }),
+  updateProgress: async (azkarId, index) => {
+    if (!guest) await fire('POST', '/azkar/progress', { azkar_id: azkarId, index });
+  },
 
   // ── Profile ──
   getProfile: () => get('/auth/profile'),
@@ -171,15 +189,23 @@ export const api = {
   getJuzList: () => get('/quran/juz', []),
   getJuzContent: (number, lang = 'en', reciterId = 1) => get(`/quran/juz/${number}?lang=${lang}&reciter_id=${reciterId}`, []),
   toggleBookmark: (type, id) => send('POST', '/quran/bookmark', { type, id }),
-  getBookmarks: () => get('/quran/bookmarks', []),
-  getQuranProgress: () => get('/quran/progress'),
-  updateQuranProgress: (surahNum, ayahNum, juzNum = 0, audioPos = 0) =>
-    fire('POST', '/quran/progress', {
-      surah_number: surahNum,
-      ayah_number: ayahNum,
-      juz_number: juzNum,
-      audio_position: Math.round(audioPos),
-    }),
+  getBookmarks: async () => (guest ? [] : get('/quran/bookmarks', [])),
+  getQuranProgress: async () => (guest
+    ? JSON.parse((await SecureStore.getItemAsync(GUEST_PROGRESS).catch(() => null)) || 'null')
+    : get('/quran/progress')),
+  updateQuranProgress: (surahNum, ayahNum, juzNum = 0, audioPos = 0) => {
+    const body = { surah_number: surahNum, ayah_number: ayahNum, juz_number: juzNum, audio_position: Math.round(audioPos) };
+    return guest
+      ? SecureStore.setItemAsync(GUEST_PROGRESS, JSON.stringify(body)).catch(() => {})
+      : fire('POST', '/quran/progress', body);
+  },
+  /** After signing in from guest mode: the account takes over the reading position. */
+  adoptGuestProgress: async () => {
+    const saved = JSON.parse((await SecureStore.getItemAsync(GUEST_PROGRESS).catch(() => null)) || 'null');
+    if (!saved) return;
+    await fire('POST', '/quran/progress', saved);
+    await SecureStore.deleteItemAsync(GUEST_PROGRESS).catch(() => {});
+  },
 
   // ── Audio ──
   getAudioMetadata: async (type, id, reciterId = 0) => {
@@ -203,8 +229,10 @@ export const api = {
     send('DELETE', '/auth/account', { password }).then(() => ({ ok: true }), (e) => ({ error: e.message })),
 
   // ── Analytics ── (failures must never block the user)
-  logEvent: (eventType, entityType, entityID, metadata = {}) =>
-    fire('POST', '/analytics/log', { event_type: eventType, entity_type: entityType, entity_id: entityID, metadata }),
+  logEvent: async (eventType, entityType, entityID, metadata = {}) => {
+    if (guest) return; // no account, no activity history
+    await fire('POST', '/analytics/log', { event_type: eventType, entity_type: entityType, entity_id: entityID, metadata });
+  },
   getUserJourney: () => get('/analytics/journey'),
   getPublicJourney: (userID) => get(`/analytics/journey/${userID}`),
   updatePrivacy: (isPublic) => fire('POST', '/analytics/privacy', { public: isPublic }),
@@ -377,6 +405,15 @@ export const api = {
   getMistakes: (limit = 10) => get(`/learn/mistakes?limit=${limit}`, []),
   getProgress: () => get('/progress'),
   updateProgressSettings: (settings) => send('PUT', '/progress/settings', settings),
+  syncTimezone: async () => {
+    if (guest || tzSynced) return;
+    const tz = deviceTimezone();
+    if (!tz) return;
+    try {
+      await send('PUT', '/progress/settings', { timezone: tz });
+      tzSynced = true;
+    } catch (_e) { /* retried next time */ }
+  },
   claimQuest: (key) => send('POST', `/progress/quests/${key}/claim`),
   getLeagues: () => get('/progress/leagues', []),
 

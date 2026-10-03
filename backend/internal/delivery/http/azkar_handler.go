@@ -10,11 +10,18 @@ type AzkarHandler struct {
 	service service.AzkarService
 }
 
+// NewAzkarPublicHandler: the adhkar, public (with the user's streak and
+// favourites when signed in).
+func NewAzkarPublicHandler(public fiber.Router, service service.AzkarService) {
+	handler := &AzkarHandler{service: service}
+	public.Get("/azkar", handler.GetAzkar)
+}
+
+// NewAzkarHandler: completing a list, favourites and progress (an account is needed).
 func NewAzkarHandler(router fiber.Router, service service.AzkarService) {
 	handler := &AzkarHandler{service: service}
 
 	azkar := router.Group("/azkar")
-	azkar.Get("/", handler.GetAzkar)
 	azkar.Post("/complete", handler.CompleteAzkar)
 	azkar.Post("/favorite", handler.ToggleFavorite)
 	azkar.Get("/favorites", handler.GetFavorites)
@@ -22,12 +29,7 @@ func NewAzkarHandler(router fiber.Router, service service.AzkarService) {
 }
 
 func (h *AzkarHandler) GetAzkar(c *fiber.Ctx) error {
-	userID, uerr := currentUser(c)
-	if uerr != nil {
-		return uerr
-	}
-
-	categories, streak, err := h.service.GetAzkar(userID)
+	categories, streak, err := h.service.GetAzkar(optionalUser(c))
 	if err != nil {
 		return err
 	}

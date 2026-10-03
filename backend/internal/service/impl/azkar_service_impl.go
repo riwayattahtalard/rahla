@@ -16,10 +16,15 @@ func NewAzkarService(repo domain.AzkarRepository, activity activityRecorder) ser
 	return &azkarService{repo: repo, activity: activity}
 }
 
+// GetAzkar returns the adhkar; with a user ("" for a guest), also their
+// streak, favourites and where they stopped.
 func (u *azkarService) GetAzkar(userID string) ([]domain.AzkarCategory, *domain.UserStreak, error) {
 	categories, err := u.repo.GetCategoriesWithItems()
 	if err != nil {
 		return nil, nil, err
+	}
+	if userID == "" {
+		return categories, &domain.UserStreak{}, nil
 	}
 
 	streak, err := u.repo.GetStreak(userID)

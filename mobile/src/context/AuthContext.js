@@ -1,11 +1,20 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { saveTokens, clearTokens, setOnSessionExpired } from '../api';
+import { api, saveTokens, clearTokens, setOnSessionExpired, setGuestMode } from '../api';
+import { clearAccountData } from '../accountData';
 
 const AuthContext = createContext();
 
+// Guests use the app without an account: Quran, prayer times, Qibla, azkar,
+// tasbih. Features that keep personal data (the Path, circles, bookmarks…)
+// invite them to create one (components/AccountGate.js).
+const GUEST_KEY = 'guestMode';
+
 export const AuthProvider = ({ children }) => {
   const [isAuthed, setIsAuthed] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
+  // Which auth screen opens when a guest decides to sign in or sign up.
+  const [authStart, setAuthStart] = useState('Login');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -17,8 +26,14 @@ export const AuthProvider = ({ children }) => {
 
   const checkToken = async () => {
     try {
-      const token = await SecureStore.getItemAsync('userToken');
+      const [token, guest] = await Promise.all([
+        SecureStore.getItemAsync('userToken'),
+        SecureStore.getItemAsync(GUEST_KEY),
+      ]);
       setIsAuthed(!!token);
+      const asGuest = !token && guest === '1';
+      setIsGuest(asGuest);
+      setGuestMode(asGuest);
     } catch (e) {
       console.log('Auth check error:', e);
     } finally {
@@ -28,24 +43,39 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (accessToken, refreshToken) => {
     await saveTokens(accessToken, refreshToken);
+    await SecureStore.deleteItemAsync(GUEST_KEY).catch(() => {});
+    setGuestMode(false);
+    setIsGuest(false);
     setIsAuthed(true);
+    // Read as a guest before signing up: keep the reading position.
+    api.adoptGuestProgress().catch(() => {});
   };
 
+  // Signing out removes what belongs to the account from the phone too: the
+  // offline copy of personal data, its reminders and widgets.
   const logout = async () => {
     await clearTokens();
+    await clearAccountData();
+    setAuthStart('Login');
     setIsAuthed(false);
   };
 
-  const logoutWithAlert = (Alert) => {
-    Alert.alert(
-      "Session Expired",
-      "Please login to access this feature.",
-      [{ text: "Login", onPress: () => logout() }]
-    );
-  };
+  const continueAsGuest = useCallback(async () => {
+    await SecureStore.setItemAsync(GUEST_KEY, '1').catch(() => {});
+    setGuestMode(true);
+    setIsGuest(true);
+  }, []);
+
+  /** From guest mode to the sign-in ('Login') or sign-up ('Register') screen. */
+  const leaveGuest = useCallback(async (screen = 'Login') => {
+    await SecureStore.deleteItemAsync(GUEST_KEY).catch(() => {});
+    setGuestMode(false);
+    setAuthStart(screen);
+    setIsGuest(false);
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ isAuthed, login, logout, logoutWithAlert, loading }}>
+    <AuthContext.Provider value={{ isAuthed, isGuest, authStart, login, logout, continueAsGuest, leaveGuest, loading }}>
       {children}
     </AuthContext.Provider>
   );

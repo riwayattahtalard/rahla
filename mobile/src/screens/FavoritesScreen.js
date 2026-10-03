@@ -64,7 +64,7 @@ export default function FavoritesScreen({ T, navigation }) {
         {items.map((it, i) => (
           <Reveal key={it.id || i} index={i} delay={60}>
           <Touchable 
-            onPress={() => navigation.navigate('Azkar', { screen: 'DhikrReader', params: { id: it.id, title: it.name_en, items: it.items, lastIndex: it.last_index || 0 }})}
+            onPress={() => navigation.navigate('DhikrReader', { id: it.id, title: it.name_en, items: it.items, lastIndex: it.last_index || 0 })}
             style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline }]}
           >
             <View style={[styles.iconBox, { backgroundColor: T.accent + '20' }]}>

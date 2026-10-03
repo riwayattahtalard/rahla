@@ -9,6 +9,7 @@ type SearchHandler struct {
 	service service.SearchService
 }
 
+// NewSearchHandler: public (it only searches published content).
 func NewSearchHandler(router fiber.Router, service service.SearchService) {
 	handler := &SearchHandler{service: service}
 

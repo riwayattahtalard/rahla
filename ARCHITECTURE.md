@@ -112,6 +112,11 @@ Versioned SQL in `backend/migrations/NNNN_name.sql`, embedded and applied at sta
 - Animations use the kit in `src/components/motion.js` (Reanimated 3; see why not v4 in the project notes).
 - Lint: `npm run lint` must report **0 errors**. Tests: `npm test`.
 
+### Navigation and guest mode
+- Five tabs: Home · Quran · Path · Prayer · More. Every other screen is in the root stack (`ROOT_SCREENS` in `App.js`) and opens from anywhere; to reach a screen inside a tab's stack, use `src/navigation/links.js` (React Navigation 7 only finds nested screens through their parents).
+- Guests (no account) read the Quran, listen, search, see prayer times, Qibla, azkar and tasbih. On the API these are the routes registered on the `public` group with `OptionalJWT` (before the JWT group). Screens that keep personal data are marked in `ROOT_SCREENS` and wrapped in `AccountGate`; actions (bookmark, favourite) call `askForAccount`.
+- In `api.js`, guest mode keeps the reading position on the phone (handed to the account at sign-up) and skips personal calls. Sign-out removes the account's data from the phone (`accountData.js`).
+
 ### The Path (gamification)
 - **XP is awarded only by the server**, in `AnalyticsService.RecordEvent` → `ProgressService.AwardForEvent`. What each activity is worth lives in `domain.XPForEvent`, with daily caps on the sources that could be farmed. A recitation session records a `learn_session` event with its mode, pass status and ayah count.
 - **One daily goal, one streak** (`user_progress`), in the user's timezone. Freezes are earned every 7 streak days, 2 at most. The award runs on the locked progress row, so two events can't both "reach" the goal.

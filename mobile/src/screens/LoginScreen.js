@@ -7,7 +7,7 @@ import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 
-export default function LoginScreen({ T, navigation, onAuthed }) {
+export default function LoginScreen({ T, navigation, onAuthed, onGuest }) {
   const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -105,6 +105,13 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
           </Text>
         </Touchable>
 
+        {/* The Quran, prayer times, Qibla and azkar work without an account. */}
+        {onGuest && (
+          <Touchable onPress={onGuest} style={styles.guestBtn} accessibilityRole="button">
+            <Text style={{ color: T.muted, fontSize: 14, textDecorationLine: 'underline' }}>{t('continue_as_guest')}</Text>
+          </Touchable>
+        )}
+
         <Text style={[styles.bismillah, { color: T.muted }]}>بِسْمِ اللَّهِ نَبْدَأ</Text>
       </View>
     </AuthShell>
@@ -112,6 +119,7 @@ export default function LoginScreen({ T, navigation, onAuthed }) {
 }
 
 const styles = StyleSheet.create({
+  guestBtn: { alignItems: 'center', paddingVertical: 12, marginTop: 4 },
   content: {
     marginTop: 24,
   },

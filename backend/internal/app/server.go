@@ -130,17 +130,24 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewCrashHandler(api, c.CrashRepo, secret, perMinute(20))
 	apphttp.NewGeoHandler(api, perMinute(60))
 
+	// Content, open to guests and personalised for signed-in users. Must come
+	// before the JWT group (see the order note above).
+	public := api.Group("", apphttp.OptionalJWT(secret), perUserPerMinute(180))
+	apphttp.NewQuranContentHandler(public, c.Quran)
+	apphttp.NewAzkarPublicHandler(public, c.Azkar)
+	apphttp.NewAudioHandler(public, c.Audio)
+	apphttp.NewSearchHandler(public, c.Search)
+	apphttp.NewTranscendencePublicHandler(public, c.Transcendence)
+
 	// Authenticated users
 	protected := api.Group("/", apphttp.JWTMiddleware(secret), perUserPerMinute(180))
 	apphttp.NewAzkarHandler(protected, c.Azkar)
 	apphttp.NewQuranHandler(protected, c.Quran)
-	apphttp.NewAudioHandler(protected, c.Audio)
 	apphttp.NewAlphabetHandler(protected, c.Alphabet)
 	apphttp.NewAnalyticsHandler(protected, c.Analytics)
 	apphttp.NewCircleHandler(protected, c.Circle)
 	apphttp.NewModerationHandler(protected, c.Moderation)
 	apphttp.NewGoalHandler(protected, c.Goal)
-	apphttp.NewSearchHandler(protected, c.Search)
 	apphttp.NewInnovationHandler(protected, c.Innovation)
 	apphttp.NewTranscendenceHandler(protected, c.Transcendence)
 	apphttp.NewLearnHandler(protected, c.Learn)

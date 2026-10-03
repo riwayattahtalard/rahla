@@ -77,6 +77,28 @@ func JWTMiddleware(secret string) fiber.Handler {
 	}
 }
 
+// OptionalJWT identifies the user when a valid access token is sent, and lets
+// the request through either way: content routes (Quran text, audio, azkar,
+// tafsir, search) are open to guests and personalised for signed-in users.
+func OptionalJWT(secret string) fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		parts := strings.SplitN(c.Get("Authorization"), " ", 2)
+		if len(parts) == 2 && parts[0] == "Bearer" {
+			if claims, err := authutil.VerifyToken(parts[1], secret); err == nil && !claims.IsRefresh() {
+				c.Locals("userID", claims.UserID.String())
+				c.Locals("tokenVersion", claims.Version)
+			}
+		}
+		return c.Next()
+	}
+}
+
+// optionalUser is the signed-in user's id, or "" for a guest.
+func optionalUser(c *fiber.Ctx) string {
+	id, _ := GetUserID(c)
+	return id
+}
+
 // AdminMiddleware rejects authenticated users who are not admins. It must run
 // after JWTMiddleware. The flag is read from the database on every request so
 // revoking admin rights (or the admin's sessions) takes effect immediately,

@@ -9,6 +9,7 @@ type AudioHandler struct {
 	service service.AudioService
 }
 
+// NewAudioHandler: recitation metadata, public (guests listen too).
 func NewAudioHandler(router fiber.Router, service service.AudioService) {
 	handler := &AudioHandler{service: service}
 

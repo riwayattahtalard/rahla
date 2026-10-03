@@ -154,11 +154,15 @@ export default function PrayerTimesScreen({ T, navigation }) {
 
   return (
     <Page T={T} pad={false}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
         <View>
           <Text style={[styles.topTitle, { color: T.ink }]}>{t('prayer_times')}</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>مواقيت الصلاة</Text>
         </View>
+        <Touchable onPress={() => navigation.navigate('Qibla')} style={[styles.qiblaBtn, { borderColor: T.hairlineStrong }]} accessibilityLabel={t('qibla_compass')}>
+          <Ionicons name="compass-outline" size={18} color={T.accentDeep} />
+          <Text style={{ color: T.ink, fontWeight: '700', fontSize: 12 }}>{t('qibla')}</Text>
+        </Touchable>
       </View>
 
       {/* Location + method */}
@@ -339,6 +343,7 @@ const styles = StyleSheet.create({
   stepper: { flexDirection: 'row', alignItems: 'center' },
   stepBtn: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   methodRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1 },
+  qiblaBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 8 },
   exactBox: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 22, marginBottom: 10, padding: 12, borderRadius: 14, borderWidth: 1 },
   exactBtn: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10 },
   adjustRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: 1, gap: 8 },

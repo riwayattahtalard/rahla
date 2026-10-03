@@ -16,6 +16,8 @@ import { CacheManager } from '../utils/CacheManager';
 import * as SecureStore from 'expo-secure-store';
 import TafsirModal from '../components/TafsirModal';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
+import { askForAccount } from '../components/AccountGate';
 import { FONTS } from '../fonts';
 import WordSheet from '../components/WordSheet';
 import { normalizeWord } from '../learn/alignment';
@@ -36,6 +38,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
 
   const { playTrack, stopPlayback, togglePlayback, currentTrack, isPlaying, position, selectedReciter } = useAudio();
   const { lang: appLang, t } = useLanguage();
+  const { isGuest, leaveGuest } = useAuth();
   const [verses, setVerses] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -309,6 +312,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   }, []);
 
   const toggleBookmark = useCallback(async (v) => {
+    if (isGuest) { askForAccount(t, leaveGuest); return; }
     const key = ayahKey(v.surah_number || n, v.number_in_surah);
     const flip = (set, on) => { const next = new Set(set); if (on) next.add(key); else next.delete(key); return next; };
     let wasOn = false;
@@ -321,7 +325,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       setBookmarks((set) => flip(set, wasOn));
       Alert.alert(t('error'), t('bookmark_failed'));
     }
-  }, [n, t]);
+  }, [n, t, isGuest, leaveGuest]);
 
   const practice = useCallback((v) => navigation.navigate('Recitation', {
     practice: { surah_number: Number(v.surah_number) || n, ayah_number: v.number_in_surah, title: `${surahNames[v.surah_number || n]?.en || title} · ${v.number_in_surah}` },

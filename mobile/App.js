@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as SecureStore from 'expo-secure-store';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -58,14 +60,11 @@ import { KidsModeProvider, useKidsMode } from './src/kids/KidsModeContext';
 import { useWidgetSync } from './src/widgets';
 import { api } from './src/api';
 
-
-
-
-
 import { AudioProvider } from './src/context/AudioContext';
 import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import AudioPlayerBar from './src/components/AudioPlayerBar'; // sets RTL behaviour before the first render
+import AccountGate from './src/components/AccountGate';
 
 // Installed at module load so even startup errors are reported.
 initCrashReporting();
@@ -89,7 +88,7 @@ function TabIcon({ name, focused, color, size }) {
   const scale = useSharedValue(focused ? 1.12 : 1);
   useEffect(() => {
     scale.value = withSpring(focused ? 1.12 : 1, { damping: 12, stiffness: 220 });
-  }, [focused]);
+  }, [focused, scale]);
   const style = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }, { translateY: (scale.value - 1) * -12 }],
   }));
@@ -99,6 +98,25 @@ function TabIcon({ name, focused, color, size }) {
     </Animated.View>
   );
 }
+
+// A screen that keeps personal data: guests see an invitation to sign up.
+// Cached per screen and theme so each keeps one identity (a new component
+// type on every render would remount the screen and lose its state).
+const gatedCache = new Map();
+const gated = (Screen, T) => {
+  if (!gatedCache.has(Screen)) gatedCache.set(Screen, new Map());
+  const byTheme = gatedCache.get(Screen);
+  if (!byTheme.has(T)) {
+    byTheme.set(T, function GatedScreen(props) {
+      return (
+        <AccountGate T={T} navigation={props.navigation}>
+          <Screen {...props} T={T} />
+        </AccountGate>
+      );
+    });
+  }
+  return byTheme.get(T);
+};
 
 function QuranStack({ T }) {
   return (
@@ -113,63 +131,44 @@ function QuranStack({ T }) {
   );
 }
 
-function AzkarStack({ T }) {
-  return (
-    <Stack.Navigator screenOptions={stackOptions(T)}>
-      <Stack.Screen name="AzkarList">
-        {(props) => <AzkarScreen {...props} T={T} />}
-      </Stack.Screen>
-      <Stack.Screen name="DhikrReader">
-        {(props) => <DhikrReaderScreen {...props} T={T} />}
-      </Stack.Screen>
-    </Stack.Navigator>
-  );
-}
-
 function MoreStack({ T, themeKey, setThemeKey, setIsAuthed }) {
   return (
     <Stack.Navigator screenOptions={stackOptions(T)}>
       <Stack.Screen name="SettingsMain">
         {(props) => <SettingsScreen {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={setIsAuthed} />}
       </Stack.Screen>
-      <Stack.Screen name="Qibla">
-        {(props) => <QiblaScreen {...props} T={T} />}
-      </Stack.Screen>
-      <Stack.Screen name="Prayers">
-        {(props) => <PrayerTimesScreen {...props} T={T} />}
-      </Stack.Screen>
-      <Stack.Screen name="Saved">
-        {(props) => <FavoritesScreen {...props} T={T} />}
-      </Stack.Screen>
       <Stack.Screen name="Privacy">
         {(props) => <PrivacyScreen {...props} T={T} />}
       </Stack.Screen>
-      <Stack.Screen name="BlockedUsers">
-        {(props) => <BlockedUsersScreen {...props} T={T} />}
-      </Stack.Screen>
+      <Stack.Screen name="BlockedUsers" component={gated(BlockedUsersScreen, T)} />
     </Stack.Navigator>
   );
 }
 
+// Five tabs, the daily essentials: the Quran, the learning Path (the heart of
+// Rahla), prayer times. Azkar, tasbih and Qibla open from Home and More.
+const TAB_ICONS = {
+  Home: ['home', 'home-outline'],
+  Quran: ['book', 'book-outline'],
+  Path: ['map', 'map-outline'],
+  Prayer: ['time', 'time-outline'],
+  More: ['grid', 'grid-outline'],
+};
+
 function MainTabs({ T, themeKey, setThemeKey }) {
   const { t } = useLanguage();
   const { logout } = useAuth();
+  // Room for the system navigation bar (gesture bar or 3 buttons), which
+  // Android draws over the app since edge-to-edge.
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
       screenListeners={{ tabPress: () => { Haptics.selectionAsync().catch(() => {}); } }}
       screenOptions={({ route }) => ({
-        tabBarIcon: ({ focused, color, size }) => {
-          let iconName;
-          if (route.name === 'Home') iconName = focused ? 'home' : 'home-outline';
-          else if (route.name === 'Quran') iconName = focused ? 'book' : 'book-outline';
-          else if (route.name === 'Azkar') iconName = focused ? 'heart' : 'heart-outline';
-          else if (route.name === 'Tasbih') iconName = focused ? 'disc' : 'disc-outline';
-          else if (route.name === 'Qibla') iconName = focused ? 'compass' : 'compass-outline';
-          else if (route.name === 'Planner') iconName = focused ? 'calendar' : 'calendar-outline';
-          else if (route.name === 'Settings') iconName = focused ? 'settings' : 'settings-outline';
-          return <TabIcon name={iconName} focused={focused} color={color} size={size} />;
-        },
+        tabBarIcon: ({ focused, color, size }) => (
+          <TabIcon name={TAB_ICONS[route.name][focused ? 0 : 1]} focused={focused} color={color} size={size} />
+        ),
         animation: 'fade',
         sceneStyle: { backgroundColor: T.page },
         tabBarActiveTintColor: T.accent,
@@ -177,9 +176,9 @@ function MainTabs({ T, themeKey, setThemeKey }) {
         tabBarStyle: {
           backgroundColor: T.page,
           borderTopColor: T.hairline,
-          height: 85,
-          paddingBottom: 25,
-          paddingTop: 10,
+          height: 62 + insets.bottom,
+          paddingBottom: Math.max(insets.bottom, 8),
+          paddingTop: 8,
         },
         headerShown: false,
       })}
@@ -190,33 +189,82 @@ function MainTabs({ T, themeKey, setThemeKey }) {
       <Tab.Screen name="Quran" options={{ tabBarLabel: t('quran') }}>
         {() => <QuranStack T={T} />}
       </Tab.Screen>
-      <Tab.Screen name="Azkar" options={{ tabBarLabel: t('azkar') }}>
-        {() => <AzkarStack T={T} />}
+      <Tab.Screen name="Path" options={{ tabBarLabel: t('tab_path') }} component={gated(PathScreen, T)} />
+      <Tab.Screen name="Prayer" options={{ tabBarLabel: t('tab_prayer') }}>
+        {(props) => <PrayerTimesScreen {...props} T={T} />}
       </Tab.Screen>
-      <Tab.Screen name="Tasbih" options={{ tabBarLabel: t('tasbih') }}>
-        {(props) => <TasbihScreen {...props} T={T} />}
-      </Tab.Screen>
-      <Tab.Screen name="Planner" options={{ tabBarLabel: t('planner') }}>
-        {(props) => <PlannerScreen {...props} T={T} />}
-      </Tab.Screen>
-      <Tab.Screen name="Settings" options={{ tabBarLabel: t('settings') }}>
+      <Tab.Screen name="More" options={{ tabBarLabel: t('tab_more') }}>
         {() => <MoreStack T={T} themeKey={themeKey} setThemeKey={setThemeKey} setIsAuthed={(val) => !val && logout()} />}
       </Tab.Screen>
     </Tab.Navigator>
   );
 }
 
+// Screens above the tabs, reachable from anywhere. Those that keep personal
+// data are gated for guests.
+const ROOT_SCREENS = [
+  ['Search', SearchScreen, { animation: 'fade_from_bottom' }],
+  ['Azkar', AzkarScreen],
+  ['DhikrReader', DhikrReaderScreen],
+  ['Tasbih', TasbihScreen],
+  ['Qibla', QiblaScreen],
+  ['ARQibla', ARQiblaScreen],
+  ['Mushaf', MushafScreen],
+  ['ShareVerse', ShareVerseScreen, { animation: 'slide_from_bottom', gestureDirection: 'vertical' }],
+  ['Calendar', CalendarScreen],
+  ['Saved', FavoritesScreen, null, true],
+  ['Garden', GardenScreen, null, true],
+  ['Compass', CompassScreen, null, true],
+  ['Profile', ProfileScreen, null, true],
+  ['Journey', JourneyScreen, null, true],
+  ['Circles', CirclesScreen, null, true],
+  ['CircleDetail', CircleDetailScreen, null, true],
+  ['PublicJourney', PublicJourneyScreen, null, true],
+  ['MonthlyRecap', MonthlyRecapScreen, { animation: 'fade_from_bottom' }, true],
+  ['AudioStats', AudioStatsScreen, null, true],
+  ['Planner', PlannerScreen, null, true],
+  ['Alphabet', AlphabetScreen, null, true],
+  ['AlphabetExercise', AlphabetExerciseScreen, { animation: 'slide_from_bottom', gestureDirection: 'vertical' }, true],
+  ['AssignmentReport', AssignmentReportScreen, null, true],
+  ['Khatm', KhatmScreen, null, true],
+  ['KidsProfiles', KidsProfilesScreen, null, true],
+  ['Leagues', LeaguesScreen, { animation: 'slide_from_bottom', gestureDirection: 'vertical' }, true],
+  ['Recitation', RecitationScreen, { animation: 'slide_from_bottom', gestureDirection: 'vertical', gestureEnabled: false }, true],
+];
+
 function NavigationRoot() {
-  const [themeKey, setThemeKey] = useState('emerald');
-  const [showSplash, setShowSplash] = useState(true);
-  const { isAuthed, loading, login } = useAuth();
+  // The theme is a preference of the phone: kept across launches.
+  const [themeKey, setThemeKeyState] = useState('emerald');
+  useEffect(() => {
+    SecureStore.getItemAsync('themeKey').then((k) => { if (k && THEMES[k]) setThemeKeyState(k); }).catch(() => {});
+  }, []);
+  const setThemeKey = (k) => {
+    setThemeKeyState(k);
+    SecureStore.setItemAsync('themeKey', k).catch(() => {});
+  };
+
+  // The welcome screen (with its "Begin" button) only on the very first
+  // launch; afterwards the app opens straight away.
+  const [introSeen, setIntroSeen] = useState(null);
+  useEffect(() => {
+    SecureStore.getItemAsync('introSeen').then((v) => setIntroSeen(v === '1')).catch(() => setIntroSeen(false));
+  }, []);
+  const finishIntro = () => {
+    setIntroSeen(true);
+    SecureStore.setItemAsync('introSeen', '1').catch(() => {});
+  };
+
+  const { isAuthed, isGuest, authStart, loading, login, continueAsGuest } = useAuth();
   const { activeKid, ready: kidsReady } = useKidsMode();
   const { lang } = useLanguage();
   useWidgetSync(api, lang, isAuthed);
   const T = THEMES[themeKey];
 
-  if (showSplash || loading || !kidsReady) {
-    return <SplashScreen T={T} onDone={() => setShowSplash(false)} />;
+  if (introSeen === null || loading || !kidsReady) {
+    return <View style={{ flex: 1, backgroundColor: T.page }} />;
+  }
+  if (!introSeen) {
+    return <SplashScreen T={T} onDone={finishIntro} />;
   }
 
   // Kids mode: only the kids screens exist, so a child can't reach the rest of
@@ -233,12 +281,12 @@ function NavigationRoot() {
   }
 
   return (
-    <NavigationContainer key="main">
-      <Stack.Navigator screenOptions={stackOptions(T, { animation: 'fade' })}>
-        {!isAuthed ? (
+    <NavigationContainer key={isAuthed || isGuest ? 'main' : `auth-${authStart}`}>
+      <Stack.Navigator screenOptions={stackOptions(T, { animation: 'fade' })} initialRouteName={isAuthed || isGuest ? 'MainApp' : authStart}>
+        {!isAuthed && !isGuest ? (
           <>
             <Stack.Screen name="Login">
-              {(props) => <LoginScreen {...props} T={T} onAuthed={login} />}
+              {(props) => <LoginScreen {...props} T={T} onAuthed={login} onGuest={continueAsGuest} />}
             </Stack.Screen>
             <Stack.Screen name="Register">
               {(props) => <RegisterScreen {...props} T={T} onAuthed={login} />}
@@ -258,75 +306,12 @@ function NavigationRoot() {
                   <Stack.Screen name="Tabs">
                     {(props) => <MainTabs {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} />}
                   </Stack.Screen>
-                  <Stack.Screen name="Search" options={{ animation: 'fade_from_bottom' }}>
-                    {(props) => <SearchScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Garden">
-                    {(props) => <GardenScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Compass">
-                    {(props) => <CompassScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="ARQibla">
-                    {(props) => <ARQiblaScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Profile">
-                    {(props) => <ProfileScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Journey">
-                    {(props) => <JourneyScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Circles">
-                    {(props) => <CirclesScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="CircleDetail">
-                    {(props) => <CircleDetailScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="PublicJourney">
-                    {(props) => <PublicJourneyScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="MonthlyRecap" options={{ animation: 'fade_from_bottom' }}>
-                    {(props) => <MonthlyRecapScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="AudioStats">
-                    {(props) => <AudioStatsScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Planner">
-                    {(props) => <PlannerScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Alphabet">
-                    {(props) => <AlphabetScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="AlphabetExercise" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}>
-                    {(props) => <AlphabetExerciseScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Mushaf">
-                    {(props) => <MushafScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="ShareVerse" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}>
-                    {(props) => <ShareVerseScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="AssignmentReport">
-                    {(props) => <AssignmentReportScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Calendar">
-                    {(props) => <CalendarScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Khatm">
-                    {(props) => <KhatmScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="KidsProfiles">
-                    {(props) => <KidsProfilesScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Path">
-                    {(props) => <PathScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Leagues" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical' }}>
-                    {(props) => <LeaguesScreen {...props} T={T} />}
-                  </Stack.Screen>
-                  <Stack.Screen name="Recitation" options={{ animation: 'slide_from_bottom', gestureDirection: 'vertical', gestureEnabled: false }}>
-                    {(props) => <RecitationScreen {...props} T={T} />}
-                  </Stack.Screen>
+                  {ROOT_SCREENS.map(([name, Screen, options, needsAccount]) => (
+                    <Stack.Screen key={name} name={name} options={options || undefined}
+                      component={needsAccount ? gated(Screen, T) : undefined}>
+                      {needsAccount ? undefined : (props) => <Screen {...props} T={T} />}
+                    </Stack.Screen>
+                  ))}
                 </Stack.Navigator>
                 <AudioPlayerBar T={T} />
               </View>

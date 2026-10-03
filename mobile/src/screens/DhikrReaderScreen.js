@@ -7,6 +7,8 @@ import { Page } from '../theme';
 import { BismillahArch, IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { useAuth } from '../context/AuthContext';
+import { askForAccount } from '../components/AccountGate';
 import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
@@ -31,6 +33,7 @@ const DHIKR_DATA = {
 
 export default function DhikrReaderScreen({ T, navigation, route }) {
   const { t } = useLanguage();
+  const { isGuest, leaveGuest } = useAuth();
   const { id = 'morning', title = 'Morning Remembrance', items = [], lastIndex = 0 } = route.params || {};
   const { playTrack, currentTrack, isPlaying, stopPlayback } = useAudio();
   
@@ -54,8 +57,8 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   const finishSession = () => {
     if (sessionDone.current) return Promise.resolve();
     sessionDone.current = true;
-    api.updateProgress(id, 0).catch(console.error);
-    return api.completeAzkar(id).catch(console.error);
+    api.updateProgress(id, 0).catch(() => {});
+    return api.completeAzkar(id).catch((e) => console.log('complete azkar:', e.message));
   };
 
   // Slide the card in from the side we're moving towards.
@@ -205,6 +208,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   };
 
   const toggleFav = async () => {
+    if (isGuest) { askForAccount(t, leaveGuest); return; }
     try {
       const res = await api.toggleFavorite(id);
       setIsFavorite(res.is_favorite);

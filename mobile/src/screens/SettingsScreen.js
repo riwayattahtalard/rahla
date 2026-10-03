@@ -3,7 +3,9 @@ import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert
 import KeyboardAware from '../components/KeyboardAware';
 import LocationPicker, { coordsOf } from '../components/LocationPicker';
 import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
-import { placeFromCity, savePlace } from '../prayer/settings';
+import { placeFromCity, savePlace, getPlace } from '../prayer/settings';
+import { useAuth } from '../context/AuthContext';
+import { GuestInvite } from '../components/AccountGate';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal, ProgressBar } from '../components/motion';
 import { Page } from '../theme';
@@ -21,6 +23,7 @@ import { downloadQuranText } from '../offlineDownload';
 export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, setIsAuthed }) {
   const { lang, changeLanguage, t } = useLanguage();
   const { selectedReciter } = useAudio();
+  const { isGuest } = useAuth();
 
   // Offline reading: the whole Quran text, in the current language.
   const offlineKey = `offlineQuran-${lang}`;
@@ -61,12 +64,13 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     fetchProfile();
   }, []);
 
+  // The place shown comes from the profile, or from the phone (guests, or a
+  // profile without one).
   const fetchProfile = async () => {
-    const profile = await api.getProfile();
-    if (profile) {
-      setCity(profile.city || '');
-      setCountry(profile.country || '');
-    }
+    const [profile, place] = await Promise.all([isGuest ? null : api.getProfile(), getPlace()]);
+    const local = place.isDefault ? {} : place;
+    setCity(profile?.city || local.city || '');
+    setCountry(profile?.country || local.country || '');
     setLoading(false);
   };
 
@@ -76,7 +80,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
       return;
     }
     setSaving(true);
-    const res = await api.updateLocation(city, country);
+    // Guests: the place only feeds prayer times, on the phone.
+    const res = isGuest ? {} : await api.updateLocation(city, country);
     setSaving(false);
     if (!res.error) {
       // Prayer times are computed on the phone: store the city's coordinates
@@ -218,6 +223,11 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
       <ScrollView contentContainerStyle={styles.scroll}>
         {/* Profile Section */}
         <Reveal index={0} delay={70} style={styles.section}>
+          {isGuest ? (
+            <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+              <GuestInvite T={T} compact />
+            </View>
+          ) : (
           <Touchable 
             onPress={() => navigation.navigate('Profile')}
             style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, flexDirection: 'row', alignItems: 'center', gap: 16 }]}
@@ -231,6 +241,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             </View>
             <Ionicons name="chevron-forward" size={20} color={T.muted} />
           </Touchable>
+          )}
         </Reveal>
 
         {/* App Configuration Block */}
@@ -363,9 +374,11 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           <Text style={[styles.label, { color: T.muted }]}>{t('utilities')}</Text>
           <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
             {[
-              { label: t('prayer_times'), icon: 'time-outline', to: 'Prayers' },
+              { label: t('azkar'), icon: 'heart-outline', to: 'Azkar' },
+              { label: t('tasbih'), icon: 'disc-outline', to: 'Tasbih' },
+              { label: t('prayer_times'), icon: 'time-outline', to: 'Prayer' },
               { label: t('qibla_compass'), icon: 'compass-outline', to: 'Qibla' },
-              { label: t('saved_items'), icon: 'heart-outline', to: 'Saved' },
+              { label: t('saved_items'), icon: 'bookmark-outline', to: 'Saved' },
               { label: t('blocked_users'), icon: 'person-remove-outline', to: 'BlockedUsers' },
               { label: t('privacy_policy'), icon: 'shield-checkmark-outline', to: 'Privacy' },
             ].map((it, i) => (
@@ -404,6 +417,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           </View>
         </Reveal>
 
+        {!isGuest && (
         <Reveal index={4} delay={70} style={styles.section}>
           <Touchable 
             onPress={handleLogout}
@@ -433,6 +447,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             <Text style={{ color: T.muted, fontSize: 13, textDecorationLine: 'underline' }}>{t('delete_account')}</Text>
           </Touchable>
         </Reveal>
+        )}
 
         <View style={styles.footer}>
           <Text style={[styles.footerAr, { color: T.accentDeep }]}>اللّٰهم تقبّل منّا</Text>

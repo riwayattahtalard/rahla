@@ -4,6 +4,7 @@ import (
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 	"github.com/gofiber/fiber/v2"
+	"github.com/google/uuid"
 )
 
 type TranscendenceHandler struct {
@@ -20,12 +21,15 @@ func NewTranscendenceHandler(router fiber.Router, service service.TranscendenceS
 	group.Post("/habits", handler.AddHabit)
 	group.Post("/habits/log", handler.TrackHabit)
 
-	// Tafsir (Quran.com commentary)
-	group.Get("/tafsir/:surah/:ayah", handler.GetTafsir)
+}
 
-	// Pulse
-	group.Get("/pulse", handler.GetPulseStats)
-	group.Post("/pulse", handler.TriggerPulse)
+// NewTranscendencePublicHandler: tafsir and the Ummah Pulse figures are open
+// to guests. (The pulse is fed by the server from recorded activity: there is
+// no route to add to it.)
+func NewTranscendencePublicHandler(public fiber.Router, service service.TranscendenceService) {
+	handler := &TranscendenceHandler{service: service}
+	public.Get("/transcendence/tafsir/:surah/:ayah", handler.GetTafsir)
+	public.Get("/transcendence/pulse", handler.GetPulseStats)
 }
 
 func (h *TranscendenceHandler) GetHabits(c *fiber.Ctx) error {
@@ -79,10 +83,7 @@ func (h *TranscendenceHandler) TrackHabit(c *fiber.Ctx) error {
 }
 
 func (h *TranscendenceHandler) GetTafsir(c *fiber.Ctx) error {
-	userID, uerr := currentUserUUID(c)
-	if uerr != nil {
-		return uerr
-	}
+	userID, _ := uuid.Parse(optionalUser(c)) // uuid.Nil for a guest: no reading history
 
 	surah, perr := paramInt(c, "surah")
 	if perr != nil {
@@ -106,20 +107,4 @@ func (h *TranscendenceHandler) GetPulseStats(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(stats)
-}
-
-func (h *TranscendenceHandler) TriggerPulse(c *fiber.Ctx) error {
-	var req struct {
-		Type    string `json:"type"`
-		Value   int    `json:"value"`
-		Country string `json:"country"`
-	}
-	if err := c.BodyParser(&req); err != nil {
-		return c.Status(400).JSON(fiber.Map{"error": "Invalid request body"})
-	}
-
-	if err := h.service.TriggerPulse(c.Context(), req.Type, req.Value, req.Country); err != nil {
-		return err
-	}
-	return c.SendStatus(200)
 }

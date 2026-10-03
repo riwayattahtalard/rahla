@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions } from 'react-native';
 import { Touchable, Reveal, CountUp } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import { useAuth } from '../context/AuthContext';
 import { LineChart } from 'react-native-chart-kit';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
@@ -14,7 +13,6 @@ const { width } = Dimensions.get('window');
 export default function MonthlyRecapScreen({ T, route, navigation }) {
   const { t } = useLanguage();
   const { month } = route.params || { month: new Date().toISOString().slice(0, 7) };
-  const { logoutWithAlert } = useAuth();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -26,10 +24,6 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
     setLoading(true);
     try {
       const res = await api.getMonthlyRecap(month);
-      if (res && res.authError) {
-        logoutWithAlert(Alert);
-        return;
-      }
       setData(res && !res.error ? res : null);
     } catch (e) {
       console.log(e);

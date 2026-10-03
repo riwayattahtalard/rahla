@@ -27,13 +27,6 @@ import { NotificationService } from '../../notificationService';
 import { updateStreakWidget } from '../../widgets';
 
 
-function deviceTimezone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch (_e) {
-    return null;
-  }
-}
 
 // ── One section: banner + landscape + winding trail ─────────────────────────
 // Memoised: the map holds ~160 surahs, and opening a sheet must not redraw them.
@@ -114,14 +107,8 @@ export default function PathScreen({ T, navigation }) {
   const list = useRef(null);
   const [headerHeight, setHeaderHeight] = useState(0);
   const scrolled = useRef(false);
-  const tzSent = useRef(false);
-
   const load = useCallback(async () => {
-    if (!tzSent.current) {
-      tzSent.current = true;
-      const tz = deviceTimezone();
-      if (tz) await api.updateProgressSettings({ timezone: tz }).catch(() => {});
-    }
+    await api.syncTimezone();
     const [p, prog, rq, mk] = await Promise.all([api.getLearnPath(), api.getProgress(), api.getReviewQueue(20), api.getMistakes(10)]);
     setPath(p || { sections: [], due_total: 0 });
     setProgress(prog);
@@ -210,11 +197,8 @@ export default function PathScreen({ T, navigation }) {
 
   return (
     <Page T={T} pad={false} scroll={false}>
-      {/* Header: back, streak, daily goal ring, league */}
+      {/* Header: streak, daily goal ring, league (the Path is a tab: no back button) */}
       <View style={[styles.header, { borderBottomColor: T.hairline }]}>
-        <Touchable onPress={() => navigation.goBack()} style={styles.headerBtn}>
-          <Ionicons name="arrow-back" size={22} color={T.ink} />
-        </Touchable>
         <Touchable haptic onPress={() => setStreakOpen(true)} style={styles.chip}>
           <Ionicons name="flame" size={22} color={progress?.streak.current ? '#FF8A1F' : T.muted} />
           <Text style={[styles.chipText, { color: progress?.streak.current ? '#FF8A1F' : T.muted }]}>{progress?.streak.current ?? '–'}</Text>

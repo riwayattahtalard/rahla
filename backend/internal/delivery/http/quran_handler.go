@@ -11,16 +11,22 @@ type QuranHandler struct {
 	service service.QuranService
 }
 
+// NewQuranContentHandler: the Quran text, public (guests read it too).
+func NewQuranContentHandler(public fiber.Router, service service.QuranService) {
+	handler := &QuranHandler{service: service}
+	public.Get("/quran/surahs", handler.GetSurahs)
+	public.Get("/quran/surahs/:number", handler.GetSurahContent)
+	public.Get("/quran/pages/:page", handler.GetPageContent)
+	public.Get("/quran/words/:surah/:ayah", handler.GetWords)
+	public.Get("/quran/juz", handler.GetJuzList)
+	public.Get("/quran/juz/:number", handler.GetJuzContent)
+}
+
+// NewQuranHandler: bookmarks and reading progress (an account is needed).
 func NewQuranHandler(router fiber.Router, service service.QuranService) {
 	handler := &QuranHandler{service: service}
 
 	quran := router.Group("/quran")
-	quran.Get("/surahs", handler.GetSurahs)
-	quran.Get("/surahs/:number", handler.GetSurahContent)
-	quran.Get("/pages/:page", handler.GetPageContent)
-	quran.Get("/words/:surah/:ayah", handler.GetWords)
-	quran.Get("/juz", handler.GetJuzList)
-	quran.Get("/juz/:number", handler.GetJuzContent)
 	quran.Post("/bookmark", handler.ToggleBookmark)
 	quran.Get("/bookmarks", handler.GetBookmarks)
 	quran.Get("/progress", handler.GetProgress)

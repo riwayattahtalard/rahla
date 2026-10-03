@@ -10,9 +10,12 @@ import { useFocusEffect } from '@react-navigation/native';
 import Svg, { Path } from 'react-native-svg';
 import { fmt } from '../learn/format';
 import { FONTS } from '../fonts';
+import { useAuth } from '../context/AuthContext';
+import { GuestInvite } from '../components/AccountGate';
 
 export default function QuranScreen({ T, navigation }) {
   const { t } = useLanguage();
+  const { isGuest } = useAuth();
   const [tab, setTab] = useState('surah');
   const [surahs, setSurahs] = useState([]);
   const [juzList, setJuzList] = useState([]);
@@ -187,7 +190,9 @@ export default function QuranScreen({ T, navigation }) {
               </Reveal>
             ))}
 
-            {tab === 'bookmark' && !loading && bookmarks.length === 0 && (
+            {tab === 'bookmark' && isGuest && <GuestInvite T={T} compact />}
+
+            {tab === 'bookmark' && !isGuest && !loading && bookmarks.length === 0 && (
               <View style={styles.emptyBox}>
                 <Ionicons name="bookmark-outline" size={40} color={T.hairlineStrong} />
                 <Text style={[styles.emptyText, { color: T.muted }]}>{t('bookmarks_empty')}</Text>

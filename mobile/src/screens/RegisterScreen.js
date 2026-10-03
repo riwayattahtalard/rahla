@@ -36,7 +36,9 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
 
   const navigateBack = () => {
     if (step > 1) setStep(step - 1);
-    else navigation.goBack();
+    // Opened first (from guest mode): there is no screen behind, go to sign-in.
+    else if (navigation.canGoBack()) navigation.goBack();
+    else navigation.navigate('Login');
   };
 
   const handleNext = async () => {

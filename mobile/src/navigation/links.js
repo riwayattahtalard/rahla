@@ -6,6 +6,5 @@
 export const openReader = (navigation, params) =>
   navigation.navigate('Tabs', { screen: 'Quran', params: { screen: 'QuranReader', params } });
 
-/** A list of adhkar. params: { id, title, items, lastIndex? } */
-export const openDhikr = (navigation, params) =>
-  navigation.navigate('Tabs', { screen: 'Azkar', params: { screen: 'DhikrReader', params } });
+/** A list of adhkar (a screen of the root stack). params: { id, title, items, lastIndex? } */
+export const openDhikr = (navigation, params) => navigation.navigate('DhikrReader', params);

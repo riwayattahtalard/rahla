@@ -4,6 +4,10 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	// Time zone data inside the binary: the Alpine image has no
+	// /usr/share/zoneinfo, so every LoadLocation failed and users' streaks
+	// and daily goals were counted in UTC.
+	_ "time/tzdata"
 
 	"github.com/SafraouOussema/quarn-backend/internal/app"
 	"github.com/SafraouOussema/quarn-backend/internal/common/logger"

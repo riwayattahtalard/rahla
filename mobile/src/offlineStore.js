@@ -17,6 +17,9 @@ export const offlineStore = {
     await ensureDir();
     await FileSystem.writeAsStringAsync(`${DIR}${key}.json`, JSON.stringify(value));
   },
+  remove: async (key) => {
+    await FileSystem.deleteAsync(`${DIR}${key}.json`, { idempotent: true });
+  },
   clear: async () => {
     await FileSystem.deleteAsync(DIR, { idempotent: true });
     ready = null;

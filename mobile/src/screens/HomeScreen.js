@@ -18,6 +18,7 @@ import { getPlace, getPrayerSettings, placeFromCity } from '../prayer/settings';
 import { FONTS } from '../fonts';
 import RamadanCard from '../components/RamadanCard';
 import { intlLocale } from '../utils/intl';
+import { useAuth } from '../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 
@@ -58,6 +59,7 @@ function prayerStatus(list, now) {
 
 export default function HomeScreen({ T, navigation }) {
   const { lang, t } = useLanguage();
+  const { isGuest, leaveGuest } = useAuth();
   const [user, setUser] = useState(null);
   const [prayers, setPrayers] = useState([]);
   const [progress, setProgress] = useState(null); // the one streak + daily goal (the Path)
@@ -97,15 +99,21 @@ export default function HomeScreen({ T, navigation }) {
   const [hijriAdjust, setHijriAdjust] = useState(0);
 
   // Prayer times are computed on the phone (adhan-js): no network needed.
+  // The screen shows as soon as they are ready; reminders and personal data
+  // (signed-in users only) follow without holding it back.
   const fetchData = async () => {
     try {
       let where = await getPlace();
-      const profile = await api.getProfile().catch(() => null);
-      if (profile && !profile.error) setUser(profile);
+      const profileP = isGuest ? Promise.resolve(null) : api.getProfile().catch(() => null);
+      profileP.then((profile) => { if (profile && !profile.error) setUser(profile); });
 
-      // First run: turn the city saved on the profile into coordinates once.
-      if (where.isDefault && profile?.city && profile?.country) {
-        where = (await placeFromCity(profile.city, profile.country).catch(() => null)) || where;
+      // First run: turn the city saved on the profile into coordinates once
+      // (only then do prayer times wait for the profile).
+      if (where.isDefault) {
+        const profile = await profileP;
+        if (profile?.city && profile?.country) {
+          where = (await placeFromCity(profile.city, profile.country).catch(() => null)) || where;
+        }
       }
       const settings = await getPrayerSettings(where);
       setPlace(where);
@@ -116,32 +124,30 @@ export default function HomeScreen({ T, navigation }) {
       setTodayTimes(rows);
       setTomorrowFajr(computePrayerTimes(where, settings, tomorrow).find(p => p.key === 'fajr').at);
       setHijriAdjust(settings.hijriAdjust || 0);
+      setPrayers(rows.filter(p => !p.nonFard).map(p => ({ name: p.en, time: p.t, ar: p.ar })));
+      setNow(new Date());
+      setLoading(false);
 
-      const list = rows
-        .filter(p => !p.nonFard)
-        .map(p => ({ name: p.en, time: p.t, ar: p.ar }));
-
-      const hasPermission = await NotificationService.requestPermissions();
-      if (hasPermission) {
+      NotificationService.requestPermissions().then((granted) => {
+        if (!granted) return;
         NotificationService.schedulePrayerNotifications(where, settings, lang);
         NotificationService.scheduleHabitReminders(lang);
-      }
-
-      setPrayers(list);
+      }).catch(() => {});
       updatePrayerWidget(lang);
       updateVerseWidget(api, lang);
-      setNow(new Date());
     } catch (e) {
       console.log('Error computing prayer times:', e);
     } finally {
-      api.getProgress().then((p) => {
-        setProgress(p);
-        NotificationService.scheduleStreakGuard(p, lang).catch(() => {});
-        updateStreakWidget(p, lang);
-      });
-      // Circle members get a look-in reminder every few days.
-      api.getCircles().then((circles) => NotificationService.scheduleCircleReminder(circles.length, lang)).catch(() => {});
       setLoading(false);
+      if (!isGuest) {
+        api.syncTimezone().then(() => api.getProgress()).then((p) => {
+          setProgress(p);
+          NotificationService.scheduleStreakGuard(p, lang).catch(() => {});
+          updateStreakWidget(p, lang);
+        });
+        // Circle members get a look-in reminder every few days.
+        api.getCircles().then((circles) => NotificationService.scheduleCircleReminder(circles.length, lang)).catch(() => {});
+      }
     }
   };
 
@@ -170,10 +176,10 @@ export default function HomeScreen({ T, navigation }) {
   }
 
   const quickActions = [
+    { id: 'Azkar', label: t('azkar'), icon: 'heart', go: () => navigation.navigate('Azkar') },
     { id: 'Tasbih', label: t('tasbih'), icon: 'disc', go: () => navigation.navigate('Tasbih') },
-    { id: 'Circles', label: t('circles'), icon: 'people', go: () => navigation.navigate('Circles') },
     { id: 'Qibla', label: t('qibla'), icon: 'compass', go: () => navigation.navigate('Qibla') },
-    { id: 'Saved', label: t('saved'), icon: 'heart', go: () => navigation.navigate('Settings', { screen: 'Saved' }) },
+    { id: 'Circles', label: t('circles'), icon: 'people', go: () => navigation.navigate('Circles') },
   ];
 
   const innovations = [
@@ -212,6 +218,7 @@ export default function HomeScreen({ T, navigation }) {
 
         {/* Hero Card — next prayer with live countdown */}
         <Reveal index={1} style={styles.heroWrapper}>
+          <PressableScale onPress={() => navigation.navigate('Prayer')} scaleTo={0.98} accessibilityLabel={t('prayer_times')}>
           <LinearGradient
             colors={[T.surface, T.surfaceDeep]}
             start={{ x: 0, y: 0 }}
@@ -242,13 +249,26 @@ export default function HomeScreen({ T, navigation }) {
               <Ornament color={T.accent} width={80} style={{ marginTop: 14, opacity: 0.7 }} />
             </View>
           </LinearGradient>
+          </PressableScale>
         </Reveal>
 
         {/* Ramadan (only during Ramadan and the month before) */}
         <RamadanCard T={T} navigation={navigation} times={todayTimes} tomorrowFajr={tomorrowFajr} hijriAdjust={hijriAdjust} />
 
-        {/* Journey Streak Card */}
+        {/* Journey Streak Card (guests: what an account brings) */}
         <Reveal index={2} style={[styles.heroWrapper, { marginTop: 12 }]}>
+          {isGuest ? (
+            <PressableScale onPress={() => leaveGuest('Register')} haptic="light">
+              <LinearGradient colors={[T.accent, T.accentDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.journeyCard}>
+                <View style={styles.journeyInfo}>
+                  <Text style={styles.journeyLabel}>{t('guest_home_label')}</Text>
+                  <Text style={[styles.journeyGoal, { fontSize: 15, fontWeight: '700', marginTop: 4 }]}>{t('guest_home_body')}</Text>
+                </View>
+                <Ionicons name="person-add" size={26} color="#fff" />
+                <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.6)" />
+              </LinearGradient>
+            </PressableScale>
+          ) : (
           <PressableScale onPress={() => navigation.navigate('Path')} haptic="light">
             <LinearGradient
               colors={[T.accent, T.accentDeep]}
@@ -274,6 +294,7 @@ export default function HomeScreen({ T, navigation }) {
               <Ionicons name="chevron-forward" size={18} color="rgba(255,255,255,0.6)" />
             </LinearGradient>
           </PressableScale>
+          )}
         </Reveal>
 
         {/* Learn Quran entry */}
@@ -334,7 +355,7 @@ export default function HomeScreen({ T, navigation }) {
             {cats.map((c, i) => (
               <Reveal key={c.id} index={6 + i} delay={50}>
                 <PressableScale
-                  onPress={() => navigation.navigate('Azkar', { screen: 'DhikrReader', params: { id: c.id, title: c.en } })}
+                  onPress={() => navigation.navigate('DhikrReader', { id: c.id, title: c.en })}
                   style={[styles.gridCard, { backgroundColor: T.surface, borderColor: T.hairline }]}
                 >
                   <View style={[styles.gridIconBox, { backgroundColor: T.accent + '20' }]}>

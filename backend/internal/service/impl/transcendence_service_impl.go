@@ -78,9 +78,12 @@ func (u *transcendenceService) GetTafsirInsight(ctx context.Context, userID uuid
 		Source:      res.Source,
 		Lang:        res.Lang,
 	}
-	// Keep a reading history; failing to save it must not hide the commentary.
-	if err := u.repo.SaveTafsirInsight(ctx, insight); err != nil {
-		logger.Warn().Err(err).Msg("save tafsir history failed")
+	// Keep a reading history (signed-in users only); failing to save it must
+	// not hide the commentary.
+	if userID != uuid.Nil {
+		if err := u.repo.SaveTafsirInsight(ctx, insight); err != nil {
+			logger.Warn().Err(err).Msg("save tafsir history failed")
+		}
 	}
 	return insight, nil
 }
