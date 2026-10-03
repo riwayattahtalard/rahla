@@ -89,6 +89,13 @@ The server records business events itself (`complete_azkar` in `AzkarService.Com
 
 ### Migrations
 Versioned SQL in `backend/migrations/NNNN_name.sql`, embedded and applied at start-up (`schema_migrations`). Never edit a migration that has already been applied: add a new one.
+- `0000_baseline` holds the tables that old one-off scripts created; with `init.sql` it lets a brand-new database reach the same schema (checked by building one from scratch and diffing `pg_dump --schema-only`). Write migrations idempotent (`IF NOT EXISTS`, guarded `DO` blocks).
+- The top-level `backend/*.sql` scripts are history: never run them on a live database.
+
+### Rate limits
+- Per IP: 600 requests/min (flood guard; a mobile operator's NAT puts many users behind one address).
+- Per signed-in user: 180/min on the API, 12/min for speech recognition. Auth endpoints have their own per-IP budgets.
+- Audio files are not rate limited (Caddy serves them in production; `app.Static` with byte ranges in development).
 
 ---
 

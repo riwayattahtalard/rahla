@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
@@ -37,8 +38,28 @@ func errorHandler(c *fiber.Ctx, err error) error {
 // well under it).
 const defaultBodyLimit = 2 << 20
 
+// rateLimited is the JSON answer of every limiter (the app shows the message).
+func rateLimited(c *fiber.Ctx) error {
+	return apperror.New(fiber.StatusTooManyRequests, "RATE_LIMITED", "too many requests, please try again in a minute")
+}
+
+// perMinute limits requests per client IP.
 func perMinute(n int) fiber.Handler {
-	return limiter.New(limiter.Config{Max: n, Expiration: time.Minute})
+	return limiter.New(limiter.Config{Max: n, Expiration: time.Minute, LimitReached: rateLimited})
+}
+
+// perUserPerMinute limits each signed-in user, whatever their IP: many users
+// share one address behind a mobile operator's NAT. Runs after JWTMiddleware.
+func perUserPerMinute(n int) fiber.Handler {
+	return limiter.New(limiter.Config{
+		Max: n, Expiration: time.Minute, LimitReached: rateLimited,
+		KeyGenerator: func(c *fiber.Ctx) string {
+			if id, ok := c.Locals("userID").(string); ok && id != "" {
+				return "u:" + id
+			}
+			return c.IP()
+		},
+	})
 }
 
 // NewServer builds the Fiber app: middleware, then routes.
@@ -74,11 +95,24 @@ func NewServer(cfg Config, c *Container) *fiber.App {
 		AllowHeaders: "Content-Type,Authorization,X-Request-ID",
 		MaxAge:       86400,
 	}))
-	app.Use(perMinute(60))
+	// Recitations and uploaded audio, before the rate limit: a surah is one
+	// long download, not an API call. Byte ranges let players seek and resume
+	// (iOS requires them). In production Caddy serves these straight from disk.
+	app.Static("/static", "./static", fiber.Static{ByteRange: true, MaxAge: 30 * 24 * 3600})
+	app.Static("/uploads", "./uploads", fiber.Static{ByteRange: true, MaxAge: 24 * 3600})
 
-	app.Static("/uploads", "./uploads")
-	app.Static("/static", "./static")
+	// A flood guard per IP, generous: a whole NAT can sit behind one address.
+	// Signed-in users get their own budget below.
+	app.Use(perMinute(600))
+	// Healthy only when the database answers: the container healthcheck and
+	// uptime monitors then see a real outage, not just a running process.
 	app.Get("/health", func(ctx *fiber.Ctx) error {
+		pingCtx, cancel := context.WithTimeout(ctx.UserContext(), 2*time.Second)
+		defer cancel()
+		if err := c.Ping(pingCtx); err != nil {
+			logger.Error().Err(err).Msg("health: database unreachable")
+			return ctx.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"status": "unhealthy", "database": "unreachable"})
+		}
 		return ctx.JSON(fiber.Map{"status": "healthy", "app": "Quarn API"})
 	})
 
@@ -97,7 +131,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewGeoHandler(api, perMinute(60))
 
 	// Authenticated users
-	protected := api.Group("/", apphttp.JWTMiddleware(secret))
+	protected := api.Group("/", apphttp.JWTMiddleware(secret), perUserPerMinute(180))
 	apphttp.NewAzkarHandler(protected, c.Azkar)
 	apphttp.NewQuranHandler(protected, c.Quran)
 	apphttp.NewAudioHandler(protected, c.Audio)
@@ -113,8 +147,8 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewAssignmentHandler(protected, c.Assignment)
 	apphttp.NewKidsHandler(protected, c.Kids)
 	apphttp.NewProgressHandler(protected, c.Progress)
-	apphttp.NewAccountHandler(protected, c.Export, perMinute(3)) // heavy: a few exports per minute
-	apphttp.NewRecitationHandler(protected, cfg.ASRURL)
+	apphttp.NewAccountHandler(protected, c.Export, perMinute(3))              // heavy: a few exports per minute
+	apphttp.NewRecitationHandler(protected, cfg.ASRURL, perUserPerMinute(12)) // CPU-heavy: a dozen recordings a minute
 
 	// Admins
 	admin := api.Group("/admin", apphttp.JWTMiddleware(secret), apphttp.AdminMiddleware(c.AuthRepo))

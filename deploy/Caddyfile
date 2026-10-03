@@ -12,11 +12,38 @@
 	}
 }
 
-# The API used by the mobile app (and its static audio / uploads).
+# The API used by the mobile app, and its audio.
 {$DOMAIN} {
 	import security_headers
 	encode zstd gzip
-	reverse_proxy backend:8080
+
+	# Recitations and uploaded audio straight from disk: byte ranges (seeking,
+	# resuming, required by iOS players), ETags and a long cache, without
+	# going through the API or its rate limits.
+	handle /static/* {
+		root * /srv/backend
+		header Cache-Control "public, max-age=2592000"
+		file_server
+	}
+	handle /uploads/* {
+		root * /srv/backend
+		header Cache-Control "public, max-age=86400"
+		file_server
+	}
+
+	handle {
+		# Request bodies: 12 MB (recordings), 210 MB for admin audio uploads.
+		# The API refuses anything bigger anyway; this stops it at the edge.
+		@upload path /api/admin/audio/upload
+		request_body @upload {
+			max_size 210MB
+		}
+		@other not path /api/admin/audio/upload
+		request_body @other {
+			max_size 12MB
+		}
+		reverse_proxy backend:8080
+	}
 }
 
 # The admin panel (a static build calling the API above).

@@ -27,31 +27,39 @@ type RecitationHandler struct {
 	checkedAt time.Time
 }
 
-func NewRecitationHandler(router fiber.Router, asrURL string) {
+func NewRecitationHandler(router fiber.Router, asrURL string, limiter fiber.Handler) {
 	h := &RecitationHandler{asrURL: asrURL, client: &http.Client{Timeout: 60 * time.Second}}
 	g := router.Group("/recitation")
 	g.Get("/status", h.Status)
-	g.Post("/transcribe", h.Transcribe)
+	g.Post("/transcribe", limiter, h.Transcribe)
 }
 
 // available reports whether the ASR service answers, cached for a minute.
+// The check itself runs outside the lock: other requests use the cached
+// answer meanwhile instead of queueing behind it.
 func (h *RecitationHandler) available() bool {
 	if h.asrURL == "" {
 		return false
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	if time.Since(h.checkedAt) < time.Minute {
-		return h.up
+		up := h.up
+		h.mu.Unlock()
+		return up
 	}
-	c := &http.Client{Timeout: 2 * time.Second}
+	h.checkedAt = time.Now() // one checker at a time
+	h.mu.Unlock()
+
+	c := &http.Client{Timeout: 5 * time.Second}
 	res, err := c.Get(h.asrURL + "/health")
-	h.up = err == nil && res.StatusCode == http.StatusOK
+	up := err == nil && res.StatusCode == http.StatusOK
 	if res != nil {
 		res.Body.Close()
 	}
-	h.checkedAt = time.Now()
-	return h.up
+	h.mu.Lock()
+	h.up = up
+	h.mu.Unlock()
+	return up
 }
 
 // GET /api/recitation/status → {"server_asr": bool}

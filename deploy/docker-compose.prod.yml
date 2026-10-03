@@ -62,6 +62,9 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../admin/dist:/srv/admin:ro
+      # Audio served by Caddy itself (see the Caddyfile).
+      - ../backend/static:/srv/backend/static:ro
+      - ../backend/uploads:/srv/backend/uploads:ro
       - ../landing:/srv/site:ro
       - caddy_data:/data
       - caddy_config:/config

@@ -16,10 +16,6 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Dummy user for local development testing
-INSERT INTO users (id, email, password_hash, full_name)
-VALUES ('00000000-0000-0000-0000-000000000000', 'test@example.com', 'dummy_hash', 'Test User')
-ON CONFLICT (id) DO NOTHING;
 
 -- Azkar Categories
 CREATE TABLE IF NOT EXISTS azkar_categories (

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
@@ -17,6 +18,8 @@ import (
 // never repositories.
 type Container struct {
 	JWT authutil.JWTConfig
+	// Ping checks the database (the /health endpoint).
+	Ping func(ctx context.Context) error
 
 	// Needed by middleware (admin check) and the public crash endpoint.
 	AuthRepo  domain.AuthRepository
@@ -55,7 +58,7 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 	goalRepo := postgres.NewGoalRepository(db)
 
 	// Services, in dependency order
-	c := &Container{JWT: jwt, AuthRepo: authRepo, CrashRepo: postgres.NewCrashRepository(db)}
+	c := &Container{JWT: jwt, Ping: db.PingContext, AuthRepo: authRepo, CrashRepo: postgres.NewCrashRepository(db)}
 	c.Auth = impl.NewAuthService(authRepo, jwt, email.NewMailService(cfg.MailtrapToken, cfg.MailtrapSenderEmail, cfg.MailtrapSenderName))
 	c.Quran = impl.NewQuranService(quranRepo)
 	c.Audio = impl.NewAudioService(audioRepo)
