@@ -87,13 +87,13 @@ export default function QuranScreen({ T, navigation }) {
           <Text style={[styles.topArabic, { color: T.muted }]}>القرآن الكريم</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Khatm')}>
+          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Khatm')} accessibilityRole="button" accessibilityLabel={t('khatm')}>
             <Ionicons name="calendar-outline" size={20} color={T.ink} />
           </Touchable>
-          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Mushaf')}>
+          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Mushaf')} accessibilityRole="button" accessibilityLabel={t('mushaf')}>
             <Ionicons name="book-outline" size={20} color={T.ink} />
           </Touchable>
-          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Search')}>
+          <Touchable style={styles.searchBtn} onPress={() => navigation.navigate('Search')} accessibilityRole="button" accessibilityLabel={t('search')}>
             <Ionicons name="search" size={20} color={T.ink} />
           </Touchable>
         </View>

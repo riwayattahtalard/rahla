@@ -19,7 +19,7 @@ export default function TafsirModal({ visible, onClose, insight, loading, T, aya
         <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.content, { backgroundColor: T.surface }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: T.ink }]}>{t('tafsir_title')}</Text>
-            <Touchable onPress={onClose} style={styles.closeBtn}>
+            <Touchable onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
               <Ionicons name="close" size={24} color={T.muted} />
             </Touchable>
           </View>

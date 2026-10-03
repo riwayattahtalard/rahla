@@ -37,6 +37,7 @@ function Glyph({ text, size = 56, color = KID.ink }) {
 
 // ── Discover: tap every card to hear it ────────────────────────────────────
 function DiscoverStage({ round, color, onDone }) {
+  const { t } = useLanguage();
   const [heard, setHeard] = useState(new Set());
   const allHeard = heard.size >= round.items.length;
   return (
@@ -53,7 +54,7 @@ function DiscoverStage({ round, color, onDone }) {
       {allHeard && (
         <Animated.View entering={ZoomIn}>
           <Pulse to={1.08}>
-            <Touchable haptic onPress={() => onDone(0)} style={[styles.nextBtn, { backgroundColor: color }]}>
+            <Touchable haptic onPress={() => onDone(0)} style={[styles.nextBtn, { backgroundColor: color }]} accessibilityRole="button" accessibilityLabel={t('next_a11y')}>
               <Ionicons name="arrow-forward" size={34} color="#fff" />
             </Touchable>
           </Pulse>
@@ -65,6 +66,7 @@ function DiscoverStage({ round, color, onDone }) {
 
 // ── Listen & pick ──────────────────────────────────────────────────────────
 function PickRound({ round, color, onDone, autoPlay }) {
+  const { t } = useLanguage();
   const [wrong, setWrong] = useState(null);
   const [right, setRight] = useState(false);
   const mistakes = useRef(0);
@@ -92,7 +94,7 @@ function PickRound({ round, color, onDone, autoPlay }) {
 
   return (
     <View style={styles.stage}>
-      <Touchable haptic onPress={() => playItem(round.target)} style={[styles.speaker, { backgroundColor: color }]}>
+      <Touchable haptic onPress={() => playItem(round.target)} style={[styles.speaker, { backgroundColor: color }]} accessibilityRole="button" accessibilityLabel={t('sound')}>
         <Ionicons name="volume-high" size={44} color="#fff" />
       </Touchable>
       <View style={styles.row}>
@@ -186,7 +188,7 @@ function Finish({ result, error, color, onRetry, onAgain, onHome, t }) {
       <View style={styles.finish}>
         <Text style={styles.finishEmoji}>📶</Text>
         <Text style={styles.finishText}>{t('kids_not_saved')}</Text>
-        <Touchable haptic onPress={onRetry} style={[styles.bigBtn, { backgroundColor: color }]}>
+        <Touchable haptic onPress={onRetry} style={[styles.bigBtn, { backgroundColor: color }]} accessibilityRole="button" accessibilityLabel={t('reset')}>
           <Ionicons name="refresh" size={30} color="#fff" />
         </Touchable>
       </View>
@@ -210,10 +212,10 @@ function Finish({ result, error, color, onRetry, onAgain, onHome, t }) {
         <Text style={styles.finishText}>{t(stars === 3 ? 'kids_perfect' : 'kids_well_done')}</Text>
       )}
       <View style={styles.row}>
-        <Touchable haptic onPress={onAgain} style={[styles.bigBtn, { backgroundColor: KID.card, borderWidth: 3, borderColor: color }]}>
+        <Touchable haptic onPress={onAgain} style={[styles.bigBtn, { backgroundColor: KID.card, borderWidth: 3, borderColor: color }]} accessibilityRole="button" accessibilityLabel={t('reset')}>
           <Ionicons name="refresh" size={30} color={color} />
         </Touchable>
-        <Touchable haptic onPress={onHome} style={[styles.bigBtn, { backgroundColor: color }]}>
+        <Touchable haptic onPress={onHome} style={[styles.bigBtn, { backgroundColor: color }]} accessibilityRole="button" accessibilityLabel={t('home')}>
           <Ionicons name="home" size={30} color="#fff" />
         </Touchable>
       </View>
@@ -284,7 +286,7 @@ export default function KidsLessonScreen({ navigation, route }) {
       {/* Dark icons: the kids space is light whatever the app theme. */}
       <StatusBar style="dark" />
       <View style={styles.top}>
-        <Touchable onPress={() => navigation.goBack()} style={styles.close}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.close} accessibilityRole="button" accessibilityLabel={t('close')}>
           <Ionicons name="close" size={28} color={KID.muted} />
         </Touchable>
         <ProgressBar progress={finished ? 1 : doneRounds / Math.max(totalRounds, 1)} color={color} track={KID.line} height={14} style={{ flex: 1, borderRadius: 7 }} />

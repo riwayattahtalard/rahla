@@ -74,7 +74,7 @@ export default function CircleAssignments({ circleId, T, navigation, index = 1 }
                 <ProgressBar progress={a.members_total ? a.members_done / a.members_total : 0} color={T.accent} track={T.hairline} style={{ marginTop: 12 }} />
                 <View style={styles.row}>
                   <Text style={[styles.meta, { color: T.muted, flex: 1 }]}>{t('members_mastered', { d: a.members_done, n: a.members_total })}</Text>
-                  <Touchable onPress={() => remove(a)} style={styles.iconAction}>
+                  <Touchable onPress={() => remove(a)} style={styles.iconAction} accessibilityRole="button" accessibilityLabel={t('delete_a11y')}>
                     <Ionicons name="trash-outline" size={16} color={T.muted} />
                   </Touchable>
                   <Touchable haptic onPress={() => navigation.navigate('AssignmentReport', { circleId, assignmentId: a.id })} style={[styles.smallBtn, { borderColor: T.hairlineStrong }]}>

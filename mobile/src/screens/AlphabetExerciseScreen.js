@@ -191,7 +191,7 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
     return (
       <Page T={T} pad={false}>
         <View style={styles.header}>
-          <Touchable onPress={() => navigation.goBack()} style={styles.closeBtn}>
+          <Touchable onPress={() => navigation.goBack()} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
             <Ionicons name="close" size={28} color={T.ink} />
           </Touchable>
         </View>
@@ -233,7 +233,7 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
   return (
     <Page T={T} pad={false} scroll={false}>
       <View style={styles.header}>
-        <Touchable onPress={() => navigation.goBack()} style={styles.closeBtn}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
           <Ionicons name="close" size={28} color={T.ink} />
         </Touchable>
         <ProgressBar progress={progress} color={T.accent} track="rgba(128,128,128,0.15)" height={10} style={{ flex: 1 }} />

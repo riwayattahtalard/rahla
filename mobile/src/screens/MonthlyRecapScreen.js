@@ -64,7 +64,7 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-           <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
+           <Touchable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('back')}>
              <Ionicons name="arrow-back" size={24} color={T.ink} />
            </Touchable>
            <Text style={[styles.headerTitle, { color: T.ink }]}>{monthName}</Text>

@@ -190,7 +190,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
   if (!data?.circle) {
     return (
       <Page T={T}>
-        <Touchable onPress={() => navigation.goBack()} style={{ marginTop: 20 }}>
+        <Touchable onPress={() => navigation.goBack()} style={{ marginTop: 20 }} accessibilityRole="button" accessibilityLabel={t('back')}>
           <Ionicons name="arrow-back" size={24} color={T.ink} />
         </Touchable>
         <Text style={{ color: T.muted, marginTop: 30, textAlign: 'center' }}>{t('circle_load_failed')}</Text>
@@ -201,7 +201,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
   return (
     <Page T={T} pad={false}>
       <View style={styles.header}>
-        <Touchable onPress={() => navigation.goBack()}>
+        <Touchable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={t('back')}>
           <Ionicons name="arrow-back" size={24} color={T.ink} />
         </Touchable>
         <Touchable onPress={handleLeave}>

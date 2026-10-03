@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Alert, FlatList } from 'react-native';
+import { View, Text, StyleSheet, Alert, FlatList, Modal } from 'react-native';
 import Animated, { FadeInDown, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Touchable, Skeleton, Reveal } from '../components/motion';
 import { Page } from '../theme';
@@ -28,6 +28,11 @@ import {
 
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
+// Text sizes the reader can choose (kept on the phone).
+const SIZES_KEY = 'readerTextSizes';
+const DEFAULT_SIZES = { arabic: 26, translation: 16 };
+const SIZE_LIMITS = { arabic: [20, 44], translation: [13, 24] };
+
 export default function QuranReaderScreen({ T, navigation, route }) {
   const params = route.params || {};
   // Route params may arrive as text (bookmarks, search): numbers from here on.
@@ -49,6 +54,19 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const [showReciters, setShowReciters] = useState(false);
   const [showLanguages, setShowLanguages] = useState(false);
   const [selectedLanguage, setSelectedLanguage] = useState('en');
+  const [sizes, setSizes] = useState(DEFAULT_SIZES);
+  const [showSizes, setShowSizes] = useState(false);
+  useEffect(() => {
+    SecureStore.getItemAsync(SIZES_KEY).then((v) => { if (v) setSizes({ ...DEFAULT_SIZES, ...JSON.parse(v) }); }).catch(() => {});
+  }, []);
+  const changeSize = (kind, delta) => {
+    setSizes((cur) => {
+      const [min, max] = SIZE_LIMITS[kind];
+      const next = { ...cur, [kind]: Math.max(min, Math.min(max, cur[kind] + delta)) };
+      SecureStore.setItemAsync(SIZES_KEY, JSON.stringify(next)).catch(() => {});
+      return next;
+    });
+  };
   const isRTL = selectedLanguage === 'ar' || selectedLanguage === 'ur';
 
   // Surah names (the list is cached): titles, juz dividers, audio labels.
@@ -355,6 +373,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       T={T}
       t={t}
       isRTL={isRTL}
+      sizes={sizes}
       isActive={i === activeAyahIdx}
       activeWord={i === activeAyahIdx ? activeWord : -1}
       isShown={i === shownIdx}
@@ -368,7 +387,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       onPlayFrom={playFrom}
       onShare={share}
     />
-  ), [T, t, isRTL, activeAyahIdx, activeWord, shownIdx, bookmarks, n, juz, surahNames,
+  ), [T, t, isRTL, sizes, activeAyahIdx, activeWord, shownIdx, bookmarks, n, juz, surahNames,
     toggleSelect, openWord, handleShowTafsir, practice, toggleBookmark, playFrom, share]);
 
   // Header: surah title + Basmala (and the live isti'adha/Basmala while the
@@ -437,6 +456,9 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         <Touchable style={styles.iconBtn} onPress={() => setShowLanguages(true)} accessibilityLabel={t('translation_language_a11y')}>
           <Ionicons name="language" size={22} color={T.accent} />
         </Touchable>
+        <Touchable style={styles.iconBtn} onPress={() => setShowSizes(true)} accessibilityLabel={t('text_size')}>
+          <Ionicons name="text" size={20} color={T.accent} />
+        </Touchable>
         <View style={styles.titleArea}>
           <Text style={[styles.title, { color: T.ink }]}>{title}</Text>
           <Touchable onPress={() => setShowReciters(true)} accessibilityLabel={t('choose_reciter_a11y')}>
@@ -491,6 +513,27 @@ export default function QuranReaderScreen({ T, navigation, route }) {
 
       <WordSheet target={wordTarget} T={T} onClose={() => setWordTarget(null)} />
 
+      {/* Text size */}
+      <Modal visible={showSizes} transparent animationType="fade" onRequestClose={() => setShowSizes(false)}>
+        <Touchable activeOpacity={1} style={styles.sizeOverlay} onPress={() => setShowSizes(false)}>
+          <Touchable activeOpacity={1} onPress={() => {}} style={[styles.sizeSheet, { backgroundColor: T.page }]}>
+            <Text style={[styles.sizeTitle, { color: T.ink }]}>{t('text_size')}</Text>
+            {[['arabic', t('text_size_arabic'), 'بِسۡمِ ٱللَّهِ'], ['translation', t('text_size_translation'), 'Aa']].map(([kind, label, sample]) => (
+              <View key={kind} style={styles.sizeRow}>
+                <Text style={{ color: T.muted, flex: 1 }}>{label}</Text>
+                <Touchable onPress={() => changeSize(kind, -2)} style={[styles.sizeBtn, { borderColor: T.hairlineStrong }]} accessibilityLabel={`${label} −`}>
+                  <Ionicons name="remove" size={18} color={T.ink} />
+                </Touchable>
+                <Text style={{ color: T.ink, width: 90, textAlign: 'center', fontSize: Math.min(sizes[kind], 30), fontFamily: kind === 'arabic' ? FONTS.quran : undefined }} numberOfLines={1}>{sample}</Text>
+                <Touchable onPress={() => changeSize(kind, 2)} style={[styles.sizeBtn, { borderColor: T.hairlineStrong }]} accessibilityLabel={`${label} +`}>
+                  <Ionicons name="add" size={18} color={T.ink} />
+                </Touchable>
+              </View>
+            ))}
+          </Touchable>
+        </Touchable>
+      </Modal>
+
       <TafsirModal
         visible={showTafsir}
         onClose={() => setShowTafsir(false)}
@@ -506,7 +549,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
 // One verse. Memoised: while a recitation plays, only the recited verse (and
 // the one whose actions open) re-render, not the whole list.
 const VerseRow = React.memo(function VerseRow({
-  v, index, T, t, isRTL, isActive, activeWord, isShown, isBookmarked, divider,
+  v, index, T, t, isRTL, sizes, isActive, activeWord, isShown, isBookmarked, divider,
   onSelect, onWord, onTafsir, onPractice, onBookmark, onPlayFrom, onShare,
 }) {
   const words = useMemo(() => (v.text_ar || '').split(/\s+/).filter(w => w.trim().length > 0), [v.text_ar]);
@@ -547,7 +590,7 @@ const VerseRow = React.memo(function VerseRow({
           {/* One text per verse, a span per word: Arabic shapes and wraps
               naturally, and the recited word only changes colour, so lines
               never reflow (and thousands of words stay cheap to render). */}
-          <Text style={[styles.arabicVerse, { color: isActive ? T.accentDeep : T.ink }]}>
+          <Text style={[styles.arabicVerse, { color: isActive ? T.accentDeep : T.ink, fontSize: sizes.arabic, lineHeight: sizes.arabic * 2 }]}>
             {words.map((word, wIdx) => (
               // word_timings use 1-based indexing for words
               <Text
@@ -567,6 +610,8 @@ const VerseRow = React.memo(function VerseRow({
           style={[
             styles.englishVerse,
             {
+              fontSize: sizes.translation,
+              lineHeight: Math.round(sizes.translation * 1.5),
               color: isActive ? (T.dark ? '#fff' : '#000') : T.muted,
               opacity: isActive ? 1 : 0.7,
               fontWeight: isActive ? '500' : '400',
@@ -689,6 +734,11 @@ const styles = StyleSheet.create({
   svgAbs: {
     position: 'absolute',
   },
+  sizeOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  sizeSheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 22, paddingBottom: 40, gap: 14 },
+  sizeTitle: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
+  sizeRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sizeBtn: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   bookmarkMark: {
     position: 'absolute',
     top: -9,

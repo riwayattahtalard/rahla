@@ -71,7 +71,7 @@ export default function KidsProfilesScreen({ T, navigation }) {
     <Page T={T} pad={false} scroll={false}>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]}>
+          <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('back')}>
             <Ionicons name="arrow-back" size={20} color={T.ink} />
           </Touchable>
           <Text style={[styles.title, { color: T.ink }]}>{t('kids_space')}</Text>
@@ -95,7 +95,7 @@ export default function KidsProfilesScreen({ T, navigation }) {
                       {t('kids_progress_line', { done: kid.lessons_done, total: kid.lessons_total, stars: kid.stars })}
                     </Text>
                   </View>
-                  <Touchable onPress={() => setEditing({ id: kid.id, name: kid.name, avatar: kid.avatar })} style={styles.edit}>
+                  <Touchable onPress={() => setEditing({ id: kid.id, name: kid.name, avatar: kid.avatar })} style={styles.edit} accessibilityRole="button" accessibilityLabel={t('edit_a11y')}>
                     <Ionicons name="create-outline" size={20} color={T.muted} />
                   </Touchable>
                 </View>

@@ -93,27 +93,16 @@ const apiFetch = async (url, options = {}) => {
   return timedFetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
 };
 
-const handleResponse = async (response) => {
-  const data = await response.json().catch(() => ({}));
-  if (response.status === 401) {
-    return { error: 'Session Expired', authError: true };
-  }
-  if (!response.ok) {
-    return { error: data.message || data.error || 'Request failed' };
-  }
-  return data;
-};
-
 // ── Guest mode ───────────────────────────────────────────────────────────────
 // Without an account (AuthContext), personal calls are not sent: the reading
 // position is kept on the phone and handed to the account once one exists.
 let guest = false;
 export const setGuestMode = (on) => { guest = !!on; };
+const GUEST_PROGRESS = 'guestQuranProgress';
 // Streaks and daily goals count days in the user's time zone: the server
 // learns it from the phone once per session (it used to only when the Path
 // was opened, so others had their days counted in UTC).
 let tzSynced = false;
-const GUEST_PROGRESS = 'guestQuranProgress';
 
 // ── Request helpers ──────────────────────────────────────────────────────────
 // Three shapes cover every call, so each API method is one line of intent:
@@ -123,10 +112,13 @@ const GUEST_PROGRESS = 'guestQuranProgress';
 //   fire(method, path, body)  background writes (progress, analytics); never throws.
 
 const request = async (method, path, body) => {
+  const isForm = body instanceof FormData;
+  const headers = await getHeaders();
+  if (isForm) delete headers['Content-Type']; // fetch sets the multipart boundary itself
   const response = await apiFetch(`${BASE_URL}${path}`, {
     method,
-    headers: await getHeaders(),
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers,
+    body: body === undefined ? undefined : (isForm ? body : JSON.stringify(body)),
   });
   const data = response.status === 204 ? null : await response.json().catch(() => null);
   if (!response.ok) {
@@ -151,6 +143,10 @@ const get = async (path, fallback = null) => {
 };
 
 const send = (method, path, body) => request(method, path, body);
+
+// For screens that show the message inline: { error } instead of a throw.
+const sendOrError = (method, path, body) =>
+  request(method, path, body).then((data) => data ?? { ok: true }, (e) => ({ error: e.message }));
 
 const fire = async (method, path, body) => {
   try {
@@ -289,104 +285,35 @@ export const api = {
     fire('POST', `/alphabet/exercises/${exerciseId}/attempt`, { is_correct: isCorrect, score, time_spent_ms: timeSpentMs }),
 
   // ── Server speech recognition (self-hosted Quran ASR) ───────────
-  getRecitationStatus: async () => {
-    const response = await apiFetch(`${BASE_URL}/recitation/status`, { headers: await getHeaders() });
-    return handleResponse(response);
-  },
-
-  transcribeRecitation: async (uri) => {
+  getRecitationStatus: () => get('/recitation/status'),
+  transcribeRecitation: (uri) => {
     const form = new FormData();
     form.append('file', { uri, name: 'recitation.m4a', type: 'audio/m4a' });
-    const headers = await getHeaders();
-    delete headers['Content-Type']; // fetch sets the multipart boundary itself
-    const response = await apiFetch(`${BASE_URL}/recitation/transcribe`, { method: 'POST', headers, body: form });
-    return handleResponse(response);
+    return sendOrError('POST', '/recitation/transcribe', form);
   },
 
-  getWords: async (surah, ayah) => {
-    const response = await apiFetch(`${BASE_URL}/quran/words/${surah}/${ayah}`, { headers: await getHeaders() });
-    const data = await handleResponse(response);
-    return Array.isArray(data) ? data : [];
-  },
+  getWords: (surah, ayah) => get(`/quran/words/${surah}/${ayah}`, []),
 
   // ── Circle assignments (teacher mode) ───────────────────────────
-  getAssignments: async (circleId) => {
-    const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments`, { headers: await getHeaders() });
-    return handleResponse(response);
-  },
-
-  assignLesson: async (circleId, lessonId, dueDate, note) => {
-    const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments`, {
-      method: 'POST', headers: await getHeaders(),
-      body: JSON.stringify({ lesson_id: lessonId, due_date: dueDate || '', note: note || '' }),
-    });
-    return handleResponse(response);
-  },
-
-  removeAssignment: async (circleId, id) => {
-    const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments/${id}`, { method: 'DELETE', headers: await getHeaders() });
-    return response.status === 204 ? { ok: true } : handleResponse(response);
-  },
-
-  getAssignmentReport: async (circleId, id) => {
-    const response = await apiFetch(`${BASE_URL}/circles/${circleId}/assignments/${id}/report`, { headers: await getHeaders() });
-    return handleResponse(response);
-  },
+  getAssignments: (circleId) => get(`/circles/${circleId}/assignments`),
+  assignLesson: (circleId, lessonId, dueDate, note) =>
+    sendOrError('POST', `/circles/${circleId}/assignments`, { lesson_id: lessonId, due_date: dueDate || '', note: note || '' }),
+  removeAssignment: (circleId, id) => sendOrError('DELETE', `/circles/${circleId}/assignments/${id}`),
+  getAssignmentReport: (circleId, id) => get(`/circles/${circleId}/assignments/${id}/report`),
 
   // ── Mushaf pages & khatm ────────────────────────────────────────
-  getPage: async (page, lang = 'en', reciterId = 1) => {
-    const response = await apiFetch(`${BASE_URL}/quran/pages/${page}?lang=${lang}&reciter_id=${reciterId}`, { headers: await getHeaders() });
-    const data = await handleResponse(response);
-    return Array.isArray(data) ? data : [];
-  },
-
-  getKhatm: async () => {
-    const response = await apiFetch(`${BASE_URL}/khatm`, { headers: await getHeaders() });
-    return handleResponse(response);
-  },
-
-  startKhatm: async (days) => {
-    const response = await apiFetch(`${BASE_URL}/khatm`, { method: 'POST', headers: await getHeaders(), body: JSON.stringify({ days }) });
-    return handleResponse(response);
-  },
-
-  markKhatmDay: async (day, done = true) => {
-    const response = await apiFetch(`${BASE_URL}/khatm/days/${day}`, { method: done ? 'POST' : 'DELETE', headers: await getHeaders() });
-    return handleResponse(response);
-  },
-
-  abandonKhatm: async () => {
-    const response = await apiFetch(`${BASE_URL}/khatm`, { method: 'DELETE', headers: await getHeaders() });
-    return response.status === 204 ? { ok: true } : handleResponse(response);
-  },
+  getPage: (page, lang = 'en', reciterId = 1) => get(`/quran/pages/${page}?lang=${lang}&reciter_id=${reciterId}`, []),
+  getKhatm: () => get('/khatm'),
+  startKhatm: (days) => sendOrError('POST', '/khatm', { days }),
+  markKhatmDay: (day, done = true) => sendOrError(done ? 'POST' : 'DELETE', `/khatm/days/${day}`),
+  abandonKhatm: () => sendOrError('DELETE', '/khatm'),
 
   // ── Quran learning ──────────────────────────────────────────────
-  getLearnCourses: async () => {
-    const response = await apiFetch(`${BASE_URL}/learn/courses`, { headers: await getHeaders() });
-    const data = await handleResponse(response);
-    return Array.isArray(data) ? data : [];
-  },
-
-  getLearnLessons: async (courseId) => {
-    const response = await apiFetch(`${BASE_URL}/learn/courses/${courseId}/lessons`, { headers: await getHeaders() });
-    const data = await handleResponse(response);
-    return Array.isArray(data) ? data : [];
-  },
-
-  getReviewQueue: async (limit = 20) => {
-    const response = await apiFetch(`${BASE_URL}/learn/review?limit=${limit}`, { headers: await getHeaders() });
-    return handleResponse(response);
-  },
-
+  getLearnCourses: () => get('/learn/courses', []),
+  getLearnLessons: (courseId) => get(`/learn/courses/${courseId}/lessons`, []),
+  getReviewQueue: (limit = 20) => get(`/learn/review?limit=${limit}`),
   // session: { lesson_id?, mode, ayahs: [{ surah_number, ayah_number, score, word_results, transcript }] }
-  submitLearnSession: async (session) => {
-    const response = await apiFetch(`${BASE_URL}/learn/sessions`, {
-      method: 'POST',
-      headers: await getHeaders(),
-      body: JSON.stringify(session),
-    });
-    return handleResponse(response);
-  },
+  submitLearnSession: (session) => sendOrError('POST', '/learn/sessions', session),
 
   // ── Kids mode (Noorani Qaida) ── the signed-in user is the parent
   // Country / city lists for the location pickers (our own API, public).

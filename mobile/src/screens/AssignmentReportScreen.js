@@ -25,7 +25,7 @@ export default function AssignmentReportScreen({ T, navigation, route }) {
   return (
     <Page T={T} pad={false} scroll={false}>
       <ScrollView contentContainerStyle={styles.body}>
-        <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]}>
+        <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('back')}>
           <Ionicons name="arrow-back" size={20} color={T.ink} />
         </Touchable>
         {!report ? (

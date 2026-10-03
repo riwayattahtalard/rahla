@@ -348,7 +348,7 @@ export default function RecitationScreen({ T, navigation, route }) {
     <Page T={T} pad={false} scroll={false}>
       {/* Header */}
       <View style={styles.header}>
-        <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]}>
+        <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('close')}>
           <Ionicons name="close" size={20} color={T.ink} />
         </Touchable>
         <View style={{ flex: 1 }}>
@@ -473,7 +473,7 @@ export default function RecitationScreen({ T, navigation, route }) {
             disabled={idx === 0 || phase === 'recording'}
             onPress={() => goTo(idx - 1)}
             style={[styles.sideBtn, { borderColor: T.hairlineStrong, opacity: idx === 0 || phase === 'recording' ? 0.35 : 1 }]}
-          >
+           accessibilityRole="button" accessibilityLabel={t('back')}>
             <Ionicons name="arrow-back" size={20} color={T.ink} />
           </Touchable>
         )}

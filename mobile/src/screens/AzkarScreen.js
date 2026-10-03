@@ -217,7 +217,7 @@ export default function AzkarScreen({ T, navigation }) {
               style={[styles.searchInput, { color: T.ink }]}
             />
             {search.length > 0 && (
-              <Touchable onPress={() => handleSearchChange('')}>
+              <Touchable onPress={() => handleSearchChange('')} accessibilityRole="button" accessibilityLabel={t('close')}>
                 <Ionicons name="close-circle" size={16} color={T.muted} />
               </Touchable>
             )}

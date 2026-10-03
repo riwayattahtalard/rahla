@@ -80,7 +80,7 @@ export default function PlannerScreen({ T, navigation }) {
         haptic
         scaleTo={0.85}
         style={[styles.logBtn, { backgroundColor: T.accent }]}
-      >
+       accessibilityRole="button" accessibilityLabel={t('add_a11y')}>
         <Ionicons name="add" size={20} color="#fff" />
       </Touchable>
     </Reveal>
@@ -89,11 +89,11 @@ export default function PlannerScreen({ T, navigation }) {
   return (
     <Page T={T} scroll={false}>
       <View style={styles.header}>
-        <Touchable onPress={() => navigation.goBack()}>
+        <Touchable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={t('back')}>
           <Ionicons name="arrow-back" size={24} color={T.ink} />
         </Touchable>
         <Text style={[styles.title, { color: T.ink }]}>{t('spiritual_planner')}</Text>
-        <Touchable onPress={() => setModalVisible(true)}>
+        <Touchable onPress={() => setModalVisible(true)} accessibilityRole="button" accessibilityLabel={t('add_a11y')}>
           <Ionicons name="add-circle" size={28} color={T.accent} />
         </Touchable>
       </View>

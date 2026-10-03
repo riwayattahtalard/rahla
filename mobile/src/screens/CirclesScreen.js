@@ -115,7 +115,7 @@ export default function CirclesScreen({ T, navigation }) {
           <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: T.ink }]}>{modalType === 'create' ? t('create_circle') : t('join_circle')}</Text>
-              <Touchable onPress={() => setModalVisible(false)}>
+              <Touchable onPress={() => setModalVisible(false)} accessibilityRole="button" accessibilityLabel={t('close')}>
                 <Ionicons name="close" size={24} color={T.ink} />
               </Touchable>
             </View>

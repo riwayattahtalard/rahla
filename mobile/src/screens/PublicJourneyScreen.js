@@ -66,7 +66,7 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
       <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
         {/* Header */}
         <View style={styles.header}>
-          <Touchable onPress={() => navigation.goBack()} style={styles.headerBack}>
+          <Touchable onPress={() => navigation.goBack()} style={styles.headerBack} accessibilityRole="button" accessibilityLabel={t('back')}>
             <Ionicons name="arrow-back" size={24} color={T.ink} />
           </Touchable>
           <Text style={[styles.title, { color: T.ink }]}>{t('spiritual_journey')}</Text>

@@ -106,7 +106,7 @@ export default function JourneyScreen({ T, navigation }) {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
-            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('back')}>
               <Ionicons name="arrow-back" size={24} color={T.ink} />
             </Touchable>
             <Touchable onPress={togglePrivacy} style={[styles.privacyBtn, { backgroundColor: isPublic ? T.accent + '20' : T.hairline }]}>
@@ -295,7 +295,7 @@ export default function JourneyScreen({ T, navigation }) {
            <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.modalContent, { backgroundColor: T.page }]}>
               <View style={styles.modalHeader}>
                  <Text style={[styles.modalTitle, { color: T.ink }]}>{t('set_goal')}</Text>
-                 <Touchable onPress={() => setShowGoalModal(false)}>
+                 <Touchable onPress={() => setShowGoalModal(false)} accessibilityRole="button" accessibilityLabel={t('close')}>
                     <Ionicons name="close" size={24} color={T.ink} />
                  </Touchable>
               </View>

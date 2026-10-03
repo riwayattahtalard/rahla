@@ -102,7 +102,7 @@ export default function AlphabetScreen({ T, navigation }) {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {/* Header */}
         <View style={styles.topBar}>
-          <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Touchable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
             <Ionicons name="close" size={24} color={T.ink} />
           </Touchable>
           <Text style={[styles.screenTitle, { color: T.ink }]}>{t('arabic_alphabet')}</Text>

@@ -462,7 +462,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           <Animated.View entering={SlideInDown.springify().damping(20)} style={[styles.modalContent, { backgroundColor: T.page }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: '#D64545' }]}>{t('delete_account')}</Text>
-              <Touchable onPress={() => setShowDelete(false)}>
+              <Touchable onPress={() => setShowDelete(false)} accessibilityRole="button" accessibilityLabel={t('close')}>
                 <Ionicons name="close" size={24} color={T.ink} />
               </Touchable>
             </View>

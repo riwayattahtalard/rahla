@@ -83,7 +83,7 @@ export default function MushafScreen({ T, navigation, route }) {
   return (
     <Page T={T} pad={false} scroll={false}>
       <View style={styles.topBar}>
-        <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]}>
+        <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('back')}>
           <Ionicons name="arrow-back" size={20} color={T.ink} />
         </Touchable>
         <View style={{ flex: 1, alignItems: 'center' }}>
@@ -218,7 +218,7 @@ function AyahSheet({ ayah, T, t, onClose, navigation }) {
             <Touchable
               onPress={() => Share.share({ message: `${ayah.text_ar}\n\n${ayah.translation || ayah.text_en || ''}\n\n— ${ref}` }).catch(() => {})}
               style={[styles.sheetBtn, { borderColor: T.hairlineStrong }]}
-            >
+             accessibilityRole="button" accessibilityLabel={t('share')}>
               <Ionicons name="share-outline" size={16} color={T.ink} />
             </Touchable>
           </View>

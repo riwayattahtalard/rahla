@@ -41,7 +41,7 @@ export default function ARQiblaScreen({ navigation, T }) {
         <View style={styles.overlay}>
           {/* Header */}
           <View style={styles.header}>
-            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('back')}>
                 <Ionicons name="arrow-back" size={24} color="#fff" />
             </Touchable>
             <Text style={styles.headerTitle}>{t('ar_kaaba')}</Text>

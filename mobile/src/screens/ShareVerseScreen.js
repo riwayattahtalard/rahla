@@ -57,7 +57,7 @@ export default function ShareVerseScreen({ T, navigation, route }) {
     <Page T={T} pad={false} scroll={false}>
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-          <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]}>
+          <Touchable onPress={() => navigation.goBack()} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('close')}>
             <Ionicons name="close" size={20} color={T.ink} />
           </Touchable>
           <Text style={[styles.title, { color: T.ink }]}>{t('share_image')}</Text>

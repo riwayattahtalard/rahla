@@ -53,7 +53,7 @@ export default function AudioPlayerBar({ T }) {
 
         <View style={[styles.divider, { backgroundColor: T.page, opacity: 0.2 }]} />
 
-        <Touchable onPress={stopPlayback} style={styles.closeBtn}>
+        <Touchable onPress={stopPlayback} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
           <Ionicons name="close" size={20} color={T.page} />
         </Touchable>
       </View>

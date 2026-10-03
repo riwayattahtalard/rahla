@@ -221,7 +221,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
     <Page T={T} pad={false}>
       {/* Header */}
       <View style={styles.header}>
-        <Touchable onPress={() => navigation.goBack()} style={styles.iconBtn}>
+        <Touchable onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityRole="button" accessibilityLabel={t('back')}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
         </Touchable>
         <View style={styles.headerTitleArea}>

@@ -137,7 +137,7 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
     <AuthShell T={T}>
       {/* ... header ... */}
       <View style={styles.stepHeader}>
-        <Touchable onPress={navigateBack} style={styles.backBtn}>
+        <Touchable onPress={navigateBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('back')}>
            <Ionicons name="arrow-back" size={20} color={T.ink} />
         </Touchable>
         <View style={styles.progressContainer}>

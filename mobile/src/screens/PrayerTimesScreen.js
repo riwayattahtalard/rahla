@@ -275,13 +275,13 @@ export default function PrayerTimesScreen({ T, navigation }) {
 
               <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('hijri_adjust')}</Text>
               <View style={styles.stepper}>
-                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.max(-2, (settings.hijriAdjust || 0) - 1) })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]}>
+                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.max(-2, (settings.hijriAdjust || 0) - 1) })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('remove_a11y')}>
                   <Ionicons name="remove" size={18} color={T.ink} />
                 </Touchable>
                 <Text style={{ color: T.ink, fontWeight: '700', minWidth: 48, textAlign: 'center' }}>
                   {(settings.hijriAdjust || 0) > 0 ? '+' : ''}{settings.hijriAdjust || 0}
                 </Text>
-                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.min(2, (settings.hijriAdjust || 0) + 1) })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]}>
+                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.min(2, (settings.hijriAdjust || 0) + 1) })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('add_a11y')}>
                   <Ionicons name="add" size={18} color={T.ink} />
                 </Touchable>
                 <Text style={{ color: T.muted, fontSize: 12, flex: 1, marginLeft: 10 }}>{hijri}</Text>

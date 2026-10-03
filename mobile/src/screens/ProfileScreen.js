@@ -35,14 +35,14 @@ export default function ProfileScreen({ T, navigation }) {
     <Page T={T} pad={false}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
-            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn}>
+            <Touchable onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button" accessibilityLabel={t('back')}>
                 <Ionicons name="chevron-back" size={24} color={T.ink} />
             </Touchable>
             <Text style={[styles.headerTitle, { color: T.ink }]}>{t('spiritual_profile')}</Text>
             <Touchable 
               onPress={() => navigation.navigate('Tabs', { screen: 'Settings' })}
               style={styles.backBtn}
-            >
+             accessibilityRole="button" accessibilityLabel={t('settings')}>
                 <Ionicons name="settings-outline" size={22} color={T.ink} />
             </Touchable>
         </View>

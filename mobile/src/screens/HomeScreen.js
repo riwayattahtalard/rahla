@@ -207,7 +207,7 @@ export default function HomeScreen({ T, navigation }) {
               <Text style={[styles.dateText, { color: T.muted }]}>
                 {now.toLocaleDateString(intlLocale(lang), { weekday: 'long', month: 'long', day: 'numeric' })}
               </Text>
-              <PressableScale onPress={() => navigation.navigate('Search')} scaleTo={0.85} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]}>
+              <PressableScale onPress={() => navigation.navigate('Search')} scaleTo={0.85} style={[styles.iconBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('search')}>
                 <Ionicons name="search" size={18} color={T.ink} />
               </PressableScale>
             </View>
@@ -385,7 +385,7 @@ export default function HomeScreen({ T, navigation }) {
                 surah_number: 2, number_in_surah: 286, surah_name_en: 'Al-Baqarah',
               } })}
               style={styles.verseShare}
-            >
+             accessibilityRole="button" accessibilityLabel={t('share')}>
               <Ionicons name="share-social-outline" size={18} color={T.accentDeep} />
             </Touchable>
           </View>
