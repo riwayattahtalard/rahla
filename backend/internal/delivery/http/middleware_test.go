@@ -39,7 +39,7 @@ func newAdminApp(repo domain.AuthRepository) *fiber.App {
 
 func tokenFor(t *testing.T, id uuid.UUID, secret string) string {
 	t.Helper()
-	access, _, err := authutil.GenerateTokens(id, authutil.JWTConfig{
+	access, _, err := authutil.GenerateTokens(id, 0, authutil.JWTConfig{
 		Secret: secret, AccessExpiry: time.Hour, RefreshExpiry: time.Hour,
 	})
 	if err != nil {
@@ -50,7 +50,7 @@ func tokenFor(t *testing.T, id uuid.UUID, secret string) string {
 
 func refreshFor(t *testing.T, id uuid.UUID) string {
 	t.Helper()
-	_, refresh, err := authutil.GenerateTokens(id, authutil.JWTConfig{
+	_, refresh, err := authutil.GenerateTokens(id, 0, authutil.JWTConfig{
 		Secret: testSecret, AccessExpiry: time.Hour, RefreshExpiry: time.Hour,
 	})
 	if err != nil {
@@ -118,6 +118,23 @@ func TestAdminRevocationIsImmediate(t *testing.T) {
 	user.IsAdmin = false
 	if got := do(); got != fiber.StatusForbidden {
 		t.Fatalf("after revoke: status = %d, want 403 with the same token", got)
+	}
+}
+
+func TestAdminSessionRevocationIsImmediate(t *testing.T) {
+	id := uuid.New()
+	user := &domain.User{ID: id, IsAdmin: true}
+	app := newAdminApp(&fakeAuthRepo{users: map[uuid.UUID]*domain.User{id: user}})
+	req := httptest.NewRequest("GET", "/admin/ping", nil)
+	req.Header.Set("Authorization", "Bearer "+tokenFor(t, id, testSecret))
+
+	user.TokenVersion = 1 // "sign out everywhere" or a password reset
+	resp, err := app.Test(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != fiber.StatusForbidden {
+		t.Fatalf("token from a revoked session: status = %d, want 403", resp.StatusCode)
 	}
 }
 

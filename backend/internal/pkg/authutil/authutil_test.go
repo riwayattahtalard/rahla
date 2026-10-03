@@ -11,7 +11,7 @@ import (
 func TestTokenRoundTrip(t *testing.T) {
 	id := uuid.New()
 	cfg := JWTConfig{Secret: "s", AccessExpiry: time.Hour, RefreshExpiry: time.Hour}
-	access, refresh, err := GenerateTokens(id, cfg)
+	access, refresh, err := GenerateTokens(id, 0, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,8 +25,8 @@ func TestTokenRoundTrip(t *testing.T) {
 
 func TestVerifyTokenRejects(t *testing.T) {
 	id := uuid.New()
-	expired, _, _ := GenerateTokens(id, JWTConfig{Secret: "s", AccessExpiry: -time.Minute, RefreshExpiry: time.Hour})
-	valid, _, _ := GenerateTokens(id, JWTConfig{Secret: "s", AccessExpiry: time.Hour, RefreshExpiry: time.Hour})
+	expired, _, _ := GenerateTokens(id, 0, JWTConfig{Secret: "s", AccessExpiry: -time.Minute, RefreshExpiry: time.Hour})
+	valid, _, _ := GenerateTokens(id, 0, JWTConfig{Secret: "s", AccessExpiry: time.Hour, RefreshExpiry: time.Hour})
 	none, _ := jwt.NewWithClaims(jwt.SigningMethodNone, &Claims{UserID: id}).SignedString(jwt.UnsafeAllowNoneSignatureType)
 
 	for name, tc := range map[string]struct{ tok, secret string }{
@@ -52,10 +52,19 @@ func TestPasswordHash(t *testing.T) {
 }
 
 func TestTokenTypes(t *testing.T) {
-	access, refresh, _ := GenerateTokens(uuid.New(), JWTConfig{Secret: "s", AccessExpiry: time.Hour, RefreshExpiry: time.Hour})
+	access, refresh, _ := GenerateTokens(uuid.New(), 0, JWTConfig{Secret: "s", AccessExpiry: time.Hour, RefreshExpiry: time.Hour})
 	a, _ := VerifyToken(access, "s")
 	r, _ := VerifyToken(refresh, "s")
 	if a.IsRefresh() || !r.IsRefresh() {
 		t.Fatalf("access.IsRefresh=%v refresh.IsRefresh=%v", a.IsRefresh(), r.IsRefresh())
+	}
+}
+
+func TestTokenCarriesVersion(t *testing.T) {
+	access, refresh, _ := GenerateTokens(uuid.New(), 3, JWTConfig{Secret: "s", AccessExpiry: time.Hour, RefreshExpiry: time.Hour})
+	for _, tok := range []string{access, refresh} {
+		if c, err := VerifyToken(tok, "s"); err != nil || c.Version != 3 {
+			t.Fatalf("version = %v (%v), want 3", c, err)
+		}
 	}
 }

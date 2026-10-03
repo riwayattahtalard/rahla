@@ -3,11 +3,21 @@ import { BASE_URL, BACKEND_BASE } from './config';
 import { readThrough } from './offline';
 import { offlineStore } from './offlineStore';
 
+// No request waits forever on a bad network: a call that hasn't answered in
+// REQUEST_TIMEOUT_MS fails like an offline one (uploads get longer).
+const REQUEST_TIMEOUT_MS = 20000;
+const UPLOAD_TIMEOUT_MS = 90000;
+
+export const timedFetch = (url, options = {}, ms = options.body instanceof FormData ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+};
+
 const getHeaders = async () => {
-  const headers = { 
-    'Content-Type': 'application/json',
-    'ngrok-skip-browser-warning': 'true' // Bypasses the Ngrok warning HTML screen
-  };
+  const headers = { 'Content-Type': 'application/json' };
+  // Only the development tunnel (ngrok) needs this, to skip its warning page.
+  if (BASE_URL.includes('ngrok')) headers['ngrok-skip-browser-warning'] = 'true';
   const token = await SecureStore.getItemAsync('userToken');
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
@@ -16,9 +26,11 @@ const getHeaders = async () => {
 };
 
 // ── Session renewal ──────────────────────────────────────────────────────────
-// Access tokens last 24h. On a 401 we exchange the stored refresh token for a
+// Access tokens last 1h. On a 401 we exchange the stored refresh token for a
 // new pair once (concurrent 401s share the same refresh) and replay the call.
-// If that fails the session is really over: AuthContext is told to log out.
+// Only a refusal from the server (401/403: refresh token expired or revoked)
+// ends the session; a network error, a 429 or a 5xx keeps it, and the call
+// simply fails like any other offline call.
 
 let onSessionExpired = null;
 export const setOnSessionExpired = (cb) => { onSessionExpired = cb; };
@@ -33,39 +45,50 @@ export const clearTokens = async () => {
   await SecureStore.deleteItemAsync('refreshToken');
 };
 
+const SESSION_OVER = 'session-over';
+
+// Resolves to the new access token, or SESSION_OVER; rejects when the server
+// couldn't be asked (the session is kept).
 let refreshing = null;
 const refreshSession = () => {
   if (!refreshing) {
     refreshing = (async () => {
       const refreshToken = await SecureStore.getItemAsync('refreshToken');
-      if (!refreshToken) return null;
-      const res = await fetch(`${BASE_URL}/auth/refresh`, {
+      if (!refreshToken) return SESSION_OVER;
+      const res = await timedFetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ refresh_token: refreshToken }),
       });
-      if (!res.ok) return null;
+      if (res.status === 401 || res.status === 403) return SESSION_OVER;
+      if (!res.ok) throw new Error(`refresh failed (${res.status})`);
       const data = await res.json();
       await saveTokens(data.access_token, data.refresh_token);
       return data.access_token;
-    })()
-      .catch(() => null)
-      .finally(() => { setTimeout(() => { refreshing = null; }, 0); });
+    })().finally(() => { setTimeout(() => { refreshing = null; }, 0); });
   }
   return refreshing;
 };
 
-const apiFetch = async (url, options = {}) => {
-  const response = await fetch(url, options);
-  if (response.status !== 401 || url.includes('/auth/')) return response;
+// Public auth calls answer 401 for a wrong password: that is not an expired session.
+const PUBLIC_AUTH = /\/auth\/(login|register|refresh|forgot-password|reset-password)$/;
 
-  const token = await refreshSession();
-  if (!token) {
+const apiFetch = async (url, options = {}) => {
+  const response = await timedFetch(url, options);
+  if (response.status !== 401 || PUBLIC_AUTH.test(url)) return response;
+
+  let token;
+  try {
+    token = await refreshSession();
+  } catch (_e) {
+    return response; // the server couldn't be reached to renew: keep the session
+  }
+  if (token === SESSION_OVER) {
     await clearTokens();
     onSessionExpired?.();
     return response;
   }
-  return fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+  return timedFetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
 };
 
 const handleResponse = async (response) => {
@@ -168,11 +191,14 @@ export const api = {
   getReciters: () => get('/audio/reciters', []),
 
   // ── Auth ── (these throw: the forms display the server message)
-  login: (email, password) => send('POST', '/auth/login', { email, password }),
-  register: (email, password, fullName) => send('POST', '/auth/register', { email, password, full_name: fullName }),
+  login: (email, password) => send('POST', '/auth/login', { email: email.trim(), password }),
+  register: (email, password, fullName) => send('POST', '/auth/register', { email: email.trim(), password, full_name: fullName }),
   socialAuth: (provider, idToken) => send('POST', '/auth/social', { provider, id_token: idToken }),
-  forgotPassword: (email) => send('POST', '/auth/forgot-password', { email }).then(() => true),
-  resetPassword: (token, newPassword) => send('POST', '/auth/reset-password', { token, new_password: newPassword }),
+  forgotPassword: (email) => send('POST', '/auth/forgot-password', { email: email.trim() }).then(() => true),
+  resetPassword: (email, token, newPassword) =>
+    send('POST', '/auth/reset-password', { email: email.trim(), token: token.trim(), new_password: newPassword }),
+  // Signs the account out on every device, this one included.
+  revokeSessions: () => send('POST', '/auth/sessions/revoke'),
   deleteAccount: (password) =>
     send('DELETE', '/auth/account', { password }).then(() => ({ ok: true }), (e) => ({ error: e.message })),
 

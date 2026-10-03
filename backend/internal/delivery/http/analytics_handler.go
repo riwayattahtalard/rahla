@@ -1,6 +1,7 @@
 package http
 
 import (
+	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 	"github.com/gofiber/fiber/v2"
 )
@@ -9,17 +10,20 @@ type AnalyticsHandler struct {
 	service service.AnalyticsService
 }
 
+// NewAnalyticsAdminHandler registers the global statistics (admin group).
+func NewAnalyticsAdminHandler(admin fiber.Router, service service.AnalyticsService) {
+	handler := &AnalyticsHandler{service: service}
+	admin.Get("/analytics/stats", handler.GetStats)
+}
+
 func NewAnalyticsHandler(router fiber.Router, service service.AnalyticsService) {
 	handler := &AnalyticsHandler{service: service}
 
 	// Create a dedicated group for /api/analytics
 	analytics := router.Group("/analytics")
 
-	// User facing Log endpoint
+	// Events the app reports itself (an allowlist, see domain.ClientEventTypes)
 	analytics.Post("/log", handler.LogEvent)
-
-	// Admin facing Stats endpoint
-	analytics.Get("/stats", handler.GetStats)
 
 	// User facing Journey endpoint
 	analytics.Get("/journey", handler.GetUserJourney)
@@ -43,10 +47,10 @@ func (h *AnalyticsHandler) LogEvent(c *fiber.Ctx) error {
 	}
 
 	if err := c.BodyParser(&payload); err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "Invalid payload"})
+		return apperror.BadRequest("invalid request body")
 	}
 
-	err := h.service.RecordEvent(userID, payload.EventType, payload.EntityType, payload.EntityID, payload.Metadata)
+	err := h.service.RecordClientEvent(userID, payload.EventType, payload.EntityType, payload.EntityID, payload.Metadata)
 	if err != nil {
 		return err
 	}

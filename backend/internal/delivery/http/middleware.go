@@ -72,13 +72,15 @@ func JWTMiddleware(secret string) fiber.Handler {
 		}
 
 		c.Locals("userID", claims.UserID.String())
+		c.Locals("tokenVersion", claims.Version)
 		return c.Next()
 	}
 }
 
 // AdminMiddleware rejects authenticated users who are not admins. It must run
 // after JWTMiddleware. The flag is read from the database on every request so
-// revoking admin rights takes effect immediately, without waiting for token expiry.
+// revoking admin rights (or the admin's sessions) takes effect immediately,
+// without waiting for token expiry.
 func AdminMiddleware(authRepo domain.AuthRepository) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		userIDStr, err := GetUserID(c)
@@ -97,7 +99,8 @@ func AdminMiddleware(authRepo domain.AuthRepository) fiber.Handler {
 		}
 
 		user, err := authRepo.GetByID(c.UserContext(), userID)
-		if err != nil || !user.IsAdmin {
+		version, _ := c.Locals("tokenVersion").(int)
+		if err != nil || !user.IsAdmin || user.TokenVersion != version {
 			logger.Warn().Str("user_id", userIDStr).Str("path", c.Path()).
 				Str("request_id", c.GetRespHeader("X-Request-ID")).Msg("non-admin access to admin route denied")
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{

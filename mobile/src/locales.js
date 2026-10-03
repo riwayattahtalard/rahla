@@ -682,6 +682,10 @@ export const translations = {
     qaida_unit_sukun: "Sukun",
     qaida_unit_madd: "Long sounds",
     qaida_unit_words: "First words",
+    sign_out_everywhere: "Sign out of all devices",
+    sign_out_everywhere_body: "Every phone signed in to your account, this one included, will need your password again. Use it if a phone was lost or shared.",
+    sign_out_everywhere_confirm: "Sign out everywhere",
+    reset_code_invalid: "This code is wrong or has expired. After 5 tries, ask for a new code.",
   },
   fr: {
     home: 'Accueil',
@@ -1366,6 +1370,10 @@ export const translations = {
     qaida_unit_sukun: "Soukoun",
     qaida_unit_madd: "Sons longs",
     qaida_unit_words: "Premiers mots",
+    sign_out_everywhere: "Se déconnecter de tous les appareils",
+    sign_out_everywhere_body: "Tous les téléphones connectés à votre compte, celui-ci compris, devront saisir à nouveau votre mot de passe. Utile si un téléphone a été perdu ou prêté.",
+    sign_out_everywhere_confirm: "Tout déconnecter",
+    reset_code_invalid: "Ce code est incorrect ou a expiré. Après 5 essais, demandez un nouveau code.",
   },
   ar: {
     home: 'الرئيسية',
@@ -2050,5 +2058,9 @@ export const translations = {
     qaida_unit_sukun: "السكون",
     qaida_unit_madd: "المدّ",
     qaida_unit_words: "كلمات أولى",
+    sign_out_everywhere: "تسجيل الخروج من جميع الأجهزة",
+    sign_out_everywhere_body: "ستحتاج جميع الهواتف المتصلة بحسابك، ومنها هذا الهاتف، إلى كلمة المرور من جديد. استخدم ذلك إذا فُقد هاتف أو أُعير.",
+    sign_out_everywhere_confirm: "الخروج من كل الأجهزة",
+    reset_code_invalid: "هذا الرمز غير صحيح أو انتهت صلاحيته. بعد ٥ محاولات اطلب رمزًا جديدًا.",
   }
 };

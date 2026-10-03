@@ -26,6 +26,10 @@ const (
 type Claims struct {
 	UserID uuid.UUID `json:"user_id"`
 	Type   string    `json:"typ,omitempty"`
+	// Version is the user's token_version when the token was issued. Raising
+	// it in the database revokes every session (password reset, "sign out
+	// everywhere"). Tokens issued before versions existed carry 0.
+	Version int `json:"ver,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -33,11 +37,12 @@ type Claims struct {
 func (c *Claims) IsRefresh() bool { return c.Type == TokenTypeRefresh }
 
 // GenerateTokens creates both access and refresh tokens.
-func GenerateTokens(userID uuid.UUID, config JWTConfig) (string, string, error) {
+func GenerateTokens(userID uuid.UUID, version int, config JWTConfig) (string, string, error) {
 	// Access Token
 	accessClaims := &Claims{
-		UserID: userID,
-		Type:   TokenTypeAccess,
+		UserID:  userID,
+		Type:    TokenTypeAccess,
+		Version: version,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(config.AccessExpiry)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
@@ -51,8 +56,9 @@ func GenerateTokens(userID uuid.UUID, config JWTConfig) (string, string, error) 
 
 	// Refresh Token
 	refreshClaims := &Claims{
-		UserID: userID,
-		Type:   TokenTypeRefresh,
+		UserID:  userID,
+		Type:    TokenTypeRefresh,
+		Version: version,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(config.RefreshExpiry)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

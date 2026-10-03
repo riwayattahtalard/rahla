@@ -47,10 +47,11 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
     }
     setLoading(true);
     try {
-      await api.resetPassword(token, newPassword);
+      await api.resetPassword(email, token, newPassword);
       setStep(4);
     } catch (error) {
-      Alert.alert(t('error'), error.message || t('request_failed'));
+      // 400: wrong, expired or used-up code (5 tries per code).
+      Alert.alert(t('error'), error.status === 400 ? t('reset_code_invalid') : t('request_failed'));
     } finally {
       setLoading(false);
     }
@@ -111,7 +112,7 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
           </Text>
           <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
-          <Field T={T} label={t('reset_code')} placeholder={t('enter_code')} value={token} onChangeText={setToken} />
+          <Field T={T} label={t('reset_code')} type="code" placeholder={t('enter_code')} value={token} onChangeText={setToken} />
 
           <Touchable onPress={() => setStep(3)} style={[styles.mainBtn, { backgroundColor: T.ink }]}>
             <Text style={[styles.mainBtnText, { color: T.page }]}>{t('continue_caps')}</Text>
@@ -129,7 +130,7 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
             <Field 
               T={T} 
               label={t('new_password')} 
-              type="password" 
+              type="new-password" 
               placeholder="••••••••" 
               value={newPassword} 
               onChangeText={setNewPassword}
@@ -145,7 +146,7 @@ export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
             <Field 
               T={T} 
               label={t('confirm_password_label')} 
-              type="password" 
+              type="new-password" 
               placeholder="••••••••" 
               value={confirmPassword} 
               onChangeText={setConfirmPassword}

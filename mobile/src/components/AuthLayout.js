@@ -28,6 +28,16 @@ export function AuthShell({ T, children }) {
   );
 }
 
+// What the keyboard and the password manager (autofill) need for each kind of field.
+const FIELD_TYPES = {
+  text: {},
+  name: { autoCapitalize: 'words', autoComplete: 'name', textContentType: 'name' },
+  email: { keyboardType: 'email-address', autoComplete: 'email', textContentType: 'emailAddress' },
+  password: { autoComplete: 'current-password', textContentType: 'password' },
+  'new-password': { autoComplete: 'new-password', textContentType: 'newPassword' },
+  code: { keyboardType: 'number-pad', autoComplete: 'one-time-code', textContentType: 'oneTimeCode', maxLength: 6 },
+};
+
 export function Field({ T, label, type = 'text', value, placeholder, trailing, onChangeText, secureTextEntry }) {
   const [focus, setFocus] = useState(false);
   // Border glides to the accent color on focus instead of snapping.
@@ -54,6 +64,9 @@ export function Field({ T, label, type = 'text', value, placeholder, trailing, o
           onBlur={() => setFocus(false)}
           style={[styles.input, { color: T.ink }]}
           autoCapitalize="none"
+          autoCorrect={false}
+          accessibilityLabel={label}
+          {...(FIELD_TYPES[type] || {})}
         />
         {trailing}
       </Animated.View>

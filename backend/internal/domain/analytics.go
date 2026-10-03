@@ -15,6 +15,24 @@ type UserActivity struct {
 	CreatedAt  time.Time       `json:"created_at" db:"created_at"`
 }
 
+// ClientEventTypes are the events the app may report itself (POST
+// /analytics/log). Everything that pays XP for practice, completes azkar or
+// moves goals is recorded by the server where it happens (learn sessions,
+// azkar completion), so a client can't forge it.
+var ClientEventTypes = map[string]bool{
+	"view_content":    true, // a surah or juz opened in the reader
+	"play_audio":      true,
+	"complete_audio":  true,
+	"view_adhkar":     true,
+	"complete_adhkar": true, // reached the end of a dhikr list (stats only)
+}
+
+// Bounds on what a client event may carry.
+const (
+	MaxClientEntityLen   = 64
+	MaxClientMetadataLen = 2048
+)
+
 type AnalyticsStats struct {
 	TotalUsers        int            `json:"total_users"`
 	ActiveToday       int            `json:"active_today"`

@@ -33,6 +33,10 @@ func errorHandler(c *fiber.Ctx, err error) error {
 	return c.Status(code).JSON(apperror.New(code, "HTTP_ERROR", err.Error()))
 }
 
+// defaultBodyLimit fits every JSON request (a 300-ayah review session is
+// well under it).
+const defaultBodyLimit = 2 << 20
+
 func perMinute(n int) fiber.Handler {
 	return limiter.New(limiter.Config{Max: n, Expiration: time.Minute})
 }
@@ -41,9 +45,12 @@ func perMinute(n int) fiber.Handler {
 func NewServer(cfg Config, c *Container) *fiber.App {
 	app := fiber.New(fiber.Config{
 		AppName: "Quarn API",
-		// Fiber's default (4 MB) silently rejected admin surah audio uploads,
-		// which the handler allows up to 200 MB.
-		BodyLimit: 210 << 20,
+		// Bodies over BodyLimit are streamed instead of loaded, so the few
+		// routes that take more (uploads) can, and BodySizeLimit refuses them
+		// everywhere else before anything is read.
+		BodyLimit:                    defaultBodyLimit,
+		StreamRequestBody:            true,
+		DisablePreParseMultipartForm: true,
 		// Behind a tunnel (ngrok on the Pi) every request comes from the proxy:
 		// read the client IP from ProxyHeader, but only when the request comes
 		// from a loopback/private address, so it can't be spoofed.
@@ -57,6 +64,10 @@ func NewServer(cfg Config, c *Container) *fiber.App {
 	app.Use(recover.New(recover.Config{EnableStackTrace: true})) // first: wraps everything
 	app.Use(requestid.New())
 	app.Use(apphttp.RequestLogger())
+	app.Use(apphttp.BodySizeLimit(defaultBodyLimit, map[string]int{
+		"/api/recitation/transcribe": 11 << 20,  // recordings up to 10 MB
+		"/api/admin/audio/upload":    210 << 20, // whole-surah recordings
+	}))
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: cfg.AllowedOrigins,
 		AllowMethods: "GET,POST,PUT,DELETE,OPTIONS",
@@ -81,7 +92,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	secret := c.JWT.Secret
 
 	// Public
-	apphttp.NewAuthHandler(api, c.Auth, secret, perMinute(10))
+	apphttp.NewAuthHandler(api, c.Auth, secret, perMinute)
 	apphttp.NewCrashHandler(api, c.CrashRepo, secret, perMinute(20))
 	apphttp.NewGeoHandler(api, perMinute(60))
 
@@ -110,5 +121,6 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewAdminHandler(admin, c.Quran, c.Azkar, c.Audio, c.Circle, c.Alphabet)
 	apphttp.NewLearnAdminHandler(admin, c.Learn)
 	apphttp.NewCrashAdminHandler(admin, c.CrashRepo)
+	apphttp.NewAnalyticsAdminHandler(admin, c.Analytics)
 	apphttp.NewInsightsAdminHandler(admin, c.Insights)
 }

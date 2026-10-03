@@ -11,9 +11,12 @@ type AuthService interface {
 	Login(ctx context.Context, email, password string) (*domain.TokenResponse, error)
 	SocialAuth(ctx context.Context, provider, idToken string) (*domain.TokenResponse, error)
 	RequestPasswordReset(ctx context.Context, email string) error
-	ResetPassword(ctx context.Context, token, newPassword string) error
+	// ResetPassword checks the emailed code and sets the new password.
+	ResetPassword(ctx context.Context, email, code, newPassword string) error
 	GetProfile(ctx context.Context, userID uuid.UUID) (*domain.User, error)
 	UpdateLocation(ctx context.Context, userID uuid.UUID, city, country string) error
 	Refresh(ctx context.Context, refreshToken string) (*domain.TokenResponse, error)
 	DeleteAccount(ctx context.Context, userID uuid.UUID, password string) error
+	// RevokeSessions signs the user out on every device.
+	RevokeSessions(ctx context.Context, userID uuid.UUID) error
 }

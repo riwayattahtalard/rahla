@@ -75,9 +75,16 @@ The server records business events itself (`complete_azkar` in `AzkarService.Com
 | `complete_azkar` | `complete_azkar` goals, `dhikr_100` badge, pulse `dhikr` |
 | `complete_audio` | `listen_surahs` goals, `audio_*` badges |
 
+### Sessions & accounts
+- Access tokens last **1 hour**, refresh tokens 7 days. Both carry the user's `token_version` (`ver` claim): raising it (`RevokeSessions`, a password reset) ends every session at the next refresh, and immediately on admin routes.
+- Emails are stored lower-case (`NormalizeEmail`) and looked up case-insensitively.
+- Password reset needs the email **and** the 6-digit code. The code is stored as an HMAC, allows 5 guesses (claimed atomically) and lasts 15 minutes; one new code per minute.
+- `POST /analytics/log` only accepts `domain.ClientEventTypes`. Anything that pays XP or completes goals is recorded by the server itself.
+
 ### Config & security
 - Configuration comes only from environment variables (`internal/app/config.go`). The server refuses to start without `JWT_SECRET` (≥ 16 chars).
 - Public routes (auth, crash reports) are registered **before** the JWT group in `registerRoutes`. Fiber applies a group's middleware to every route registered after it.
+- Request bodies: 2 MB by default. Larger routes (recitation upload, admin audio upload) are listed in `BodySizeLimit` (`internal/app/server.go`); the server streams bodies over the limit so they are refused before being read.
 - Uploads: the file extension must be in an allowlist, and ids embedded in file names are validated. Never reuse a client file name.
 
 ### Migrations

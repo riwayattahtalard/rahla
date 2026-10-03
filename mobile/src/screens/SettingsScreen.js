@@ -101,13 +101,29 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
         { 
           text: t('logout'), 
           style: "destructive",
-          onPress: async () => {
-            await SecureStore.deleteItemAsync('userToken');
-            setIsAuthed(false);
-          }
+          onPress: () => setIsAuthed(false),
         }
       ]
     );
+  };
+
+  // Lost or shared phone: every session of the account stops working.
+  const handleSignOutEverywhere = () => {
+    Alert.alert(t('sign_out_everywhere'), t('sign_out_everywhere_body'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('sign_out_everywhere_confirm'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await api.revokeSessions();
+            setIsAuthed(false);
+          } catch (e) {
+            Alert.alert(t('error'), e.message || t('request_failed'));
+          }
+        },
+      },
+    ]);
   };
 
   // Right-to-left layout for Arabic (beta, applied after a restart).
@@ -393,6 +409,13 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             style={[styles.box, { backgroundColor: T.surface, borderColor: '#ff4d4d', alignItems: 'center', marginTop: 10 }]}
           >
             <Text style={{ color: '#ff4d4d', fontWeight: '700', letterSpacing: 1 }}>{t('sign_out_caps')}</Text>
+          </Touchable>
+          <Touchable
+            onPress={handleSignOutEverywhere}
+            style={{ alignItems: 'center', paddingVertical: 14, marginTop: 6, flexDirection: 'row', justifyContent: 'center', gap: 8 }}
+          >
+            <Ionicons name="phone-portrait-outline" size={15} color={T.muted} />
+            <Text style={{ color: T.muted, fontSize: 13, textDecorationLine: 'underline' }}>{t('sign_out_everywhere')}</Text>
           </Touchable>
           <Touchable
             disabled={exporting}

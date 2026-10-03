@@ -17,7 +17,7 @@ export default function Login({ onLoginSuccess }) {
 
     try {
       const res = await api.post('/auth/login', { email, password });
-      const { access_token } = res.data;
+      const { access_token, refresh_token } = res.data;
       
       if (access_token) {
         const profile = await api.get('/auth/profile', {
@@ -28,6 +28,7 @@ export default function Login({ onLoginSuccess }) {
           return;
         }
         localStorage.setItem('admin_token', access_token);
+        if (refresh_token) localStorage.setItem('admin_refresh_token', refresh_token);
         setStatus({ type: 'success', message: 'Access Granted. Entering Sanctuary...' });
         setTimeout(onLoginSuccess, 1000);
       }

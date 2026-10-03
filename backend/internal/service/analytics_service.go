@@ -6,6 +6,9 @@ import (
 
 type AnalyticsService interface {
 	RecordEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error
+	// RecordClientEvent is RecordEvent for events reported by the app: only
+	// domain.ClientEventTypes are accepted.
+	RecordClientEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error
 	GetDashboardData() (*domain.AnalyticsStats, error)
 	GetUserJourney(userID string) (*domain.SpiritualJourney, error)
 	GetPublicJourney(userID string) (*domain.SpiritualJourney, error)

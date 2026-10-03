@@ -43,7 +43,7 @@ type Container struct {
 }
 
 func NewContainer(db *sqlx.DB, cfg Config) *Container {
-	jwt := authutil.JWTConfig{Secret: cfg.JWTSecret, AccessExpiry: 24 * time.Hour, RefreshExpiry: 7 * 24 * time.Hour}
+	jwt := authutil.JWTConfig{Secret: cfg.JWTSecret, AccessExpiry: time.Hour, RefreshExpiry: 7 * 24 * time.Hour}
 
 	// Repositories
 	authRepo := postgres.NewAuthRepository(db)

@@ -26,6 +26,7 @@ export default function App() {
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token');
+    localStorage.removeItem('admin_refresh_token');
     setIsAuthenticated(false);
   };
 

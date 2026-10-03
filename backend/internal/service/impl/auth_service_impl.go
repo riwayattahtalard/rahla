@@ -2,9 +2,13 @@ package impl
 
 import (
 	"context"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"math/big"
+	"strings"
 	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
@@ -29,7 +33,40 @@ func NewAuthService(repo domain.AuthRepository, jwtConfig authutil.JWTConfig, em
 	return &authService{repo: repo, jwtConfig: jwtConfig, emailSvc: emailSvc}
 }
 
+const (
+	resetCodeTTL = 15 * time.Minute
+	// A code allows a few typos, never a brute force: 5 guesses out of a million.
+	maxResetAttempts = 5
+	// One new code per minute and per account: asking again sooner keeps the
+	// pending one (each code would otherwise bring 5 more guesses).
+	resetCodeCooldown = time.Minute
+)
+
+// dummyHash is compared against when the email is unknown, so a failed login
+// takes as long whether or not the account exists.
+var dummyHash, _ = authutil.HashPassword("timing-equaliser")
+
+// NormalizeEmail is how emails are stored and looked up.
+func NormalizeEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
+
+// resetCodeHash is what the database keeps for a reset code: an HMAC keyed by
+// the server secret and bound to the user, so a leaked row reveals nothing.
+func (a *authService) resetCodeHash(userID uuid.UUID, code string) string {
+	mac := hmac.New(sha256.New, []byte(a.jwtConfig.Secret))
+	mac.Write([]byte(userID.String() + ":" + code))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func (a *authService) tokensFor(user *domain.User) (*domain.TokenResponse, error) {
+	access, refresh, err := authutil.GenerateTokens(user.ID, user.TokenVersion, a.jwtConfig)
+	if err != nil {
+		return nil, apperror.Internal("failed to generate tokens")
+	}
+	return &domain.TokenResponse{AccessToken: access, RefreshToken: refresh}, nil
+}
+
 func (a *authService) Register(ctx context.Context, email, password, fullName string) (*domain.TokenResponse, error) {
+	email = NormalizeEmail(email)
 	existing, _ := a.repo.GetByEmail(ctx, email)
 	if existing != nil {
 		return nil, apperror.Conflict("an account with this email already exists")
@@ -44,41 +81,32 @@ func (a *authService) Register(ctx context.Context, email, password, fullName st
 		ID:        uuid.New(),
 		Email:     email,
 		Password:  hashedPassword,
-		FullName:  fullName,
+		FullName:  strings.TrimSpace(fullName),
 		Provider:  "local",
 		CreatedAt: time.Now(),
 		UpdatedAt: time.Now(),
 	}
 
 	if err := a.repo.Create(ctx, user); err != nil {
-		logger.Error().Err(err).Str("email", email).Msg("register: failed to create user")
+		if _, ok := apperror.As(err); ok {
+			return nil, err
+		}
+		logger.Error().Err(err).Msg("register: failed to create user")
 		return nil, apperror.Internal("failed to create account")
 	}
-
-	access, refresh, err := authutil.GenerateTokens(user.ID, a.jwtConfig)
-	if err != nil {
-		return nil, apperror.Internal("failed to generate tokens")
-	}
-
-	return &domain.TokenResponse{AccessToken: access, RefreshToken: refresh}, nil
+	return a.tokensFor(user)
 }
 
 func (a *authService) Login(ctx context.Context, email, password string) (*domain.TokenResponse, error) {
-	user, err := a.repo.GetByEmail(ctx, email)
+	user, err := a.repo.GetByEmail(ctx, NormalizeEmail(email))
 	if err != nil {
+		authutil.CheckPasswordHash(password, dummyHash)
 		return nil, apperror.Unauthorized("invalid credentials")
 	}
-
 	if !authutil.CheckPasswordHash(password, user.Password) {
 		return nil, apperror.Unauthorized("invalid credentials")
 	}
-
-	access, refresh, err := authutil.GenerateTokens(user.ID, a.jwtConfig)
-	if err != nil {
-		return nil, apperror.Internal("failed to generate tokens")
-	}
-
-	return &domain.TokenResponse{AccessToken: access, RefreshToken: refresh}, nil
+	return a.tokensFor(user)
 }
 
 func (a *authService) SocialAuth(ctx context.Context, provider, idToken string) (*domain.TokenResponse, error) {
@@ -86,10 +114,15 @@ func (a *authService) SocialAuth(ctx context.Context, provider, idToken string) 
 }
 
 func (a *authService) RequestPasswordReset(ctx context.Context, email string) error {
+	email = NormalizeEmail(email)
 	user, err := a.repo.GetByEmail(ctx, email)
 	if err != nil {
 		logger.Debug().Msg("password reset requested for unknown email")
 		return nil // intentional: do not leak whether email exists
+	}
+	// A code sent less than a minute ago is still the one to use.
+	if user.ResetToken != nil && user.ResetExpiry != nil && time.Until(*user.ResetExpiry) > resetCodeTTL-resetCodeCooldown {
+		return nil
 	}
 
 	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
@@ -97,47 +130,52 @@ func (a *authService) RequestPasswordReset(ctx context.Context, email string) er
 		logger.Error().Err(err).Msg("failed to generate secure token")
 		return apperror.Internal("failed to generate reset token")
 	}
-	token := fmt.Sprintf("%06d", n.Int64())
-	expiry := time.Now().Add(15 * time.Minute)
+	code := fmt.Sprintf("%06d", n.Int64())
 
-	user.ResetToken = &token
-	user.ResetExpiry = &expiry
-
-	if err := a.repo.Update(ctx, user); err != nil {
+	if err := a.repo.SetResetCode(ctx, user.ID, a.resetCodeHash(user.ID, code), time.Now().Add(resetCodeTTL)); err != nil {
 		logger.Error().Err(err).Msg("failed to save reset token")
 		return apperror.Internal("failed to process reset request")
 	}
 
-	if err := a.emailSvc.SendResetToken(email, token); err != nil {
+	if err := a.emailSvc.SendResetToken(user.Email, code); err != nil {
 		logger.Error().Err(err).Msg("email delivery failed")
 		return apperror.Internal("failed to send reset email")
 	}
 	return nil
 }
 
-func (a *authService) ResetPassword(ctx context.Context, token, newPassword string) error {
-	user, err := a.repo.GetByResetToken(ctx, token)
+// ResetPassword checks the code sent to email. Every check uses one of the
+// code's attempts first (atomically), so parallel guesses can't exceed them.
+// A successful reset signs the account out everywhere.
+func (a *authService) ResetPassword(ctx context.Context, email, code, newPassword string) error {
+	invalid := apperror.BadRequest("invalid or expired code")
+	user, err := a.repo.GetByEmail(ctx, NormalizeEmail(email))
 	if err != nil {
-		return apperror.BadRequest("invalid or expired token")
+		return invalid
 	}
-
-	if user.ResetExpiry == nil || time.Now().After(*user.ResetExpiry) {
-		return apperror.BadRequest("reset token has expired")
+	stored, err := a.repo.ClaimResetAttempt(ctx, user.ID, maxResetAttempts)
+	if err != nil {
+		if _, ok := apperror.As(err); ok {
+			return invalid
+		}
+		return err
+	}
+	expected := a.resetCodeHash(user.ID, strings.TrimSpace(code))
+	if !hmac.Equal([]byte(stored), []byte(expected)) {
+		return invalid
 	}
 
 	hashedPassword, err := authutil.HashPassword(newPassword)
 	if err != nil {
 		return apperror.Internal("failed to process password")
 	}
-
-	user.Password = hashedPassword
-	user.ResetToken = nil
-	user.ResetExpiry = nil
-	user.UpdatedAt = time.Now()
-
-	if err := a.repo.Update(ctx, user); err != nil {
+	ok, err := a.repo.CompletePasswordReset(ctx, user.ID, stored, hashedPassword)
+	if err != nil {
 		logger.Error().Err(err).Msg("failed to save new password")
 		return apperror.Internal("failed to update password")
+	}
+	if !ok { // the code was used or replaced in the meantime
+		return invalid
 	}
 	return nil
 }
@@ -171,14 +209,23 @@ func (a *authService) Refresh(ctx context.Context, refreshToken string) (*domain
 	if err != nil || !claims.IsRefresh() {
 		return nil, apperror.Unauthorized("invalid or expired refresh token")
 	}
-	if _, err := a.repo.GetByID(ctx, claims.UserID); err != nil {
-		return nil, apperror.Unauthorized("account no longer exists")
-	}
-	access, refresh, err := authutil.GenerateTokens(claims.UserID, a.jwtConfig)
+	user, err := a.repo.GetByID(ctx, claims.UserID)
 	if err != nil {
-		return nil, apperror.Internal("failed to generate tokens")
+		if _, ok := apperror.As(err); ok {
+			return nil, apperror.Unauthorized("account no longer exists")
+		}
+		return nil, err // database trouble: not the client's fault, keep its session
 	}
-	return &domain.TokenResponse{AccessToken: access, RefreshToken: refresh}, nil
+	if claims.Version != user.TokenVersion {
+		return nil, apperror.Unauthorized("session revoked")
+	}
+	return a.tokensFor(user)
+}
+
+// RevokeSessions signs the user out on every device (their current tokens
+// included); the app signs in again afterwards.
+func (a *authService) RevokeSessions(ctx context.Context, userID uuid.UUID) error {
+	return a.repo.RevokeSessions(ctx, userID)
 }
 
 // DeleteAccount permanently removes the user and their data. Accounts with a

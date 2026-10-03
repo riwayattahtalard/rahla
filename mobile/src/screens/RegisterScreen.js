@@ -158,9 +158,9 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
             <Text style={[styles.subtitle, { color: T.muted }]}>{t('create_account_sub')}</Text>
             <Ornament color={T.accent} width={80} style={{ marginVertical: 14, alignSelf: 'center', opacity: 0.5 }} />
 
-            <Field T={T} label={t('full_name')} placeholder="Amina Yusuf" value={fullName} onChangeText={setFullName} />
+            <Field T={T} label={t('full_name')} type="name" placeholder="Amina Yusuf" value={fullName} onChangeText={setFullName} />
             <Field T={T} label={t('email')} type="email" placeholder="you@example.com" value={email} onChangeText={setEmail} />
-            <Field T={T} label={t('password')} type="password" placeholder={t('at_least_8')} 
+            <Field T={T} label={t('password')} type="new-password" placeholder={t('at_least_8')} 
               value={password} onChangeText={setPassword}
               secureTextEntry={!showPassword}
               trailing={

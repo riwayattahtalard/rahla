@@ -2,6 +2,7 @@ package http
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
@@ -17,20 +18,24 @@ type AuthHandler struct {
 	jwtSecret string
 }
 
-func NewAuthHandler(router fiber.Router, service service.AuthService, jwtSecret string, rateLimiter fiber.Handler) {
+// NewAuthHandler registers the /auth routes. perMinute builds a per-IP rate
+// limiter; each sensitive endpoint gets its own budget, so a burst of logins
+// can't block session renewal (and the reverse).
+func NewAuthHandler(router fiber.Router, service service.AuthService, jwtSecret string, perMinute func(int) fiber.Handler) {
 	handler := &AuthHandler{service: service, jwtSecret: jwtSecret}
 
 	auth := router.Group("/auth")
-	auth.Post("/register", rateLimiter, handler.Register)
-	auth.Post("/login", rateLimiter, handler.Login)
-	auth.Post("/forgot-password", rateLimiter, handler.ForgotPassword)
-	auth.Post("/reset-password", rateLimiter, handler.ResetPassword)
-	auth.Post("/refresh", rateLimiter, handler.Refresh)
+	auth.Post("/register", perMinute(10), handler.Register)
+	auth.Post("/login", perMinute(10), handler.Login)
+	auth.Post("/forgot-password", perMinute(5), handler.ForgotPassword)
+	auth.Post("/reset-password", perMinute(10), handler.ResetPassword)
+	auth.Post("/refresh", perMinute(30), handler.Refresh)
 
 	protected := auth.Group("/", JWTMiddleware(jwtSecret))
 	protected.Get("/profile", handler.GetProfile)
 	protected.Post("/location", handler.UpdateLocation)
-	protected.Delete("/account", rateLimiter, handler.DeleteAccount)
+	protected.Delete("/account", perMinute(10), handler.DeleteAccount)
+	protected.Post("/sessions/revoke", perMinute(10), handler.RevokeSessions)
 }
 
 type registerRequest struct {
@@ -44,6 +49,7 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return apperror.BadRequest("invalid request body")
 	}
+	req.Email = strings.TrimSpace(req.Email) // autofill often adds a space
 	if err := appvalidator.Struct(&req); err != nil {
 		return err
 	}
@@ -68,6 +74,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return apperror.BadRequest("invalid request body")
 	}
+	req.Email = strings.TrimSpace(req.Email) // autofill often adds a space
 	if err := appvalidator.Struct(&req); err != nil {
 		return err
 	}
@@ -115,6 +122,7 @@ func (h *AuthHandler) ForgotPassword(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return apperror.BadRequest("invalid request body")
 	}
+	req.Email = strings.TrimSpace(req.Email) // autofill often adds a space
 	if err := appvalidator.Struct(&req); err != nil {
 		return err
 	}
@@ -130,7 +138,8 @@ func (h *AuthHandler) ForgotPassword(c *fiber.Ctx) error {
 }
 
 type resetPasswordRequest struct {
-	Token       string `json:"token"        validate:"required,len=6"`
+	Email       string `json:"email"        validate:"required,email"`
+	Token       string `json:"token"        validate:"required,len=6,numeric"`
 	NewPassword string `json:"new_password" validate:"required,min=8"`
 }
 
@@ -139,6 +148,7 @@ func (h *AuthHandler) ResetPassword(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return apperror.BadRequest("invalid request body")
 	}
+	req.Email = strings.TrimSpace(req.Email) // autofill often adds a space
 	if err := appvalidator.Struct(&req); err != nil {
 		return err
 	}
@@ -146,7 +156,7 @@ func (h *AuthHandler) ResetPassword(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	if err := h.service.ResetPassword(ctx, req.Token, req.NewPassword); err != nil {
+	if err := h.service.ResetPassword(ctx, req.Email, req.Token, req.NewPassword); err != nil {
 		return err
 	}
 	return c.JSON(fiber.Map{"message": "password has been reset successfully"})
@@ -244,6 +254,20 @@ func (h *AuthHandler) DeleteAccount(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := h.service.DeleteAccount(ctx, userID, req.Password); err != nil {
+		return err
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// POST /api/auth/sessions/revoke — signs the account out on every device.
+func (h *AuthHandler) RevokeSessions(c *fiber.Ctx) error {
+	userID, err := currentUserUUID(c)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := h.service.RevokeSessions(ctx, userID); err != nil {
 		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)

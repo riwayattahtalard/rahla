@@ -88,6 +88,19 @@ func (u *analyticsService) RecordEvent(userID, eventType, entityType, entityID s
 	return nil
 }
 
+func (u *analyticsService) RecordClientEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error {
+	if !domain.ClientEventTypes[eventType] {
+		return apperror.Validation("unknown event type")
+	}
+	if len(entityType) > domain.MaxClientEntityLen || len(entityID) > domain.MaxClientEntityLen {
+		return apperror.Validation("entity is too long")
+	}
+	if b, err := json.Marshal(metadata); err != nil || len(b) > domain.MaxClientMetadataLen {
+		return apperror.Validation("metadata is too large")
+	}
+	return u.RecordEvent(userID, eventType, entityType, entityID, metadata)
+}
+
 func (u *analyticsService) GetDashboardData() (*domain.AnalyticsStats, error) {
 	return u.repo.GetGlobalStats()
 }
