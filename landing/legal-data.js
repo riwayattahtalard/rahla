@@ -29,7 +29,7 @@ window.RAHLA_LEGAL = {
         ],
         [
           "Circles",
-          "If you join a circle, its members can see your name, your activity in the circle and your reflections."
+          "If you join a circle, its members can see your name, your activity in the circle and your reflections. Members can report a reflection: we keep who reported it, when and why, so our team can review it and delete content that breaks the community rules. If you block someone, we keep that list to hide their reflections and activity from you."
         ],
         [
           "Notifications",
@@ -85,7 +85,7 @@ window.RAHLA_LEGAL = {
         ],
         [
           "Cercles",
-          "Si vous rejoignez un cercle, ses membres voient votre nom, votre activité dans le cercle et vos réflexions."
+          "Si vous rejoignez un cercle, ses membres voient votre nom, votre activité dans le cercle et vos réflexions. Les membres peuvent signaler une réflexion : nous conservons qui l'a signalée, quand et pourquoi, afin que notre équipe l'examine et supprime les contenus contraires aux règles de la communauté. Si vous bloquez quelqu'un, nous conservons cette liste pour vous masquer ses réflexions et son activité."
         ],
         [
           "Notifications",
@@ -141,7 +141,7 @@ window.RAHLA_LEGAL = {
         ],
         [
           "الحلقات",
-          "إذا انضممت إلى حلقة، يرى أعضاؤها اسمك ونشاطك فيها وتأملاتك."
+          "إذا انضممت إلى حلقة، يرى أعضاؤها اسمك ونشاطك فيها وتأملاتك. يمكن للأعضاء الإبلاغ عن تأمّل: نحتفظ بمن أبلغ ومتى ولماذا، ليراجعه فريقنا ويحذف ما يخالف قواعد المجتمع. وإذا حظرت أحدًا نحتفظ بهذه القائمة لنخفي عنك تأمّلاته ونشاطه."
         ],
         [
           "الإشعارات",

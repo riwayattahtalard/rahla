@@ -8,6 +8,8 @@ type CircleService interface {
 	CreateCircle(ownerID, name, description string) (*domain.Circle, error)
 	JoinCircle(userID, inviteCode string) error
 	LeaveCircle(circleID, userID string) error
+	// RemoveMember: the owner removes someone from their circle.
+	RemoveMember(circleID, ownerID, memberID string) error
 	GetMyCircles(userID string) ([]domain.Circle, error)
 	// Every circle-scoped call takes the requesting user: members may read and
 	// post reflections, only the owner may change goals and theme.

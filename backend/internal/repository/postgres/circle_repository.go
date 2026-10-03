@@ -196,16 +196,17 @@ func (r *circleRepository) LogActivity(activity *domain.CircleActivity) error {
 	return err
 }
 
-func (r *circleRepository) GetActivities(circleID string) ([]domain.CircleActivity, error) {
+func (r *circleRepository) GetActivities(circleID, viewerID string) ([]domain.CircleActivity, error) {
 	query := `
 		SELECT ca.id, ca.circle_id, ca.user_id, u.full_name, ca.activity_type, ca.metadata, ca.created_at
 		FROM circle_activities ca
 		JOIN users u ON ca.user_id = u.id
 		WHERE ca.circle_id = $1
+		  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $2 AND b.blocked_id = ca.user_id)
 		ORDER BY ca.created_at DESC
 		LIMIT 20
 	`
-	rows, err := r.db.Query(query, circleID)
+	rows, err := r.db.Query(query, circleID, viewerID)
 	if err != nil {
 		return nil, err
 	}
@@ -328,15 +329,19 @@ func (r *circleRepository) AddReflection(circleID, userID, content string) error
 	return err
 }
 
-func (r *circleRepository) GetReflections(circleID string) ([]domain.CircleReflection, error) {
+func (r *circleRepository) GetReflections(circleID, viewerID string) ([]domain.CircleReflection, error) {
 	query := `
 		SELECT cr.id, cr.circle_id, cr.user_id, u.full_name, cr.content, cr.created_at
 		FROM circle_reflections cr
 		JOIN users u ON cr.user_id = u.id
 		WHERE cr.circle_id = $1
+		  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $2 AND b.blocked_id = cr.user_id)
+		  AND (cr.user_id = $2 OR (SELECT count(*) FROM circle_reflection_reports rr
+		                           WHERE rr.reflection_id = cr.id AND rr.resolved_at IS NULL) < $3)
 		ORDER BY cr.created_at DESC
+		LIMIT 100
 	`
-	rows, err := r.db.Query(query, circleID)
+	rows, err := r.db.Query(query, circleID, viewerID, domain.ReportsToHide)
 	if err != nil {
 		return nil, err
 	}

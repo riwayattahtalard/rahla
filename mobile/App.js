@@ -45,6 +45,7 @@ import PathScreen from './src/screens/path/PathScreen';
 import LeaguesScreen from './src/screens/path/LeaguesScreen';
 import RecitationScreen from './src/screens/learn/RecitationScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
+import BlockedUsersScreen from './src/screens/BlockedUsersScreen';
 import MushafScreen from './src/screens/MushafScreen';
 import KhatmScreen from './src/screens/KhatmScreen';
 import ShareVerseScreen from './src/screens/ShareVerseScreen';
@@ -142,6 +143,9 @@ function MoreStack({ T, themeKey, setThemeKey, setIsAuthed }) {
       </Stack.Screen>
       <Stack.Screen name="Privacy">
         {(props) => <PrivacyScreen {...props} T={T} />}
+      </Stack.Screen>
+      <Stack.Screen name="BlockedUsers">
+        {(props) => <BlockedUsersScreen {...props} T={T} />}
       </Stack.Screen>
     </Stack.Navigator>
   );

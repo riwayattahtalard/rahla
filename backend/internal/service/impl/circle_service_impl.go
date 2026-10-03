@@ -64,6 +64,18 @@ func (u *circleService) JoinCircle(userID, inviteCode string) error {
 	return u.repo.AddMember(circle.ID, userID)
 }
 
+// RemoveMember: the owner takes a member out of the circle (not themselves:
+// they leave instead).
+func (u *circleService) RemoveMember(circleID, ownerID, memberID string) error {
+	if err := u.requireOwner(circleID, ownerID); err != nil {
+		return err
+	}
+	if memberID == ownerID {
+		return apperror.BadRequest("the owner can't remove themselves")
+	}
+	return u.repo.RemoveMember(circleID, memberID)
+}
+
 func (u *circleService) LeaveCircle(circleID, userID string) error {
 	return u.repo.RemoveMember(circleID, userID)
 }
@@ -150,7 +162,7 @@ func (u *circleService) GetCircleActivityFeed(circleID, userID string) ([]domain
 	if err := u.requireMember(circleID, userID); err != nil {
 		return nil, err
 	}
-	return u.repo.GetActivities(circleID)
+	return u.repo.GetActivities(circleID, userID)
 }
 
 func (u *circleService) NudgeMilestone(userID, badgeID string) error {
@@ -311,7 +323,7 @@ func (u *circleService) GetReflections(circleID, userID string) ([]domain.Circle
 	if err := u.requireMember(circleID, userID); err != nil {
 		return nil, err
 	}
-	return u.repo.GetReflections(circleID)
+	return u.repo.GetReflections(circleID, userID)
 }
 
 func (u *circleService) SetTheme(circleID, userID, theme string) error {

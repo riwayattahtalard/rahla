@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Share, Alert , Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Share, Alert, Dimensions, Modal, TextInput } from 'react-native';
+import KeyboardAware from '../components/KeyboardAware';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,15 +34,92 @@ export default function CircleDetailScreen({ T, route, navigation }) {
   const [goals, setGoals] = useState([]);
   const [reflections, setReflections] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [refLoading, setRefLoading] = useState(false);
-
-
-
-
+  const [me, setMe] = useState(null);
+  const [composing, setComposing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [posting, setPosting] = useState(false);
 
   useEffect(() => {
     fetchDetails();
+    api.getProfile().then((p) => setMe(p?.id || null));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const reloadReflections = async () => setReflections(await api.getCircleReflections(id));
+
+  const postReflection = async () => {
+    const content = draft.trim();
+    if (!content) return;
+    setPosting(true);
+    try {
+      await api.addCircleReflection(id, content);
+      setDraft('');
+      setComposing(false);
+      reloadReflections();
+    } catch (e) {
+      Alert.alert(t('error'), e.message || t('request_failed'));
+    } finally {
+      setPosting(false);
+    }
+  };
+
+  const isOwner = !!me && data?.circle?.owner_id === me;
+
+  // What a member can do with a reflection: delete their own (or, as owner,
+  // anyone's); report it and block its author otherwise.
+  const reflectionMenu = (ref) => {
+    const mine = ref.user_id === me;
+    const confirmDelete = () => Alert.alert(t('delete_reflection'), t('delete_reflection_confirm'), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('delete'), style: 'destructive', onPress: async () => {
+        try { await api.deleteReflection(id, ref.id); reloadReflections(); }
+        catch (e) { Alert.alert(t('error'), e.message); }
+      } },
+    ]);
+    if (mine) { confirmDelete(); return; }
+    const options = [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('report'), onPress: () => report(ref) },
+      isOwner
+        ? { text: t('delete'), style: 'destructive', onPress: confirmDelete }
+        : { text: t('block_user'), style: 'destructive', onPress: () => block(ref.user_id, ref.user_name) },
+    ];
+    Alert.alert(ref.user_name, t('reflection_menu_body'), options);
+  };
+
+  const report = (ref) => Alert.alert(t('report_reflection'), t('report_reflection_body'), [
+    { text: t('cancel'), style: 'cancel' },
+    { text: t('report'), style: 'destructive', onPress: async () => {
+      try {
+        await api.reportReflection(id, ref.id, 'inappropriate');
+        Alert.alert(t('report_sent'), t('report_sent_body'));
+      } catch (e) { Alert.alert(t('error'), e.message); }
+    } },
+  ]);
+
+  const block = (userId, name) => Alert.alert(t('block_user_q', { name }), t('block_user_body'), [
+    { text: t('cancel'), style: 'cancel' },
+    { text: t('block_user'), style: 'destructive', onPress: async () => {
+      try { await api.blockUser(userId); fetchDetails(); }
+      catch (e) { Alert.alert(t('error'), e.message); }
+    } },
+  ]);
+
+  const memberMenu = (member) => {
+    if (member.user_id === me) return;
+    const options = [{ text: t('cancel'), style: 'cancel' }, { text: t('block_user'), onPress: () => block(member.user_id, member.full_name) }];
+    if (isOwner) {
+      options.push({ text: t('remove_member'), style: 'destructive', onPress: () => Alert.alert(
+        t('remove_member_q', { name: member.full_name }), t('remove_member_body'), [
+          { text: t('cancel'), style: 'cancel' },
+          { text: t('remove_member'), style: 'destructive', onPress: async () => {
+            try { await api.removeCircleMember(id, member.user_id); fetchDetails(); }
+            catch (e) { Alert.alert(t('error'), e.message); }
+          } },
+        ]) });
+    }
+    Alert.alert(member.full_name, t(isOwner ? 'member_menu_owner' : 'member_menu_body'), options);
+  };
 
   const fetchDetails = async () => {
     try {
@@ -71,7 +149,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
   const onShare = async () => {
     try {
       await Share.share({
-        message: `Join my Spiritual Circle "${data.circle.name}" on Quran App! Use code: ${data.circle.invite_code}`,
+        message: t('circle_share_message', { name: data.circle.name, code: data.circle.invite_code }),
       });
     } catch (error) {
       Alert.alert(error.message);
@@ -301,7 +379,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                   </View>
                   <View style={styles.memberInfo}>
                      <Text style={[styles.memberName, { color: T.ink }]}>{entry.user_name}</Text>
-                     <Text style={[styles.memberMeta, { color: T.muted }]}>Last: {entry.last_goal.replace('_', ' ').toUpperCase()}</Text>
+                     <Text style={[styles.memberMeta, { color: T.muted }]}>{t('last_goal', { goal: entry.last_goal.replace('_', ' ') })}</Text>
                   </View>
                   <View style={styles.memberProgress}>
                      <Text style={[styles.progressVal, { color: T.accentDeep }]}>{entry.goals_met} MET</Text>
@@ -315,7 +393,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
         <Reveal index={5} delay={70} style={styles.section}>
           <View style={styles.sectionHeaderRow}>
             <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('reflections_caps')}</Text>
-            <Touchable onPress={() => {/* Show Reflection Modal */}}>
+            <Touchable onPress={() => setComposing(true)} accessibilityLabel={t('add_reflection')} hitSlop={10}>
               <Ionicons name="add-circle" size={24} color={T.accent} />
             </Touchable>
           </View>
@@ -325,11 +403,14 @@ export default function CircleDetailScreen({ T, route, navigation }) {
             <Text style={[styles.emptyText, { color: T.muted }]}>{t('no_reflections')}</Text>
           ) : (
             <View style={styles.reflectionList}>
-              {reflections.map((ref, i) => (
-                <View key={i} style={[styles.reflectionCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+              {reflections.map((ref) => (
+                <View key={ref.id} style={[styles.reflectionCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
                   <View style={styles.reflectionHeader}>
                     <Text style={[styles.reflectionUser, { color: T.ink }]}>{ref.user_name}</Text>
                     <Text style={[styles.reflectionTime, { color: T.muted }]}>{new Date(ref.created_at).toLocaleDateString()}</Text>
+                    <Touchable onPress={() => reflectionMenu(ref)} hitSlop={12} accessibilityLabel={t('reflection_options')} style={{ marginLeft: 8 }}>
+                      <Ionicons name="ellipsis-horizontal" size={16} color={T.muted} />
+                    </Touchable>
                   </View>
                   <Text style={[styles.reflectionContent, { color: T.ink }]}>{ref.content}</Text>
                 </View>
@@ -350,17 +431,23 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                   key={member.user_id} 
                   style={[styles.memberItem, { borderBottomColor: T.hairline }]}
                   onPress={() => navigation.navigate('PublicJourney', { userID: member.user_id })}
+                  onLongPress={() => memberMenu(member)}
                 >
                   <View style={styles.memberRank}>
                     <Text style={[styles.rankText, { color: T.muted }]}>{idx + 1}</Text>
                   </View>
                   <View style={styles.memberInfo}>
                     <Text style={[styles.memberName, { color: T.ink }]}>{member.full_name}</Text>
-                    <Text style={[styles.memberMeta, { color: T.muted }]}>{member.current_streak} day streak</Text>
+                    <Text style={[styles.memberMeta, { color: T.muted }]}>{t('day_streak_n', { n: member.current_streak })}</Text>
                   </View>
                   <View style={styles.memberProgress}>
                      <Text style={[styles.progressVal, { color: T.accentDeep }]}>{Math.round(member.completion_pct)}%</Text>
                   </View>
+                  {member.user_id !== me && (
+                    <Touchable onPress={() => memberMenu(member)} hitSlop={10} style={{ marginLeft: 10 }} accessibilityLabel={t('member_options', { name: member.full_name })}>
+                      <Ionicons name="ellipsis-vertical" size={16} color={T.muted} />
+                    </Touchable>
+                  )}
                 </Touchable>
 
             ))
@@ -369,6 +456,36 @@ export default function CircleDetailScreen({ T, route, navigation }) {
 
         <View style={{ height: 100 }} />
       </ScrollView>
+
+      {/* Write a reflection */}
+      <Modal visible={composing} transparent animationType="fade" onRequestClose={() => setComposing(false)}>
+        <KeyboardAware style={styles.composerOverlay}>
+          <Touchable activeOpacity={1} style={{ flex: 1 }} onPress={() => setComposing(false)} />
+          {/* keyboardShouldPersistTaps: "Publish" works on the first tap, with the keyboard open. */}
+          <ScrollView scrollEnabled={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0 }}
+            contentContainerStyle={[styles.composer, { backgroundColor: T.page }]}>
+            <Text style={[styles.sectionTitle, { color: T.ink }]}>{t('add_reflection')}</Text>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              multiline
+              autoFocus
+              maxLength={1000}
+              placeholder={t('reflection_placeholder')}
+              placeholderTextColor={T.muted}
+              style={[styles.composerInput, { color: T.ink, borderColor: T.hairlineStrong, backgroundColor: T.surface }]}
+            />
+            <Text style={{ color: T.muted, fontSize: 12, lineHeight: 17 }}>{t('community_rules')}</Text>
+            <View style={styles.composerRow}>
+              <Text style={{ color: T.muted, fontSize: 12 }}>{draft.length}/1000</Text>
+              <Touchable onPress={postReflection} disabled={posting || !draft.trim()}
+                style={[styles.composerBtn, { backgroundColor: T.accent, opacity: posting || !draft.trim() ? 0.5 : 1 }]}>
+                {posting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={{ color: '#fff', fontWeight: '800' }}>{t('publish')}</Text>}
+              </Touchable>
+            </View>
+          </ScrollView>
+        </KeyboardAware>
+      </Modal>
     </Page>
   );
 }
@@ -571,6 +688,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 16,
   },
+  composerOverlay: { backgroundColor: 'rgba(0,0,0,0.45)' },
+  composer: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, gap: 12 },
+  composerInput: { minHeight: 110, maxHeight: 220, borderWidth: 1, borderRadius: 14, padding: 12, fontSize: 15, textAlignVertical: 'top' },
+  composerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  composerBtn: { paddingHorizontal: 22, paddingVertical: 10, borderRadius: 12, minWidth: 100, alignItems: 'center' },
   reflectionCard: {
     padding: 16,
     borderRadius: 18,
@@ -579,10 +701,12 @@ const styles = StyleSheet.create({
   },
   reflectionHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 8,
+    gap: 8,
   },
   reflectionUser: {
+    flex: 1,
     fontSize: 12,
     fontWeight: '700',
   },

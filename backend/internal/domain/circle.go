@@ -117,7 +117,8 @@ type CircleRepository interface {
 	GetCircleLeaderboard(circleID string) ([]CircleProgress, error)
 	GetCircleWeeklyActivity(circleID string) ([]DailyCount, error)
 	LogActivity(activity *CircleActivity) error
-	GetActivities(circleID string) ([]CircleActivity, error)
+	// GetActivities: the feed as viewerID sees it (without people they blocked).
+	GetActivities(circleID, viewerID string) ([]CircleActivity, error)
 	GetGoalLeaderboard(circleID string) ([]GoalLeaderboardEntry, error)
 	UpsertGoal(goal *CircleGoal) error
 	GetGoals(circleID string) ([]CircleGoal, error)
@@ -128,7 +129,9 @@ type CircleRepository interface {
 	GetCircleBadges(circleID string) ([]CircleBadge, error)
 	GetTotalCircleGoalHits(circleID string) (int, error)
 	AddReflection(circleID, userID, content string) error
-	GetReflections(circleID string) ([]CircleReflection, error)
+	// GetReflections: as viewerID sees them — without people they blocked, and
+	// without reflections hidden by reports (ReportsToHide) unless they wrote them.
+	GetReflections(circleID, viewerID string) ([]CircleReflection, error)
 	UpdateStreak(circleID, goalType string) error
 	SetTheme(circleID, theme string) error
 

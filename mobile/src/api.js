@@ -232,6 +232,15 @@ export const api = {
   getCircleReflections: (id) => get(`/circles/${id}/reflections`, []),
   addCircleReflection: (id, content) => send('POST', `/circles/${id}/reflections`, { content }).then(() => true),
   setCircleTheme: (id, theme) => send('PUT', `/circles/${id}/theme`, { theme }).then(() => true),
+  // Moderation: what members write can be reported, deleted (author / owner)
+  // and its author blocked; the owner can remove a member.
+  reportReflection: (circleId, reflectionId, reason = '') =>
+    send('POST', `/circles/${circleId}/reflections/${reflectionId}/report`, { reason }),
+  deleteReflection: (circleId, reflectionId) => send('DELETE', `/circles/${circleId}/reflections/${reflectionId}`),
+  removeCircleMember: (circleId, userId) => send('DELETE', `/circles/${circleId}/members/${userId}`),
+  getBlockedUsers: () => get('/blocks', []),
+  blockUser: (userId) => send('POST', '/blocks', { user_id: userId }),
+  unblockUser: (userId) => send('DELETE', `/blocks/${userId}`),
 
   // ── Garden & compass ──
   getGardenState: () => get('/garden'),

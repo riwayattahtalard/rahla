@@ -15,18 +15,27 @@ type fakeCircleRepo struct {
 	theme       string
 	goals       int
 	created     *domain.Circle
+	removed     []string
 }
 
 func (f *fakeCircleRepo) Membership(_ string, u string) (bool, bool, error) {
 	return f.members[u] || u == f.owner, u == f.owner, nil
 }
-func (f *fakeCircleRepo) GetReflections(string) ([]domain.CircleReflection, error) { return nil, nil }
-func (f *fakeCircleRepo) AddReflection(string, string, string) error               { f.reflections++; return nil }
-func (f *fakeCircleRepo) SetTheme(_ string, t string) error                        { f.theme = t; return nil }
-func (f *fakeCircleRepo) UpsertGoal(*domain.CircleGoal) error                      { f.goals++; return nil }
-func (f *fakeCircleRepo) GetActivities(string) ([]domain.CircleActivity, error)    { return nil, nil }
-func (f *fakeCircleRepo) Create(c *domain.Circle) error                            { f.created = c; return nil }
-func (f *fakeCircleRepo) AddMember(string, string) error                           { return nil }
+func (f *fakeCircleRepo) GetReflections(string, string) ([]domain.CircleReflection, error) {
+	return nil, nil
+}
+func (f *fakeCircleRepo) AddReflection(string, string, string) error { f.reflections++; return nil }
+func (f *fakeCircleRepo) SetTheme(_ string, t string) error          { f.theme = t; return nil }
+func (f *fakeCircleRepo) UpsertGoal(*domain.CircleGoal) error        { f.goals++; return nil }
+func (f *fakeCircleRepo) GetActivities(string, string) ([]domain.CircleActivity, error) {
+	return nil, nil
+}
+func (f *fakeCircleRepo) RemoveMember(_ string, u string) error {
+	f.removed = append(f.removed, u)
+	return nil
+}
+func (f *fakeCircleRepo) Create(c *domain.Circle) error  { f.created = c; return nil }
+func (f *fakeCircleRepo) AddMember(string, string) error { return nil }
 
 func newCircleFixture() (*fakeCircleRepo, *circleService) {
 	repo := &fakeCircleRepo{owner: "owner", members: map[string]bool{"member": true}}
@@ -106,5 +115,18 @@ func TestCreateCircleValidatesName(t *testing.T) {
 	}
 	if _, err := svc.CreateCircle("u", "  Hifz circle ", ""); err != nil || repo.created.Name != "Hifz circle" {
 		t.Fatalf("valid name rejected or not trimmed: %v %+v", err, repo.created)
+	}
+}
+
+func TestOnlyTheOwnerRemovesMembers(t *testing.T) {
+	repo, svc := newCircleFixture()
+	if err := svc.RemoveMember("c", "member", "owner"); status(err) != 403 {
+		t.Fatalf("member removing the owner: want 403, got %v", err)
+	}
+	if err := svc.RemoveMember("c", "owner", "owner"); status(err) != 400 {
+		t.Fatalf("owner removing themselves: want 400, got %v", err)
+	}
+	if err := svc.RemoveMember("c", "owner", "member"); err != nil || len(repo.removed) != 1 {
+		t.Fatalf("owner removing a member: err %v, removed %v", err, repo.removed)
 	}
 }

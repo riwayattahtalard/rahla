@@ -23,6 +23,7 @@ func NewCircleHandler(router fiber.Router, svc service.CircleService) {
 	circles.Get("/:id/analytics", h.GetCircleAnalytics)
 	circles.Get("/:id/activities", h.GetActivityFeed)
 	circles.Delete("/:id/leave", h.LeaveCircle)
+	circles.Delete("/:id/members/:uid", h.RemoveMember)
 	circles.Get("/:id/goals", h.GetCircleGoals)
 	circles.Post("/:id/goals", h.SetCircleGoal)
 	circles.Get("/:id/reflections", h.GetReflections)
@@ -88,6 +89,17 @@ func (h *CircleHandler) GetCircleDetails(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(fiber.Map{"circle": circle, "leaderboard": leaderboard})
+}
+
+func (h *CircleHandler) RemoveMember(c *fiber.Ctx) error {
+	userID, err := currentUser(c)
+	if err != nil {
+		return err
+	}
+	if err := h.service.RemoveMember(c.Params("id"), userID, c.Params("uid")); err != nil {
+		return err
+	}
+	return c.SendStatus(fiber.StatusNoContent)
 }
 
 func (h *CircleHandler) LeaveCircle(c *fiber.Ctx) error {

@@ -8,7 +8,7 @@ import {
   Music,
   ChevronLeft,
   ChevronRight,
-  LogOut, GraduationCap, Bug, Map } from 'lucide-react';
+  LogOut, GraduationCap, Bug, Map, Flag } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -23,6 +23,7 @@ const NAV_ITEMS = [
   { id: 'learn', label: 'Quran Courses', icon: GraduationCap },
   { id: 'insights', label: 'Path & Kids', icon: Map },
   { id: 'crashes', label: 'Crashes', icon: Bug },
+  { id: 'reports', label: 'Reports', icon: Flag },
   { id: 'audio', label: 'Audio Library', icon: Music },
   { id: 'users', label: 'Community', icon: Users },
   { id: 'settings', label: 'Settings', icon: Settings },

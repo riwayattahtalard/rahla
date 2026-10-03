@@ -138,6 +138,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewAlphabetHandler(protected, c.Alphabet)
 	apphttp.NewAnalyticsHandler(protected, c.Analytics)
 	apphttp.NewCircleHandler(protected, c.Circle)
+	apphttp.NewModerationHandler(protected, c.Moderation)
 	apphttp.NewGoalHandler(protected, c.Goal)
 	apphttp.NewSearchHandler(protected, c.Search)
 	apphttp.NewInnovationHandler(protected, c.Innovation)
@@ -156,5 +157,6 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewLearnAdminHandler(admin, c.Learn)
 	apphttp.NewCrashAdminHandler(admin, c.CrashRepo)
 	apphttp.NewAnalyticsAdminHandler(admin, c.Analytics)
+	apphttp.NewModerationAdminHandler(admin, c.Moderation)
 	apphttp.NewInsightsAdminHandler(admin, c.Insights)
 }

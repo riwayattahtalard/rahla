@@ -366,6 +366,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               { label: t('prayer_times'), icon: 'time-outline', to: 'Prayers' },
               { label: t('qibla_compass'), icon: 'compass-outline', to: 'Qibla' },
               { label: t('saved_items'), icon: 'heart-outline', to: 'Saved' },
+              { label: t('blocked_users'), icon: 'person-remove-outline', to: 'BlockedUsers' },
               { label: t('privacy_policy'), icon: 'shield-checkmark-outline', to: 'Privacy' },
             ].map((it, i) => (
               <Touchable key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>
