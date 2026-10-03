@@ -110,6 +110,9 @@ func (h *RecitationHandler) Transcribe(c *fiber.Ctx) error {
 		return apperror.New(http.StatusBadGateway, "ASR_FAILED", "speech recognition failed")
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusServiceUnavailable { // all transcription slots busy
+		return apperror.New(http.StatusServiceUnavailable, "ASR_BUSY", "speech recognition is busy, try again")
+	}
 	if res.StatusCode != http.StatusOK {
 		return apperror.New(http.StatusUnprocessableEntity, "ASR_REJECTED", "the recording could not be transcribed")
 	}

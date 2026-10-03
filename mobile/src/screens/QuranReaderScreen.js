@@ -212,9 +212,15 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   // (with the audio position) while listening.
   const readRef = useRef(null);
   const savedRef = useRef(null);
+  // Verses read in this visit (on screen ≥ 1.5 s): they count towards
+  // "read N verses" goals when the reader closes.
+  const seenRef = useRef(new Set());
   const onViewableItemsChanged = useRef(({ viewableItems }) => {
     const v = readingPosition(viewableItems);
     if (v) readRef.current = v;
+    viewableItems.forEach((it) => {
+      if (it.isViewable && it.item) seenRef.current.add(ayahKey(it.item.surah_number, it.item.number_in_surah));
+    });
   }).current;
   const viewabilityConfig = useRef({ itemVisiblePercentThreshold: 60, minimumViewTime: 1500 }).current;
   useEffect(() => {
@@ -227,8 +233,14 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       api.updateQuranProgress(Number(v.surah_number) || n, v.number_in_surah, v.juz_number, 0);
     };
     const timer = setInterval(saveReading, 5000);
-    return () => { clearInterval(timer); saveReading(); };
-  }, [n]);
+    return () => {
+      clearInterval(timer);
+      saveReading();
+      const count = Math.min(seenRef.current.size, 300);
+      if (count > 0) api.logEvent('read_ayahs', juz ? 'juz' : 'surah', String(juz || n), { count });
+      seenRef.current = new Set();
+    };
+  }, [n, juz]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('beforeRemove', (e) => {

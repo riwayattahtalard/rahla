@@ -30,9 +30,41 @@ type GoalRepository interface {
 // GoalEventTypes maps a goal type to the activity event that makes it progress.
 // Shared by personal goals and circle goals.
 var GoalEventTypes = map[string]string{
-	"read_ayahs":     "view_content",
+	// The reader reports the verses actually read (on screen long enough):
+	// opening a surah used to count as one "verse".
+	"read_ayahs":     "read_ayahs",
 	"complete_azkar": "complete_azkar",
 	"listen_surahs":  "complete_audio",
+}
+
+// MaxEventCount bounds the "count" an event may carry (a long surah read in
+// one sitting stays under it).
+const MaxEventCount = 300
+
+// EventAmount is how much an event moves a goal: its "count" metadata (verses
+// read) when it has one, else 1. Queries compute the same (ActivityAmountSQL).
+func EventAmount(meta map[string]interface{}) int {
+	switch v := meta["count"].(type) {
+	case float64:
+		if v >= 1 && v <= MaxEventCount && v == float64(int(v)) {
+			return int(v)
+		}
+	case int:
+		if v >= 1 && v <= MaxEventCount {
+			return v
+		}
+	}
+	return 1
+}
+
+// ActivityAmountSQL sums EventAmount over user_activity_logs rows (aliased
+// "a" or not): the metadata count when it is a small integer, else 1.
+const ActivityAmountSQL = `COALESCE(SUM(CASE WHEN metadata->>'count' ~ '^[0-9]{1,3}$' THEN (metadata->>'count')::int ELSE 1 END), 0)`
+
+// JustReached reports whether the event that added amount took current
+// across target (current includes it): each goal is celebrated once.
+func JustReached(current, target, amount int) bool {
+	return target > 0 && current >= target && current-amount < target
 }
 
 // GoalFrequencies are the supported goal periods.

@@ -19,7 +19,8 @@ type CircleService interface {
 	NudgeMilestone(userID, badgeID string) error
 	SetCircleGoal(circleID, userID, goalType string, target int, frequency string) error
 	GetCircleGoals(circleID, userID string) ([]domain.CircleGoalProgress, error)
-	CheckSharedGoalCompletion(userID, eventType string) error
+	// CheckSharedGoalCompletion: amount is how much the event added (domain.EventAmount).
+	CheckSharedGoalCompletion(userID, eventType string, amount int) error
 	AddReflection(circleID, userID, content string) error
 	GetReflections(circleID, userID string) ([]domain.CircleReflection, error)
 	SetTheme(circleID, userID, theme string) error

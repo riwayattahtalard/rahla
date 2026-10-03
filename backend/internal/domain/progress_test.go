@@ -140,3 +140,38 @@ func TestDailyQuests(t *testing.T) {
 		t.Fatal("quests should change from one day to another")
 	}
 }
+
+func TestEventAmount(t *testing.T) {
+	for _, tc := range []struct {
+		meta map[string]interface{}
+		want int
+	}{
+		{nil, 1},
+		{map[string]interface{}{"count": float64(12)}, 12},
+		{map[string]interface{}{"count": float64(0)}, 1},
+		{map[string]interface{}{"count": float64(2.5)}, 1},
+		{map[string]interface{}{"count": float64(MaxEventCount + 1)}, 1},
+		{map[string]interface{}{"count": "7"}, 1},
+	} {
+		if got := EventAmount(tc.meta); got != tc.want {
+			t.Errorf("EventAmount(%v) = %d, want %d", tc.meta, got, tc.want)
+		}
+	}
+}
+
+func TestJustReached(t *testing.T) {
+	for _, tc := range []struct {
+		current, target, amount int
+		want                    bool
+	}{
+		{10, 10, 1, true},  // exactly reached
+		{14, 10, 7, true},  // 7 verses took it from 7 to 14
+		{14, 10, 3, false}, // already past before this event
+		{9, 10, 1, false},
+		{5, 0, 1, false},
+	} {
+		if got := JustReached(tc.current, tc.target, tc.amount); got != tc.want {
+			t.Errorf("JustReached(%d, %d, %d) = %v, want %v", tc.current, tc.target, tc.amount, got, tc.want)
+		}
+	}
+}

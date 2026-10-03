@@ -284,7 +284,7 @@ func (r *circleRepository) GetGoals(circleID string) ([]domain.CircleGoal, error
 func (r *circleRepository) GetCircleMemberActivityCount(circleID, eventType string, since time.Time) (int, error) {
 	var count int
 	query := `
-		SELECT COUNT(*) 
+		SELECT ` + domain.ActivityAmountSQL + `
 		FROM user_activity_logs ual
 		JOIN circle_members cm ON ual.user_id = cm.user_id
 		WHERE cm.circle_id = $1 AND ual.event_type = $2 AND ual.created_at >= $3
@@ -377,7 +377,7 @@ func (r *circleRepository) SetTheme(circleID, theme string) error {
 
 func (r *circleRepository) GetCircleGoalContributions(circleID, eventType string, since time.Time) ([]domain.MemberContribution, error) {
 	query := `
-		SELECT u.full_name, COUNT(*) as contribution
+		SELECT u.full_name, ` + domain.ActivityAmountSQL + ` as contribution
 		FROM user_activity_logs ual
 		JOIN users u ON ual.user_id = u.id
 		JOIN circle_members cm ON ual.user_id = cm.user_id

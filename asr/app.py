@@ -6,6 +6,7 @@ this service (it is not exposed publicly); the app never talks to it directly.
 """
 import io
 import os
+import threading
 import time
 
 import av
@@ -22,6 +23,11 @@ asr = pipeline("automatic-speech-recognition", model=MODEL_ID, device="cpu", chu
 
 
 SAMPLE_RATE = 16000
+
+# Transcription is CPU-bound: run it in FastAPI's thread pool (a plain "def"
+# endpoint) so /health and the event loop stay responsive, and let only a few
+# run at once so a burst can't exhaust the memory of a small server.
+_slots = threading.BoundedSemaphore(int(os.getenv("ASR_CONCURRENCY", "1")))
 
 
 def decode(data: bytes) -> np.ndarray:
@@ -45,8 +51,8 @@ def health():
 
 
 @app.post("/transcribe")
-async def transcribe(file: UploadFile = File(...)):
-    data = await file.read()
+def transcribe(file: UploadFile = File(...)):
+    data = file.file.read(MAX_BYTES + 1)
     if not data:
         raise HTTPException(400, "empty audio")
     if len(data) > MAX_BYTES:
@@ -57,6 +63,11 @@ async def transcribe(file: UploadFile = File(...)):
         raise HTTPException(422, f"could not decode audio: {exc}") from exc
     if len(audio) > SAMPLE_RATE * 120:
         raise HTTPException(413, "recording longer than 2 minutes")
-    started = time.monotonic()
-    result = asr({"raw": audio, "sampling_rate": SAMPLE_RATE})
+    if not _slots.acquire(timeout=50):
+        raise HTTPException(503, "busy, try again")
+    try:
+        started = time.monotonic()
+        result = asr({"raw": audio, "sampling_rate": SAMPLE_RATE})
+    finally:
+        _slots.release()
     return {"text": result["text"].strip(), "model": MODEL_ID, "took_ms": int((time.monotonic() - started) * 1000)}

@@ -251,7 +251,7 @@ func (u *circleService) GetCircleGoals(circleID, userID string) ([]domain.Circle
 
 // CheckSharedGoalCompletion celebrates, in each of the user's circles, a shared goal
 // that this user's event has just completed.
-func (u *circleService) CheckSharedGoalCompletion(userID, eventType string) error {
+func (u *circleService) CheckSharedGoalCompletion(userID, eventType string, amount int) error {
 	circles, err := u.repo.GetUserCircles(userID)
 	if err != nil {
 		return err
@@ -272,7 +272,7 @@ func (u *circleService) CheckSharedGoalCompletion(userID, eventType string) erro
 				errs = append(errs, err)
 				continue
 			}
-			if current == g.TargetValue { // reached by exactly this event: celebrate once
+			if domain.JustReached(current, g.TargetValue, amount) { // taken across by this event: celebrate once
 				errs = append(errs, u.celebrateGoal(circle.ID, userID, g.GoalType))
 			}
 		}

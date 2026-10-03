@@ -3,6 +3,7 @@ package impl
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
@@ -71,16 +72,22 @@ func (u *analyticsService) RecordEvent(userID, eventType, entityType, entityID s
 		warn(u.circleUC.NudgeMilestone(userID, badgeID), "badge nudge failed")
 	}
 
+	// Goals this event moved, celebrated once: when it takes them across their
+	// target (an event can add several verses at once).
+	amount := domain.EventAmount(metadata)
 	goals, err := u.goalUC.GetUserGoals(userID)
 	warn(err, "load goals failed")
 	for _, g := range goals {
-		if g.CurrentValue == g.TargetValue { // just reached
+		if domain.GoalEventTypes[g.GoalType] != eventType {
+			continue
+		}
+		if domain.JustReached(g.CurrentValue, g.TargetValue, amount) {
 			warn(u.circleUC.NudgeMilestone(userID, "GOAL_MET_"+g.GoalType), "goal nudge failed")
 			warn(u.goalUC.UpdateStreak(userID, g.GoalType), "goal streak failed")
 		}
 	}
 
-	warn(u.circleUC.CheckSharedGoalCompletion(userID, eventType), "circle goals failed")
+	warn(u.circleUC.CheckSharedGoalCompletion(userID, eventType, amount), "circle goals failed")
 
 	if kind, ok := pulseTypeForEvent[eventType]; ok && u.pulse != nil {
 		warn(u.pulse.TriggerPulse(context.Background(), kind, 1, ""), "pulse failed")
@@ -97,6 +104,11 @@ func (u *analyticsService) RecordClientEvent(userID, eventType, entityType, enti
 	}
 	if b, err := json.Marshal(metadata); err != nil || len(b) > domain.MaxClientMetadataLen {
 		return apperror.Validation("metadata is too large")
+	}
+	if eventType == "read_ayahs" {
+		if c, ok := metadata["count"].(float64); !ok || c < 1 || c > domain.MaxEventCount || c != float64(int(c)) {
+			return apperror.Validation(fmt.Sprintf("read_ayahs needs a count between 1 and %d", domain.MaxEventCount))
+		}
 	}
 	return u.RecordEvent(userID, eventType, entityType, entityID, metadata)
 }

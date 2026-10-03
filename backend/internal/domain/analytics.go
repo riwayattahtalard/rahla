@@ -21,6 +21,7 @@ type UserActivity struct {
 // azkar completion), so a client can't forge it.
 var ClientEventTypes = map[string]bool{
 	"view_content":    true, // a surah or juz opened in the reader
+	"read_ayahs":      true, // verses read in the reader (metadata.count)
 	"play_audio":      true,
 	"complete_audio":  true,
 	"view_adhkar":     true,

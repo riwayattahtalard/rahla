@@ -427,7 +427,7 @@ func (r *analyticsRepository) GetMonthlyRecap(userID, month string) (*domain.Mon
 }
 
 func (r *analyticsRepository) GetActivityCount(userID, eventType string, since time.Time) (int, error) {
-	return r.count(`SELECT COUNT(*) FROM user_activity_logs WHERE user_id = $1 AND event_type = $2 AND created_at >= $3`, userID, eventType, since)
+	return r.count(`SELECT `+domain.ActivityAmountSQL+` FROM user_activity_logs WHERE user_id = $1 AND event_type = $2 AND created_at >= $3`, userID, eventType, since)
 }
 
 func (r *analyticsRepository) GetAudioStats(userID string) (*domain.AudioStats, error) {
