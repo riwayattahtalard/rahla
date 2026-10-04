@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert, Modal, Dimensions, AppState } from 'react-native';
 import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
@@ -7,7 +7,6 @@ import { Page } from '../theme';
 
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import { useFocusEffect } from '@react-navigation/native';
 import { NotificationService , getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
 import { computePrayerTimes, METHODS, DEFAULT_SETTINGS, PRAYERS } from '../prayer/times';
@@ -17,6 +16,7 @@ import { toHijri, formatHijri } from '../prayer/hijri';
 import { FONTS } from '../fonts';
 import { updatePrayerWidget } from '../widgets';
 import { canScheduleExactAlarms, openExactAlarmSettings } from '../../modules/exact-alarms';
+import { useFocusRefresh } from '../utils/hooks';
 
 // Prayers whose time can be nudged to match the local mosque.
 const ADJUSTABLE = PRAYERS.filter((p) => !p.nonFard);
@@ -93,11 +93,7 @@ export default function PrayerTimesScreen({ T, navigation }) {
     }
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchData();
-    }, [])
-  );
+  useFocusRefresh(() => { fetchData(); });
 
   // Saves what the user chose; the method/madhab left on "auto" follow the place's country.
   const updateSettings = async (patch) => {

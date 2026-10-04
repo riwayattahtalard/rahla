@@ -36,7 +36,7 @@ export default function AudioStatsScreen({ T, navigation }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [t]);
 
   if (loading) {
     return (

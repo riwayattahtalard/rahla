@@ -1,16 +1,29 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, AppState } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 
 export const UmmahPulse = ({ T, t }) => {
   const [stats, setStats] = useState({ dhikr: 0, quran: 0, prayer: 0 });
   const pulseAnim = useRef(new Animated.Value(1)).current;
+  // Live only while it can be seen: Home stays mounted behind the other tabs,
+  // and polling from the background cost requests and battery for nothing.
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => setActive(st === 'active'));
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
-    // Initial fetch
+    if (!focused || !active) return undefined;
     fetchPulse();
+    const interval = setInterval(fetchPulse, 30000);
+    return () => clearInterval(interval);
+  }, [focused, active]);
 
+  useEffect(() => {
     // Pulse animation loop
     const pulseEffect = Animated.loop(
       Animated.sequence([
@@ -29,14 +42,8 @@ export const UmmahPulse = ({ T, t }) => {
       ])
     );
     pulseEffect.start();
-
-    // Refresh stats every 30 seconds
-    const interval = setInterval(fetchPulse, 30000);
-    return () => {
-      pulseEffect.stop();
-      clearInterval(interval);
-    };
-  }, []);
+    return () => pulseEffect.stop();
+  }, [pulseAnim]);
 
   const fetchPulse = async () => {
     try {

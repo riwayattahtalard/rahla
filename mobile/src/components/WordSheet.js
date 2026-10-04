@@ -39,8 +39,10 @@ export default function WordSheet({ target, T, onClose }) {
     setWord(undefined);
     const key = `${target.surah}:${target.ayah}`;
     const from = cache.has(key) ? Promise.resolve(cache.get(key)) : api.getWords(target.surah, target.ayah).then(w => { if (w.length) cache.set(key, w); return w; });
-    from.then(ws => setWord(pickWord(ws, target))).catch(() => setWord(null));
-  }, [target?.surah, target?.ayah, target?.position]);
+    let alive = true; // a word tapped meanwhile wins
+    from.then(ws => alive && setWord(pickWord(ws, target))).catch(() => alive && setWord(null));
+    return () => { alive = false; };
+  }, [target]);
 
   if (!target) return null;
   return (

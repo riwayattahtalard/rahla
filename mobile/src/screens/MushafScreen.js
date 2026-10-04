@@ -9,6 +9,7 @@ import { Touchable, Burst } from '../components/motion';
 import { useLanguage } from '../context/LanguageContext';
 import { useAudio } from '../context/AudioContext';
 import { api } from '../api';
+import { useMount } from '../utils/hooks';
 import { FONTS } from '../fonts';
 
 const TOTAL_PAGES = 604;
@@ -21,6 +22,7 @@ const BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّ
 
 // Pages already fetched this session; the mushaf is browsed back and forth a lot.
 const pageCache = new Map();
+let cacheTag = '';
 
 /**
  * Madani mushaf, one page per screen, turning right-to-left like a printed
@@ -37,12 +39,12 @@ export default function MushafScreen({ T, navigation, route }) {
   const listRef = useRef(null);
 
   // Resume where the reader stopped, unless a page was requested.
-  useEffect(() => {
+  useMount(() => {
     if (page) return;
     SecureStore.getItemAsync(LAST_PAGE_KEY)
       .then(v => setPage(Math.min(TOTAL_PAGES, Math.max(1, Number(v) || 1))))
       .catch(() => setPage(1));
-  }, []);
+  });
 
   const onViewable = useRef(({ viewableItems }) => {
     const p = viewableItems[0]?.item;
@@ -53,6 +55,9 @@ export default function MushafScreen({ T, navigation, route }) {
   }).current;
 
   const load = useCallback(async (p) => {
+    // Pages hold translations and audio: another language or reciter starts afresh.
+    const tag = `${lang}:${selectedReciter?.id || 1}`;
+    if (tag !== cacheTag) { pageCache.clear(); cacheTag = tag; }
     if (pageCache.has(p)) return pageCache.get(p);
     const ayahs = await api.getPage(p, lang, selectedReciter?.id || 1);
     if (ayahs.length) pageCache.set(p, ayahs);
@@ -140,9 +145,10 @@ function MushafPage({ n, load, T, onSelect, selected }) {
   const [ayahs, setAyahs] = useState(pageCache.get(n) || null);
   useEffect(() => {
     let alive = true;
-    if (!ayahs) load(n).then(a => alive && setAyahs(a)).catch(() => alive && setAyahs([]));
+    // Cached pages resolve at once with the same array: no re-render.
+    load(n).then(a => alive && setAyahs(a)).catch(() => alive && setAyahs((cur) => cur || []));
     return () => { alive = false; };
-  }, [n]);
+  }, [n, load]);
 
   if (!ayahs) {
     return <View style={[styles.page, styles.center]}><ActivityIndicator color={T.accent} /></View>;

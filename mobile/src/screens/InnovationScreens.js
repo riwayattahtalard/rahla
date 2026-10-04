@@ -33,7 +33,7 @@ export const GardenScreen = ({ T }) => {
           setLoading(false);
           Animated.timing(fadeAnim, { toValue: 1, duration: 800, useNativeDriver: true }).start();
       });
-  }, []);
+  }, [fadeAnim]);
 
   if (loading) return <Page T={T}><View style={styles.center}><ActivityIndicator color={T.accent} /></View></Page>;
 

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, FlatList, Dimensions, ScrollView } from 'react-
 import { Touchable, Reveal, ProgressBar, Pulse, Skeleton } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
-import { Audio } from 'expo-av';
+import { playClip, setPlaybackMode } from '../audio/player';
 import * as Haptics from 'expo-haptics';
 import { ALPHABET_DATA } from '../data/alphabet';
 import { api } from '../api';
@@ -17,7 +17,7 @@ export default function AlphabetScreen({ T, navigation }) {
   const { t } = useLanguage();
   const [lessons, setLessons] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [sound, setSound] = useState(null);
+  const clipRef = React.useRef(null);
   const [playingId, setPlayingId] = useState(null);
   const [audioError, setAudioError] = useState(null);
 
@@ -28,12 +28,7 @@ export default function AlphabetScreen({ T, navigation }) {
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    fetchLessons();
-    return () => {
-      if (sound) sound.unloadAsync();
-    };
-  }, []);
+  useEffect(() => () => clipRef.current?.stop(), []);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', fetchLessons);
@@ -41,29 +36,23 @@ export default function AlphabetScreen({ T, navigation }) {
   }, [navigation, fetchLessons]);
 
   async function playLetterSound(item) {
-    try {
-      setAudioError(null);
-      setPlayingId(item.id);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-      if (sound) await sound.unloadAsync();
-
-      const { sound: newSound } = await Audio.Sound.createAsync(
-        { uri: item.sound },
-        { shouldPlay: true }
-      );
-      setSound(newSound);
-      newSound.setOnPlaybackStatusUpdate((status) => {
-        if (status.didJustFinish) setPlayingId(null);
-        if (status.error) {
-          setPlayingId(null);
-          setAudioError(t('audio_play_failed', { name: item.name }));
-        }
-      });
-    } catch {
-      setPlayingId(null);
-      setAudioError(t('audio_play_failed', { name: item.name }));
-    }
+    setAudioError(null);
+    setPlayingId(item.id);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const previous = clipRef.current;
+    clipRef.current = null; // its onEnd must not touch the new letter's state
+    previous?.stop();
+    await setPlaybackMode();
+    const clip = playClip(item.sound, {
+      loadTimeoutMs: 8000,
+      onEnd: (ok) => {
+        if (clipRef.current !== clip) return; // replaced by another letter
+        clipRef.current = null;
+        setPlayingId(null);
+        if (!ok) setAudioError(t('audio_play_failed', { name: item.name }));
+      },
+    });
+    clipRef.current = clip;
   }
 
   const completedCount = lessons.filter(l => l.completed_at).length;

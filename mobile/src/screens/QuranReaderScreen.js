@@ -835,7 +835,7 @@ function VerseCard({ active, T, index, children }) {
   const p = useSharedValue(active ? 1 : 0);
   React.useEffect(() => {
     p.value = withTiming(active ? 1 : 0, { duration: 350 });
-  }, [active]);
+  }, [active, p]);
   const style = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(p.value, [0, 1], [T.accent + '00', T.accent + '14']),
     borderColor: interpolateColor(p.value, [0, 1], [T.accent + '00', T.accent + '30']),

@@ -18,6 +18,7 @@ import { resolveSurahAudioUrl, reciterOffset, playSegment } from '../../learn/au
 import { fmt, formatDue, WORD_COLORS } from '../../learn/format';
 import { syncReviewReminder } from '../../learn/reminders';
 import { FONTS } from '../../fonts';
+import { useLatest, useMount } from '../../utils/hooks';
 
 const MAX_RECORDING_MS = 90000;
 
@@ -81,7 +82,7 @@ export default function RecitationScreen({ T, navigation, route }) {
   hintedRef.current = hinted;
 
   // ── Load the ayahs of the lesson (or of the review queue) ─────────────
-  useEffect(() => {
+  useMount(() => {
     let cancelled = false;
     (async () => {
       try {
@@ -109,7 +110,7 @@ export default function RecitationScreen({ T, navigation, route }) {
       }
     })();
     return () => { cancelled = true; };
-  }, []);
+  });
 
   // Stop everything when leaving the screen.
   useEffect(() => () => {
@@ -164,12 +165,15 @@ export default function RecitationScreen({ T, navigation, route }) {
   };
 
   // Listen & repeat: play the verse automatically when it appears.
+  const autoListen = useLatest(() => {
+    if (phase === 'idle' && !results[idx]) playAyah();
+  });
+  const ayahId = ayah?.id;
   useEffect(() => {
-    if (mode === 'listen' && ayah && phase === 'idle' && !results[idx]) {
-      const id = setTimeout(playAyah, 450);
-      return () => clearTimeout(id);
-    }
-  }, [mode, idx, ayah?.id]);
+    if (mode !== 'listen' || ayahId == null) return;
+    const id = setTimeout(() => autoListen.current(), 450);
+    return () => clearTimeout(id);
+  }, [mode, idx, ayahId, autoListen]);
 
   // ── Recording ─────────────────────────────────────────────────────────
   const finish = (text) => {
@@ -568,13 +572,14 @@ function Stat({ color, label, n, T }) {
 function SessionSummary({ T, t, summary, mode, lesson, earned, hasNextStep, onNextStep, onRetry, onBack }) {
   const pct = Math.round(summary.score * 100);
   const [burst, setBurst] = useState(0);
+  const passed = summary.passed;
   useEffect(() => {
-    if (summary.passed) {
+    if (passed) {
       const a = setTimeout(() => setBurst(1), 250);
       const b = setTimeout(() => setBurst(2), 800);
       return () => { clearTimeout(a); clearTimeout(b); };
     }
-  }, []);
+  }, [passed]);
   const mastered = summary.lesson_completed && mode === 'memory';
   const headline = mode === 'challenge'
     ? (summary.passed ? t('path_challenge_passed') : t('path_challenge_failed'))

@@ -18,7 +18,7 @@ export default function AssignmentReportScreen({ T, navigation, route }) {
     api.getAssignmentReport(circleId, assignmentId)
       .then(r => (r && !r.error ? setReport(r) : setError(true)))
       .catch(() => setError(true));
-  }, []);
+  }, [circleId, assignmentId]);
 
   const fmtDate = (d) => d ? new Date(d).toLocaleDateString(lang === 'fr' ? 'fr-FR' : lang === 'ar' ? 'ar' : 'en-US', { day: 'numeric', month: 'short' }) : '—';
 

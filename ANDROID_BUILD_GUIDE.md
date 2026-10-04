@@ -10,7 +10,7 @@ This guide documents the specific configuration required to build the Quran mobi
 ## 📦 Dependency Stack
 - **Expo SDK:** 54 · **React Native:** `0.81.5`
 - **Kotlin:** `2.0.21` · **Gradle:** `8.14.3`
-- **New Architecture:** disabled (`newArchEnabled=false`), see "Moving to the New Architecture" below.
+- **New Architecture:** enabled (`newArchEnabled=true`) · Reanimated 4.1 · `react-native-android-widget` 0.22 · `expo-audio`
 
 ---
 
@@ -27,11 +27,9 @@ npx expo prebuild --platform android --clean
 ```
 
 ### 2. Stability settings (automatic)
-`newArchEnabled=false` and Kotlin `2.0.21` are now set by `app.json` (`newArchEnabled` and the
+`newArchEnabled=true` and Kotlin `2.0.21` are set by `app.json` (`newArchEnabled` and the
 `expo-build-properties` plugin), so `prebuild --clean` produces them: nothing to edit by hand.
-The old architecture is currently required by the home-screen widgets
-(`react-native-android-widget` is pinned to **0.17.3**: later versions only support the New Architecture
-and crash the widget's background task with "enableBridgelessArchitecture FeatureFlag must be set").
+The New Architecture is required by `react-native-android-widget` ≥ 0.18 and Reanimated 4.
 
 ### Home-screen widgets
 Three widgets (streak, next prayer, verse of the day) are declared in `app.json`; `prebuild` generates
@@ -69,17 +67,13 @@ This is a cache issue. Run the "Nuclear Reset" commands mentioned in Step 1.
 This C++ error came with Expo SDK 52 and the New Architecture. It no longer happens on SDK 54:
 a debug build with `newArchEnabled=true` succeeded on 2026-10-04 (macOS, 4 min 39 s).
 
-## Moving to the New Architecture (required before Expo SDK 55)
-SDK 54 is the last Expo SDK with the old architecture, and `expo-av` goes away in SDK 55.
-Checked on 2026-10-04 with a debug build (`newArchEnabled=true`) on the Android emulator:
-it builds, and Home, the tabs, the Quran reader (scroll, highlight, verse actions), sharing a verse
-as an image, the Path, the recitation screen (microphone and speech recognition start), Qibla
-and guest mode work. `react-native-view-shot` logs a non-fatal "Expected to run on UI thread"
-warning when capturing.
+## New Architecture (since 2026-10-04)
+The app runs on the New Architecture, ready for Expo SDK 55 (which drops the old one and `expo-av`).
+Checked on the Android emulator with a debug build: Home, the tabs, the Quran reader (playback,
+verse and word highlight, word audio), the media notification with play/pause and seek, the
+"Next prayer" and "Streak" widgets on the launcher (react-native-android-widget 0.22), the adhkar
+reader (audio repeats and moves to the next dhikr), Qibla, guest mode. `react-native-view-shot`
+logs a non-fatal "Expected to run on UI thread" warning when capturing.
 
-Still to do before switching `newArchEnabled` to `true` in `app.json`:
-1. Upgrade `react-native-android-widget` past 0.17.3 (later versions require the New
-   Architecture) and check the three widgets on a real launcher.
-2. On a real phone: audio playback in the background, recitation with a real voice, the kids'
-   text-to-speech, notifications.
-3. Then Reanimated can move to v4 and `expo-av` to `expo-audio` / `expo-video`.
+Still to check on a real phone: audio with the screen locked for a long time, recitation with a
+real voice, the kids' text-to-speech, notifications at the exact time, the compass.

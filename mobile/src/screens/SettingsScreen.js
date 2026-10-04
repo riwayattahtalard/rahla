@@ -19,6 +19,7 @@ import { FONTS } from '../fonts';
 import { getRTLPreference, setRTLLayout } from '../rtl';
 import { useAudio } from '../context/AudioContext';
 import { downloadQuranText } from '../offlineDownload';
+import { useMount } from '../utils/hooks';
 
 export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, setIsAuthed }) {
   const { lang, changeLanguage, t } = useLanguage();
@@ -60,9 +61,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     { k: 'blue', color: '#6F98A8' },
   ];
 
-  useEffect(() => {
-    fetchProfile();
-  }, []);
+  useMount(() => { fetchProfile(); });
 
   // The place shown comes from the profile, or from the phone (guests, or a
   // profile without one).

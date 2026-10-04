@@ -7,6 +7,7 @@ import { api } from '../api';
 import { LineChart } from 'react-native-chart-kit';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { useLatest } from '../utils/hooks';
 
 const { width } = Dimensions.get('window');
 
@@ -16,9 +17,8 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchRecap();
-  }, [month]);
+  const fetchLatest = useLatest(() => fetchRecap());
+  useEffect(() => { fetchLatest.current(); }, [month, fetchLatest]);
 
   const fetchRecap = async () => {
     setLoading(true);

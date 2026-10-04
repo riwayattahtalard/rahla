@@ -27,7 +27,7 @@ const StreakSegment = ({ T, active, day }) => {
       useNativeDriver: true,
       friction: 8,
     }).start();
-  }, [active]);
+  }, [active, scale]);
 
   return (
     <View style={styles.segmentWrapper}>
@@ -83,7 +83,7 @@ export default function AzkarScreen({ T, navigation }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [achievementRotate, achievementScale]);
 
   useFocusEffect(
     useCallback(() => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, Modal, TextInput } from 'react-native';
 import KeyboardAware from '../components/KeyboardAware';
 import Animated, { SlideInDown } from 'react-native-reanimated';
@@ -16,7 +16,7 @@ import SpiritualAnalytics from '../components/SpiritualAnalytics';
 import { fmt } from '../learn/format';
 import { FONTS } from '../fonts';
 import { intlLocale } from '../utils/intl';
-
+import { useMount } from '../utils/hooks';
 
 const { width } = Dimensions.get('window');
 
@@ -28,11 +28,7 @@ export default function JourneyScreen({ T, navigation }) {
   const [goals, setGoals] = useState([]);
   const [showGoalModal, setShowGoalModal] = useState(false);
 
-
-
-  useEffect(() => {
-    fetchJourney();
-  }, []);
+  useMount(() => { fetchJourney(); });
   const fetchJourney = async () => {
     try {
       const [jData, gData] = await Promise.all([
@@ -54,7 +50,6 @@ export default function JourneyScreen({ T, navigation }) {
       setLoading(false);
     }
   };
-
 
   const checkNewBadges = async (badges) => {
     try {
@@ -89,7 +84,6 @@ export default function JourneyScreen({ T, navigation }) {
     }
   };
 
-
   if (loading) {
     return (
       <Page T={T}>
@@ -119,7 +113,6 @@ export default function JourneyScreen({ T, navigation }) {
           <Text style={[styles.title, { color: T.ink }]}>{t('my_journey')}</Text>
           <Text style={[styles.subtitle, { color: T.muted }]}>{t('my_journey_sub')}</Text>
         </View>
-
 
         {/* Streak Hero */}
         <Reveal index={0} style={styles.streakHero}>
@@ -169,8 +162,6 @@ export default function JourneyScreen({ T, navigation }) {
           </View>
           <Ionicons name="chevron-forward" size={18} color={T.accentDeep} />
         </Touchable>
-
-
 
         {/* Progress Grid */}
         <View style={styles.statsRow}>
@@ -238,7 +229,6 @@ export default function JourneyScreen({ T, navigation }) {
           </View>
         )}
 
-
         {/* Advanced Analytics */}
         <View style={styles.section}>
           <SpiritualAnalytics journey={journey} T={T} />
@@ -255,7 +245,6 @@ export default function JourneyScreen({ T, navigation }) {
             </View>
           ))}
         </View>
-
 
         {/* My Goals Section */}
         <View style={styles.section}>
@@ -283,7 +272,6 @@ export default function JourneyScreen({ T, navigation }) {
             ))
           )}
         </View>
-
 
         <View style={{ height: 100 }} />
       </ScrollView>
@@ -376,7 +364,6 @@ function GoalSetter({ T, label, onSave }) {
     </View>
   );
 }
-
 
 const styles = StyleSheet.create({
   container: {
@@ -727,5 +714,4 @@ const styles = StyleSheet.create({
     marginTop: 2,
   }
 });
-
 

@@ -18,16 +18,8 @@ export default function CircleDetailScreen({ T, route, navigation }) {
   const { id } = route.params;
   const [data, setData] = useState(null);
   
-  const getThemeColors = (themeName) => {
-    switch(themeName) {
-      case 'gold': return { accent: '#FFD700', bg: '#1A1A1A', card: '#2A2A2A' };
-      case 'emerald': return { accent: '#50C878', bg: '#0A1A0A', card: '#1A2A1A' };
-      case 'rose': return { accent: '#FF007F', bg: '#1A0A10', card: '#2A1A20' };
-      default: return { accent: T.accent, bg: T.page, card: T.surface };
-    }
-  };
-
-  const theme = data?.circle?.theme ? getThemeColors(data.circle.theme) : { accent: T.accent, bg: T.page, card: T.surface };
+  // The circle's colour (chosen by its owner): its avatar wears it.
+  const circleAccent = { gold: '#C9A227', emerald: '#2E9E62', rose: '#D1477A' }[data?.circle?.theme] || T.accent;
 
   const [analytics, setAnalytics] = useState(null);
   const [activities, setActivities] = useState([]);
@@ -211,8 +203,8 @@ export default function CircleDetailScreen({ T, route, navigation }) {
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <Reveal index={0} delay={70} style={styles.hero}>
-          <View style={[styles.avatar, { backgroundColor: T.accent + '20' }]}>
-            <Text style={[styles.avatarText, { color: T.accent }]}>{data.circle.name[0].toUpperCase()}</Text>
+          <View style={[styles.avatar, { backgroundColor: circleAccent + '20' }]}>
+            <Text style={[styles.avatarText, { color: circleAccent }]}>{data.circle.name[0].toUpperCase()}</Text>
           </View>
           <Text style={[styles.name, { color: T.ink }]}>{data.circle.name}</Text>
           <Text style={[styles.desc, { color: T.muted }]}>{data.circle.description || t('no_description')}</Text>

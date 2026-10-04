@@ -95,7 +95,7 @@ export default function SplashScreen({ T, onDone }) {
       ]).start();
     }, 1700);
 
-  }, []);
+  }, [ctaOpacity, ctaTranslateY, iconOpacity, iconRotate, iconScale, pulseOpacity, pulseScale, wordmarkOpacity, wordmarkTranslateY]);
 
   const spin = iconRotate.interpolate({
     inputRange: [0, 1],

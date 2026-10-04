@@ -1,6 +1,6 @@
 // Reference audio for lessons: play exactly one ayah out of a full-surah file,
 // using the per-reciter timestamps already stored for the Quran reader.
-import { Audio } from 'expo-av';
+import { playClip, setPlaybackMode } from '../audio/player';
 import { api } from '../api';
 
 /** Full-surah audio URL for a reciter (same rules as the Quran reader). */
@@ -24,34 +24,10 @@ export function reciterOffset(surah, reciter) {
 
 /**
  * Plays [startMs, endMs] of a surah file. Returns a controller with stop().
- * `onDone` fires when the segment ends or playback fails.
+ * `onDone` fires when the segment ends, is stopped, or can't be played.
  */
 export async function playSegment(url, startMs, endMs, { onDone } = {}) {
   // Speech recognition may have left the session in record mode (quiet earpiece on iOS).
-  await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true });
-
-  let sound = null;
-  let done = false;
-  const finish = async () => {
-    if (done) return;
-    done = true;
-    try { await sound?.stopAsync(); await sound?.unloadAsync(); } catch (e) { /* already unloaded */ }
-    onDone?.();
-  };
-
-  try {
-    const created = await Audio.Sound.createAsync(
-      { uri: url },
-      { shouldPlay: true, positionMillis: Math.max(0, startMs), progressUpdateIntervalMillis: 50 },
-      (status) => {
-        if (!status.isLoaded) return;
-        if (status.didJustFinish || (endMs && status.positionMillis >= endMs)) finish();
-      },
-    );
-    sound = created.sound;
-  } catch (e) {
-    finish();
-    throw e;
-  }
-  return { stop: finish };
+  await setPlaybackMode();
+  return playClip(url, { startMs: Math.max(0, startMs), endMs, onEnd: () => onDone?.() });
 }

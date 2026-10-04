@@ -41,7 +41,6 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
   const [isListening, setIsListening] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [speakingResult, setSpeakingResult] = useState(null);
-  const [matchingResults, setMatchingResults] = useState(null);
   const [hasPermission, setHasPermission] = useState(null);
 
   const startTime = useRef(Date.now());
@@ -77,7 +76,6 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
         setConfirmed(false);
         setSpeakingResult(null);
         setTranscript('');
-        setMatchingResults(null);
         setTotalScore(newScore);
         startTime.current = Date.now();
       });
@@ -88,7 +86,6 @@ export default function AlphabetExerciseScreen({ T, navigation, route }) {
   async function handleMatchingComplete(isCorrect, score) {
     if (confirmed) return;
     setConfirmed(true);
-    setMatchingResults({ isCorrect, score });
     const timeMs = Date.now() - startTime.current;
     Haptics.impactAsync(isCorrect ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Heavy);
     await api.submitAlphabetAttempt(exercise.id, isCorrect, timeMs, score);
@@ -335,27 +332,34 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
   const [matches, setMatches] = useState([]);
   const [wrongMatch, setWrongMatch] = useState(null);
 
-  const pairs = options?.pairs || [];
+  const pairs = React.useMemo(() => options?.pairs || [], [options]);
   const leftItems = React.useMemo(() => [...pairs].sort(() => Math.random() - 0.5), [pairs]);
   const rightItems = React.useMemo(() => [...pairs].sort(() => Math.random() - 0.5), [pairs]);
 
-  useEffect(() => {
-    if (leftSelected && rightSelected) {
-      const isCorrect = leftSelected.id === rightSelected.id;
-      if (isCorrect) {
-        const newMatches = [...matches, { leftId: leftSelected.id, rightId: rightSelected.id }];
-        setMatches(newMatches);
-        setLeftSelected(null);
-        setRightSelected(null);
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        if (newMatches.length === pairs.length) onComplete(true, 100);
-      } else {
-        setWrongMatch({ leftId: leftSelected.id, rightId: rightSelected.id });
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
-        setTimeout(() => { setWrongMatch(null); setLeftSelected(null); setRightSelected(null); }, 600);
-      }
+  // A pair is checked as soon as one card of each column is picked.
+  const pick = (side, item) => {
+    if (wrongMatch) return; // the wrong pair is still shown
+    const left = side === 'left' ? item : leftSelected;
+    const right = side === 'right' ? item : rightSelected;
+    if (!left || !right) {
+      if (side === 'left') setLeftSelected(item); else setRightSelected(item);
+      return;
     }
-  }, [leftSelected, rightSelected]);
+    if (left.id === right.id) {
+      const newMatches = [...matches, { leftId: left.id, rightId: right.id }];
+      setMatches(newMatches);
+      setLeftSelected(null);
+      setRightSelected(null);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (newMatches.length === pairs.length) onComplete(true, 100);
+    } else {
+      setLeftSelected(left);
+      setRightSelected(right);
+      setWrongMatch({ leftId: left.id, rightId: right.id });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setTimeout(() => { setWrongMatch(null); setLeftSelected(null); setRightSelected(null); }, 600);
+    }
+  };
 
   return (
     <View style={styles.matchingGrid}>
@@ -368,7 +372,7 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
             <Feedback key={item.id} state={isWrong ? 'wrong' : isMatched ? 'correct' : null}>
             <Touchable
               disabled={isMatched || confirmed}
-              onPress={() => setLeftSelected(item)}
+              onPress={() => pick('left', item)}
               style={[
                 styles.matchCard,
                 { backgroundColor: T.surface, borderColor: T.hairline },
@@ -392,7 +396,7 @@ function MatchingExercise({ options, confirmed, onComplete, T }) {
             <Feedback key={item.id} state={isWrong ? 'wrong' : isMatched ? 'correct' : null}>
             <Touchable
               disabled={isMatched || confirmed}
-              onPress={() => setRightSelected(item)}
+              onPress={() => pick('right', item)}
               style={[
                 styles.matchCard,
                 { backgroundColor: T.surface, borderColor: T.hairline },

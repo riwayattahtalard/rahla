@@ -64,11 +64,14 @@ export const Touchable = forwardRef(function Touchable(
  */
 export function Reveal({ index = 0, delay = 70, cap = 14, children, style }) {
   if (index >= cap) return <View style={style}>{children}</View>;
+  const entering = FadeInDown.delay(index * delay).springify().damping(18).mass(0.9);
+  // The fade-in animates opacity: a block that is itself translucent gets a
+  // wrapper, or Reanimated would overwrite its opacity.
+  if (StyleSheet.flatten(style)?.opacity !== undefined) {
+    return <Animated.View entering={entering}><View style={style}>{children}</View></Animated.View>;
+  }
   return (
-    <Animated.View
-      entering={FadeInDown.delay(index * delay).springify().damping(18).mass(0.9)}
-      style={style}
-    >
+    <Animated.View entering={entering} style={style}>
       {children}
     </Animated.View>
   );
@@ -110,7 +113,7 @@ export function Pulse({ children, to = 1.12, duration = 1400, style }) {
       ),
       -1,
     );
-  }, [to, duration]);
+  }, [to, duration, s]);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ scale: s.value }] }));
   return <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>;
 }
@@ -123,7 +126,7 @@ export function ProgressBar({ progress, color, track, height = 4, style }) {
       duration: 900,
       easing: Easing.out(Easing.cubic),
     });
-  }, [progress]);
+  }, [p, progress]);
   const fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
   return (
     <View style={[{ height, borderRadius: height, backgroundColor: track, overflow: 'hidden' }, style]}>
@@ -156,7 +159,7 @@ export function Skeleton({ width = '100%', height = 16, radius = 10, color, styl
   const o = useSharedValue(0.45);
   useEffect(() => {
     o.value = withRepeat(withTiming(1, { duration: 850, easing: Easing.inOut(Easing.ease) }), -1, true);
-  }, []);
+  }, [o]);
   const animatedStyle = useAnimatedStyle(() => ({ opacity: o.value }));
   return (
     <Animated.View style={[{ width, height, borderRadius: radius, backgroundColor: color }, animatedStyle, style]} />
@@ -168,7 +171,7 @@ export function Drift({ distance = 48, duration = 24000, style, children }) {
   const x = useSharedValue(0);
   useEffect(() => {
     x.value = withRepeat(withTiming(distance, { duration, easing: Easing.linear }), -1, false);
-  }, [distance, duration]);
+  }, [distance, duration, x]);
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: x.value }, { translateY: x.value }],
   }));
@@ -183,7 +186,7 @@ export function Burst({ trigger, color, count = 14, radius = 140, size = 7 }) {
     if (first.current) { first.current = false; return; }
     t.value = 0;
     t.value = withTiming(1, { duration: 900, easing: Easing.out(Easing.cubic) });
-  }, [trigger]);
+  }, [t, trigger]);
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: '50%', top: '50%' }}>
       {Array.from({ length: count }).map((_, i) => (
@@ -222,7 +225,7 @@ export function Feedback({ state, style, children }) {
     } else if (state === 'correct') {
       s.value = withSequence(withTiming(1.06, { duration: 120 }), withSpring(1, { damping: 8, stiffness: 220 }));
     }
-  }, [state]);
+  }, [s, state, x]);
   const animatedStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { scale: s.value }] }));
   return <Animated.View style={[style, animatedStyle]}>{children}</Animated.View>;
 }

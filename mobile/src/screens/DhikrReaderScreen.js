@@ -12,6 +12,7 @@ import { askForAccount } from '../components/AccountGate';
 import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { useLatest, useMount } from '../utils/hooks';
 
 const DHIKR_DATA = {
   morning: [
@@ -34,10 +35,28 @@ const DHIKR_DATA = {
 export default function DhikrReaderScreen({ T, navigation, route }) {
   const { t } = useLanguage();
   const { isGuest, leaveGuest } = useAuth();
-  const { id = 'morning', title = 'Morning Remembrance', items = [], lastIndex = 0 } = route.params || {};
+  const { id = 'morning', title = 'Morning Remembrance', items: passedItems, lastIndex = 0 } = route.params || {};
   const { playTrack, currentTrack, isPlaying, stopPlayback } = useAudio();
-  
-  const list = (Array.isArray(items) && items.length > 0) ? items.map(i => ({
+
+  // Opened with only the category (Home's tiles): the reader loads its list,
+  // instead of showing the two built-in adhkar for every category.
+  const [items, setItems] = useState(Array.isArray(passedItems) ? passedItems : []);
+  const [loadingItems, setLoadingItems] = useState(!items.length);
+  useMount(() => {
+    if (items.length) return;
+    api.getAzkar()
+      .then((res) => {
+        const cat = (res?.categories || []).find(c => c.id === id);
+        if (cat?.items?.length) {
+          setItems(cat.items);
+          if (cat.last_index > 0 && cat.last_index < cat.items.length) setIdx(cat.last_index);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadingItems(false));
+  });
+
+  const list = items.length > 0 ? items.map(i => ({
     id: i.id,
     ar: i.text_ar,
     en: i.text_en,
@@ -106,52 +125,49 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   }, [navigation, currentTrack, isPlaying, stopPlayback, t]);
 
   const { position, duration } = useAudio();
-  const [autoPlay, setAutoPlay] = useState(true);
 
-  // Auto-advance logic
+  // A new dhikr starts with its full count; the server keeps the place.
+  const itemCount = list[idx]?.count;
   useEffect(() => {
-    // Detect track finish
-    const isFinished = !isPlaying && position === 0 && currentTrack && duration > 0;
-    
-    if (isFinished && autoPlay) {
-      if (remaining > 1) {
-        // Decrement and replay same track
-        setRemaining(prev => prev - 1);
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        startAudio(); // Restart same track
-      } else if (remaining === 1) {
-        // Complete current item and move to next
-        setRemaining(0);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        api.logEvent('complete_adhkar', 'item', id, { database_id: d.id });
-        
-        if (idx < list.length - 1) {
-          setTimeout(() => {
-            setIdx(prev => prev + 1);
-            // Next item will start audio via a separate useEffect or we call it here
-          }, 800);
-        } else {
-          finishSession();
-        }
-      }
-    }
-  }, [isPlaying, position, duration, autoPlay]);
+    if (!itemCount) return;
+    setRemaining(itemCount);
+    if (id) api.updateProgress(id, idx).catch(() => {});
+  }, [id, idx, itemCount]);
 
-  // Start audio for next item automatically if autoPlay is on
-  useEffect(() => {
-    if (list[idx]) {
-       setRemaining(list[idx].count);
-       if (id) {
-          api.updateProgress(id, idx).catch(console.log);
-       }
-    }
-    
-    if (autoPlay && idx > lastIndex) {
-      setTimeout(startAudio, 1000); // Small delay for smooth transition
-    }
-  }, [idx]);
+  // Plays the recording of dhikr `itemIdx`. Once the user starts the audio,
+  // each dhikr is recited its number of times, then the next one starts.
+  async function startAudio(itemIdx = idx) {
+    const item = list[itemIdx];
+    if (!item) return;
+    api.logEvent('play_audio', 'azkar_item', id, { database_id: item.id });
+    const metadata = await api.getAudioMetadata('azkar_item', item.id);
+    // No recording for this one: nothing to play (no alert, it may be an auto-advance).
+    if (metadata) playTrack(metadata.file_url, title, metadata.reciter_name, 0, '', { onFinish: () => onAudioEnd.current(itemIdx) });
+  }
 
-  const d = list[idx];
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+  const onAudioEnd = useLatest((itemIdx) => {
+    if (itemIdx !== idx || remaining === 0) return; // the user moved on meanwhile
+    if (remaining > 1) {
+      setRemaining(remaining - 1);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      startAudio(itemIdx);
+      return;
+    }
+    setRemaining(0);
+    setCompletions(c => c + 1);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    api.logEvent('complete_adhkar', 'item', id, { database_id: list[itemIdx].id });
+    if (itemIdx < list.length - 1) {
+      setTimeout(() => setIdx(itemIdx + 1), 800);
+      setTimeout(() => { if (mounted.current) startAudio(itemIdx + 1); }, 1800); // after the card has slid in
+    } else {
+      finishSession();
+    }
+  });
+
+  const d = loadingItems ? null : list[idx];
   if (!d) return <Page T={T}><View style={{flex:1, justifyContent:'center'}}><ActivityIndicator color={T.accent} /></View></Page>;
 
   const progress = ((idx + (remaining === 0 ? 1 : 0)) / list.length) * 100;
@@ -196,17 +212,6 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
     }
   };
 
-  const startAudio = async () => {
-    api.logEvent('play_audio', 'azkar_item', id, { database_id: d.id });
-    const metadata = await api.getAudioMetadata('azkar_item', d.id);
-    
-    if (metadata) {
-      playTrack(metadata.file_url, title, metadata.reciter_name);
-    } else {
-      // alert(t('recording_coming')); // Don't alert in auto-play to avoid UX friction
-    }
-  };
-
   const toggleFav = async () => {
     if (isGuest) { askForAccount(t, leaveGuest); return; }
     try {
@@ -229,7 +234,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
           <Text style={[styles.headerEn, { color: T.muted }]}>{t('remembering_allah')}</Text>
         </View>
         <View style={styles.headerActions}>
-           <Touchable onPress={startAudio} style={styles.iconBtn}>
+           <Touchable onPress={() => startAudio()} style={styles.iconBtn}>
              <Ionicons name={isPlaying && currentTrack ? "pause-circle" : "play-circle-outline"} size={22} color={T.accent} />
            </Touchable>
            <Touchable onPress={toggleFav} style={styles.iconBtn}>
@@ -453,7 +458,7 @@ const styles = StyleSheet.create({
 // Word follow-along: color cross-fade instead of bold/shadow jumps.
 function DhikrWord({ word, active, T }) {
   const p = useSharedValue(active ? 1 : 0);
-  useEffect(() => { p.value = withTiming(active ? 1 : 0, { duration: active ? 140 : 300 }); }, [active]);
+  useEffect(() => { p.value = withTiming(active ? 1 : 0, { duration: active ? 140 : 300 }); }, [active, p]);
   const style = useAnimatedStyle(() => ({
     color: interpolateColor(p.value, [0, 1], [T.ink, T.accent]),
   }), [T.ink, T.accent]);

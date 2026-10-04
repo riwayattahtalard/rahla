@@ -8,6 +8,7 @@ import SpiritualHeatmap from '../components/SpiritualHeatmap';
 import SpiritualAnalytics from '../components/SpiritualAnalytics';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { useLatest } from '../utils/hooks';
 
 
 export default function PublicJourneyScreen({ T, route, navigation }) {
@@ -17,9 +18,8 @@ export default function PublicJourneyScreen({ T, route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    fetchJourney();
-  }, [userID]);
+  const fetchLatest = useLatest(() => fetchJourney());
+  useEffect(() => { fetchLatest.current(); }, [userID, fetchLatest]);
 
   const fetchJourney = async () => {
     try {

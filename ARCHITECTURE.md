@@ -109,8 +109,10 @@ Versioned SQL in `backend/migrations/NNNN_name.sql`, embedded and applied at sta
 - Every screen handles a `null` result (error state) as well as a loading state.
 - Hooks are always called before any early `return` (rules of hooks).
 - Strings go through `t(key, vars)`. Add every key to en, fr and ar in `src/locales.js`.
-- Animations use the kit in `src/components/motion.js` (Reanimated 3; see why not v4 in the project notes).
-- Lint: `npm run lint` must report **0 errors**. Tests: `npm test`.
+- Animations use the kit in `src/components/motion.js` (Reanimated 4, New Architecture).
+- Audio goes through `expo-audio`: `src/context/AudioContext.js` for recitations (one player, lock-screen controls, `playTrack(url, …, { onFinish })`, speed, seek), `src/audio/player.js` for short clips (`playClip`: words, letters, the kids' voice) and recorders.
+- Effects that must run on mount or on focus with the latest values use `useMount` / `useFocusRefresh` / `useLatest` (`src/utils/hooks.js`) rather than leaving dependencies out.
+- Lint: `npm run lint` must report **0 errors and 0 warnings**. Tests: `npm test`.
 
 ### Navigation and guest mode
 - Five tabs: Home · Quran · Path · Prayer · More. Every other screen is in the root stack (`ROOT_SCREENS` in `App.js`) and opens from anywhere; to reach a screen inside a tab's stack, use `src/navigation/links.js` (React Navigation 7 only finds nested screens through their parents).
@@ -146,7 +148,6 @@ cd admin && npm run build
 
 ## 5. Known technical debt
 
-- 48 `react-hooks/exhaustive-deps` warnings in the mobile app. Each one needs individual review, since adding deps blindly can create render loops.
 - The spiritual-rhythm chart buckets activity by **server** hour. It should use the user's timezone.
 - `TotalListeningTime` is an estimate (5 min per play) until the player reports durations.
 - `DetectContentType` doesn't recognise every audio container, so uploads are validated by extension plus a deny-list of sniffed types.

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, Dimensions } from 'react-native';
 import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -8,7 +8,6 @@ import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { updateStreakWidget, updatePrayerWidget, updateVerseWidget } from '../widgets';
-import { useFocusEffect } from '@react-navigation/native';
 import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -19,6 +18,7 @@ import { FONTS } from '../fonts';
 import RamadanCard from '../components/RamadanCard';
 import { intlLocale } from '../utils/intl';
 import { useAuth } from '../context/AuthContext';
+import { useFocusRefresh } from '../utils/hooks';
 
 const { width } = Dimensions.get('window');
 
@@ -64,7 +64,6 @@ export default function HomeScreen({ T, navigation }) {
   const [prayers, setPrayers] = useState([]);
   const [progress, setProgress] = useState(null); // the one streak + daily goal (the Path)
   const [loading, setLoading] = useState(true);
-
 
   // Live clock so the countdown and progress bar stay current.
   const [now, setNow] = useState(new Date());
@@ -151,11 +150,7 @@ export default function HomeScreen({ T, navigation }) {
     }
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      fetchData();
-    }, [])
-  );
+  useFocusRefresh(() => { fetchData(); });
 
   const greeting = lang === 'ar' ? 'السلام عليكم' : lang === 'fr' ? 'Assalamu alaykum' : 'Assalamu Alaikum';
   const subtitle = user?.full_name ? 
@@ -163,12 +158,12 @@ export default function HomeScreen({ T, navigation }) {
     (lang === 'ar' ? 'يوم مبارك' : lang === 'fr' ? 'Une journée bénie' : 'A blessed day');
 
   const cats = [
-    { id: 'morning', en: t('morning'), ar: 'أذكار الصباح', icon: 'sunny', count: 28 },
-    { id: 'evening', en: t('evening'), ar: 'أذكار المساء', icon: 'moon', count: 26 },
-    { id: 'sleep',   en: t('sleep'), ar: 'أذكار النوم', icon: 'bed', count: 14 },
-    { id: 'wake',    en: t('wake'), ar: 'أذكار الاستيقاظ', icon: 'alarm', count: 8 },
-    { id: 'after',   en: t('cat_after'), ar: 'أدبار الصلوات', icon: 'calendar', count: 16 },
-    { id: 'dua',     en: t('cat_dua'), ar: 'أدعية نبوية', icon: 'heart', count: 42 },
+    { id: 'morning', en: t('morning'), ar: 'أذكار الصباح', icon: 'sunny' },
+    { id: 'evening', en: t('evening'), ar: 'أذكار المساء', icon: 'moon' },
+    { id: 'sleep',   en: t('sleep'), ar: 'أذكار النوم', icon: 'bed' },
+    { id: 'wake',    en: t('wake'), ar: 'أذكار الاستيقاظ', icon: 'alarm' },
+    { id: 'after',   en: t('cat_after'), ar: 'أدبار الصلوات', icon: 'calendar' },
+    { id: 'dua',     en: t('cat_dua'), ar: 'أدعية نبوية', icon: 'heart' },
   ];
 
   if (loading) {
@@ -363,7 +358,6 @@ export default function HomeScreen({ T, navigation }) {
                   </View>
                   <Text style={[styles.gridName, { color: T.ink }]}>{c.en}</Text>
                   <Text style={[styles.gridAr, { color: T.muted }]}>{c.ar}</Text>
-                  <Text style={[styles.gridCount, { color: T.muted }]}>{c.count}</Text>
                 </PressableScale>
               </Reveal>
             ))}
@@ -526,7 +520,6 @@ const styles = StyleSheet.create({
   gridIconBox: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   gridName: { fontSize: 18, fontWeight: '500', fontFamily: FONTS.serif, marginTop: 16 },
   gridAr: { fontSize: 14, fontFamily: FONTS.arabic, marginTop: 2, textAlign: 'left' },
-  gridCount: { position: 'absolute', bottom: 12, right: 14, fontSize: 11, fontWeight: '600' },
   verseShare: { position: 'absolute', top: 16, right: 16, padding: 4 },
   verseWrapper: { paddingHorizontal: 22, marginTop: 26 },
   verseCard: { borderRadius: 20, borderWidth: 1, padding: 22, overflow: 'hidden' },

@@ -41,7 +41,7 @@ export default function TasbihScreen({ T, navigation }) {
 
   useEffect(() => {
     progress.value = withTiming(Math.min(count / p.target, 1), { duration: 260, easing: Easing.out(Easing.cubic) });
-  }, [count, p.target]);
+  }, [count, p.target, progress]);
 
   const tap = () => {
     press.value = withSequence(withTiming(0.93, { duration: 70 }), withSpring(1, { damping: 9, stiffness: 260 }));

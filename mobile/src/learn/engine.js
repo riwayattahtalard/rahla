@@ -7,7 +7,8 @@
 //   engine.start({ expectedText, onTranscript(text, { final }), onError(err), onEnd(text) })
 //                                 → { stop(), abort() }
 import { Platform } from 'react-native';
-import { Audio } from 'expo-av';
+import { requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
+import { createRecorder, setPlaybackMode, RECORDING_MODE } from '../audio/player';
 import * as SecureStore from 'expo-secure-store';
 import { contextualWords } from './alignment';
 import { startDeviceSession } from './deviceSession';
@@ -57,22 +58,28 @@ const serverEngine = {
   isAvailable: true,
 
   async requestPermission() {
-    const res = await Audio.requestPermissionsAsync();
+    const res = await requestRecordingPermissionsAsync();
     return !!res?.granted;
   },
 
   start({ onTranscript, onError, onEnd, onProcessing, onStatus, onVolume }) {
-    let recording = null;
+    let recording = null; // the expo-audio recorder, once recording
+    let meter = null;
     let stopRequested = false;
     let done = false;
+    let finishing = false;
     const end = (text) => { if (!done) { done = true; onEnd?.(text); } };
+    const release = () => { clearInterval(meter); meter = null; };
 
     const finish = async () => {
+      if (finishing) return;
+      finishing = true;
+      release();
       try {
-        await recording.stopAndUnloadAsync();
-        await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true });
+        await recording.stop();
+        await setPlaybackMode();
         onProcessing?.();
-        const res = await api.transcribeRecitation(recording.getURI());
+        const res = await api.transcribeRecitation(recording.uri);
         if (!res || res.error) throw new Error(res?.error || 'transcription failed');
         onTranscript?.(res.text || '', { final: true });
         end(res.text || '');
@@ -84,19 +91,22 @@ const serverEngine = {
 
     (async () => {
       try {
-        await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+        await setAudioModeAsync(RECORDING_MODE);
         onStatus?.('starting');
         // Metering feeds the live level meter (dBFS → the recogniser's -2..10 scale).
-        const created = await Audio.Recording.createAsync(
-          { ...Audio.RecordingOptionsPresets.HIGH_QUALITY, isMeteringEnabled: true },
+        const recorder = createRecorder({ metering: true });
+        await recorder.prepareToRecordAsync();
+        recorder.record();
+        recording = recorder;
+        meter = setInterval(() => {
+          const st = recorder.getStatus();
           // -60 dBFS (room noise) … -10 dBFS (loud voice) spans the whole meter.
-          (st) => { if (st.isRecording && typeof st.metering === 'number') onVolume?.(((st.metering + 60) / 50) * 12 - 2); },
-          120,
-        );
-        recording = created.recording;
+          if (st.isRecording && typeof st.metering === 'number') onVolume?.(((st.metering + 60) / 50) * 12 - 2);
+        }, 120);
         onStatus?.('listening');
         if (stopRequested) finish();
       } catch (e) {
+        release();
         onError?.({ code: 'record', message: e.message });
         end('');
       }
@@ -104,7 +114,12 @@ const serverEngine = {
 
     return {
       stop() { stopRequested = true; if (recording) finish(); },
-      abort() { done = true; stopRequested = true; recording?.stopAndUnloadAsync().catch(() => {}); },
+      abort() {
+        done = true;
+        stopRequested = true;
+        release();
+        recording?.stop().catch(() => {}).finally(() => setPlaybackMode());
+      },
     };
   },
 };

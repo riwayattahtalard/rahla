@@ -42,7 +42,7 @@ export function Field({ T, label, type = 'text', value, placeholder, trailing, o
   const [focus, setFocus] = useState(false);
   // Border glides to the accent color on focus instead of snapping.
   const f = useSharedValue(0);
-  useEffect(() => { f.value = withTiming(focus ? 1 : 0, { duration: 200 }); }, [focus]);
+  useEffect(() => { f.value = withTiming(focus ? 1 : 0, { duration: 200 }); }, [f, focus]);
   const borderStyle = useAnimatedStyle(() => ({
     borderColor: interpolateColor(f.value, [0, 1], [T.hairlineStrong, T.accent]),
   }), [T.hairlineStrong, T.accent]);

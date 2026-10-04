@@ -1,6 +1,6 @@
 // How kids mode speaks an item: the recorded letter when there is one,
 // otherwise the phone's own Arabic text-to-speech (free, offline, no account).
-import { Audio } from 'expo-av';
+import { playClip, setPlaybackMode } from '../audio/player';
 import * as Speech from 'expo-speech';
 import { BACKEND_BASE } from '../config';
 
@@ -8,14 +8,9 @@ let current = null;
 
 export async function stopVoice() {
   Speech.stop();
-  const sound = current;
+  const clip = current;
   current = null;
-  try {
-    await sound?.stopAsync();
-    await sound?.unloadAsync();
-  } catch (_e) {
-    // already unloaded
-  }
+  clip?.stop();
 }
 
 function speak(text) {
@@ -28,17 +23,14 @@ export async function playItem(item) {
   if (!item) return;
   await stopVoice();
   if (item.audio) {
-    try {
-      await Audio.setAudioModeAsync({ allowsRecordingIOS: false, playsInSilentModeIOS: true });
-      const { sound } = await Audio.Sound.createAsync({ uri: `${BACKEND_BASE}${item.audio}` }, { shouldPlay: true });
-      current = sound;
-      sound.setOnPlaybackStatusUpdate((s) => {
-        if (s.isLoaded && s.didJustFinish) sound.unloadAsync().catch(() => {});
-      });
-      return;
-    } catch (_e) {
-      // offline or missing file: fall back to the synthetic voice
-    }
+    await setPlaybackMode();
+    // Offline or missing file (not loaded within a few seconds): the synthetic voice instead.
+    const clip = playClip(`${BACKEND_BASE}${item.audio}`, {
+      loadTimeoutMs: 4000,
+      onEnd: (ok) => { if (!ok && current === clip) { current = null; speak(item.say || item.text); } },
+    });
+    current = clip;
+    return;
   }
   speak(item.say || item.text);
 }

@@ -1,11 +1,16 @@
 import React, { createContext, useState, useContext, useRef, useEffect, useCallback } from 'react';
-import { Audio } from 'expo-av';
+import { createAudioPlayer } from 'expo-audio';
 import * as SecureStore from 'expo-secure-store';
 import { CacheManager } from '../utils/CacheManager';
 import { api } from '../api';
 import { BACKEND_BASE } from '../config';
+import { setPlaybackMode, whenLoaded } from '../audio/player';
 
 const AudioContext = createContext();
+
+// Status updates drive the verse highlighting: 4 per second is enough for
+// verses and smooth enough for the word-by-word highlight.
+const UPDATE_INTERVAL_MS = 250;
 
 export const AudioProvider = ({ children }) => {
   const [isPlaying, setIsPlaying] = useState(false);
@@ -14,39 +19,24 @@ export const AudioProvider = ({ children }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
+  const [playbackRate, setPlaybackRateState] = useState(1);
   const [selectedReciter, setSelectedReciter] = useState(null); // { id, name, slug }
-  const soundRef = useRef(null);
-  // The playing track and its end callback, read by the status listener. They
-  // live in refs: the listener is created once per sound, and state captured
-  // at that moment would be the *previous* track.
+  // The expo-audio player and its status subscription.
+  const playerRef = useRef(null);
+  const subRef = useRef(null);
+  // The playing track and its end callback, read by the status listener.
   const trackRef = useRef(null);
   const onFinishRef = useRef(null);
-  // Each playTrack call gets a number; a slower, older call that finishes
-  // loading after a newer one unloads its sound instead of playing over it.
+  // Each playTrack call gets a number: a newer one cancels an older one still loading.
   const loadSeq = useRef(0);
 
   useEffect(() => {
-    // Load saved reciter
-    const loadReciter = async () => {
-      try {
-        const saved = await SecureStore.getItemAsync('selectedReciter');
-        if (saved) setSelectedReciter(JSON.parse(saved));
-      } catch (e) {}
-    };
-    loadReciter();
-
-    Audio.setAudioModeAsync({
-      allowsRecordingIOS: false,
-      staysActiveInBackground: true,
-      playsInSilentModeIOS: true,
-      shouldDuckAndroid: true,
-      playThroughEarpieceAndroid: false,
-    });
-
-    return () => {
-      // Await the async unload to prevent memory leaks
-      soundRef.current?.unloadAsync().catch(() => {});
-    };
+    SecureStore.getItemAsync('selectedReciter')
+      .then((saved) => { if (saved) setSelectedReciter(JSON.parse(saved)); })
+      .catch(() => {});
+    // Keeps playing with the screen off; other apps' audio pauses.
+    setPlaybackMode();
+    return () => release();
   }, []);
 
   const changeReciter = async (reciter) => {
@@ -54,13 +44,34 @@ export const AudioProvider = ({ children }) => {
     await SecureStore.setItemAsync('selectedReciter', JSON.stringify(reciter));
   };
 
-  const onPlaybackStatusUpdate = useCallback((status) => {
-    if (!status.isLoaded) return;
-    setPosition(status.positionMillis || 0);
-    setDuration(status.durationMillis || 0);
+  /** Frees the current player (and its lock-screen notification). */
+  const release = () => {
+    subRef.current?.remove();
+    subRef.current = null;
+    const player = playerRef.current;
+    playerRef.current = null;
+    if (player) {
+      try {
+        player.pause();
+        player.clearLockScreenControls();
+        player.remove();
+      } catch (_e) { /* already released */ }
+    }
+  };
+
+  const onStatus = useCallback((status) => {
+    setPosition(Math.round((status.currentTime || 0) * 1000));
+    setDuration(Math.round((status.duration || 0) * 1000));
     if (status.didJustFinish) {
       setIsPlaying(false);
       setPosition(0);
+      // expo-audio stays at the end: rewind so play starts the track again
+      // (paused first: on Android a seek after the end resumes playing).
+      const player = playerRef.current;
+      if (player) {
+        try { player.pause(); } catch (_e) { /* released */ }
+        player.seekTo(0).catch(() => {});
+      }
       const track = trackRef.current;
       // Feeds listening goals and audio badges (surahs only).
       if (track?.id) api.logEvent('complete_audio', 'surah', track.id);
@@ -78,59 +89,70 @@ export const AudioProvider = ({ children }) => {
   const playTrack = async (url, title, subtitle, startPositionMillis = 0, id = '', { onFinish } = {}) => {
     const fullUrl = url && url.startsWith('/') ? `${BACKEND_BASE}${url}` : url;
 
-    if (currentTrack?.url === fullUrl && soundRef.current) {
+    if (trackRef.current?.url === fullUrl && playerRef.current) {
+      if (onFinish) onFinishRef.current = onFinish;
       if (!startPositionMillis) {
         togglePlayback();
         return;
       }
       // Same file, another place in it ("play from this verse"): just seek.
       onFinishRef.current = onFinish || null;
-      await soundRef.current.setPositionAsync(startPositionMillis).catch(() => {});
-      await soundRef.current.playAsync().catch(() => {});
+      await playerRef.current.seekTo(startPositionMillis / 1000).catch(() => {});
+      playerRef.current.play();
       setIsPlaying(true);
       return;
     }
 
     const seq = ++loadSeq.current;
-    try {
-      const cachedUri = await CacheManager.isCached(fullUrl);
-      const audioUri = cachedUri ? CacheManager.getLocalPath(fullUrl) : fullUrl;
+    release();
+    const cachedUri = await CacheManager.isCached(fullUrl).catch(() => false);
+    if (seq !== loadSeq.current) return; // a newer track was asked for meanwhile
+    const audioUri = cachedUri ? CacheManager.getLocalPath(fullUrl) : fullUrl;
 
-      const previous = soundRef.current;
-      soundRef.current = null;
-      if (previous) await previous.unloadAsync().catch(() => {});
+    const track = { id: String(id || ''), url: fullUrl, localUri: cachedUri ? audioUri : null, title, subtitle };
+    trackRef.current = track;
+    onFinishRef.current = onFinish || null;
+    setIsLoading(true);
+    setCurrentTrack(track);
+    setPosition(startPositionMillis || 0);
 
-      const track = { id: String(id || ''), url: fullUrl, localUri: cachedUri ? audioUri : null, title, subtitle };
-      trackRef.current = track;
-      onFinishRef.current = onFinish || null;
-      setIsLoading(true);
-      setCurrentTrack(track);
-
-      const { sound } = await Audio.Sound.createAsync(
-        { uri: audioUri },
-        { shouldPlay: true, isMuted, positionMillis: startPositionMillis },
-        onPlaybackStatusUpdate
-      );
-      if (seq !== loadSeq.current) { // a newer track was asked for meanwhile
-        sound.unloadAsync().catch(() => {});
-        return;
-      }
-      soundRef.current = sound;
+    await setPlaybackMode();
+    const player = createAudioPlayer({ uri: audioUri }, { updateInterval: UPDATE_INTERVAL_MS });
+    player.muted = isMuted;
+    playerRef.current = player;
+    // A file that never loads (offline, missing): give up instead of spinning forever.
+    const loadTimer = setTimeout(() => {
+      if (seq === loadSeq.current && !player.isLoaded) stopPlayback();
+    }, 20000);
+    subRef.current = whenLoaded(player, async () => {
+      clearTimeout(loadTimer);
+      if (seq !== loadSeq.current) return;
+      if (startPositionMillis) await player.seekTo(startPositionMillis / 1000).catch(() => {});
+      player.setPlaybackRate(playbackRate);
+      player.play();
+      setIsLoading(false);
       setIsPlaying(true);
-    } catch (e) {
-      console.log('Global Audio Error:', e);
-    } finally {
-      if (seq === loadSeq.current) setIsLoading(false);
-    }
+      // Lock screen / notification: title, reciter, play-pause and seek.
+      try {
+        player.setActiveForLockScreen(true, { title, artist: subtitle, albumTitle: 'Rahla — رحلة' },
+          { showSeekForward: true, showSeekBackward: true });
+      } catch (_e) { /* not supported on this platform */ }
+    }, (status, loaded) => {
+      if (seq !== loadSeq.current || !loaded) return;
+      onStatus(status);
+      // Paused or resumed from the lock screen / headphones.
+      setIsPlaying(!!status.playing);
+    });
   };
 
   const togglePlayback = async () => {
-    if (!soundRef.current) return;
-    if (isPlaying) {
-      await soundRef.current.pauseAsync();
+    const player = playerRef.current;
+    if (!player) return;
+    if (player.playing) {
+      player.pause();
       setIsPlaying(false);
     } else {
-      await soundRef.current.playAsync();
+      player.play();
       setIsPlaying(true);
     }
   };
@@ -138,23 +160,25 @@ export const AudioProvider = ({ children }) => {
   const toggleMute = async () => {
     const newState = !isMuted;
     setIsMuted(newState);
-    if (soundRef.current) {
-      await soundRef.current.setIsMutedAsync(newState);
-    }
+    if (playerRef.current) playerRef.current.muted = newState;
+  };
+
+  /** Playback speed (0.5–2): for memorising, a slower recitation. */
+  const setPlaybackRate = (rate) => {
+    setPlaybackRateState(rate);
+    try { playerRef.current?.setPlaybackRate(rate); } catch (_e) { /* not loaded yet: applied on load */ }
+  };
+
+  /** Moves within the current track (ms). */
+  const seekTo = async (ms) => {
+    await playerRef.current?.seekTo(Math.max(0, ms) / 1000).catch(() => {});
   };
 
   const stopPlayback = async () => {
     loadSeq.current++; // cancels a track still loading
     onFinishRef.current = null;
     trackRef.current = null;
-    if (soundRef.current) {
-      try {
-        await soundRef.current.unloadAsync();
-      } catch (e) {
-        console.log('Error unloading sound:', e);
-      }
-      soundRef.current = null;
-    }
+    release();
     setIsPlaying(false);
     setIsLoading(false);
     setCurrentTrack(null);
@@ -170,10 +194,13 @@ export const AudioProvider = ({ children }) => {
       isLoading,
       position,
       duration,
+      playbackRate,
       selectedReciter,
       playTrack,
       togglePlayback,
       toggleMute,
+      setPlaybackRate,
+      seekTo,
       stopPlayback,
       changeReciter
     }}>

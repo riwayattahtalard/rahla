@@ -42,7 +42,7 @@ jobs:
           cache: npm
           cache-dependency-path: mobile/package-lock.json
       - run: npm ci
-      # 0 errors required (warnings are tracked debt, see ARCHITECTURE.md)
+      # 0 errors and 0 warnings
       - run: npm run lint
       # Recitation alignment, prayer times, the Path, the reader…
       - run: npm test

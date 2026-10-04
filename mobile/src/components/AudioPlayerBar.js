@@ -83,7 +83,7 @@ function EqBar({ i, playing, color }) {
       cancelAnimation(h);
       h.value = withTiming(0.3, { duration: 200 });
     }
-  }, [playing]);
+  }, [h, i, playing]);
   const style = useAnimatedStyle(() => ({ height: 4 + h.value * 12 }));
   return <Animated.View style={[styles.eqBar, { backgroundColor: color }, style]} />;
 }

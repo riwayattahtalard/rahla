@@ -112,8 +112,9 @@
           ]
         }
       ],
-      "./plugins/withoutLocationService"
+      "./plugins/withoutLocationService",
+      "expo-audio"
     ],
-    "newArchEnabled": false
+    "newArchEnabled": true
   }
 }
