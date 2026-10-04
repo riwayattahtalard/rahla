@@ -317,7 +317,7 @@ export default function HomeScreen({ T, navigation }) {
         {/* Prayer Strip */}
         <Reveal index={3} style={styles.stripWrapper}>
           <ScrollView ref={stripRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stripContent}>
-            {prayers.map((p, i) => {
+            {prayers.map((p) => {
               const isNow = p.name === nextPrayer?.name;
               const isPast = !isNow && curMins > toMins(p.time);
               return (

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions, Animated, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Animated, ActivityIndicator } from 'react-native';
 import { Touchable } from '../components/motion';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -9,7 +9,6 @@ import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 
-const { width } = Dimensions.get('window');
 
 // --- SPIRITUAL GARDEN SCREEN ---
 export const GardenScreen = ({ T }) => {

@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 
-export const UmmahPulse = ({ T, t, lang }) => {
+export const UmmahPulse = ({ T, t }) => {
   const [stats, setStats] = useState({ dhikr: 0, quran: 0, prayer: 0 });
   const pulseAnim = useRef(new Animated.Value(1)).current;
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Dimensions, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator } from 'react-native';
 import Animated, { FadeInDown, FadeInRight, ZoomIn } from 'react-native-reanimated';
 import { Touchable, ProgressBar, Feedback, Burst, Pulse, CountUp } from '../components/motion';
 import { Page } from '../theme';
@@ -25,7 +25,6 @@ try {
 
 const isNativeSpeechAvailable = !!ExpoSpeechRecognitionModule;
 
-const { width } = Dimensions.get('window');
 
 export default function AlphabetExerciseScreen({ T, navigation, route }) {
   const { t } = useLanguage();

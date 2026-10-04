@@ -8,7 +8,7 @@ import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 
-export default function ForgotPasswordScreen({ T, navigation, onComplete }) {
+export default function ForgotPasswordScreen({ T, navigation }) {
   const { t } = useLanguage();
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState('');

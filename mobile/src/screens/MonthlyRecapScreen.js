@@ -113,8 +113,8 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
                 backgroundGradientFrom: T.surface,
                 backgroundGradientTo: T.surface,
                 decimalPlaces: 0,
-                color: (opacity = 1) => T.accent,
-                labelColor: (opacity = 1) => T.muted,
+                color: (_opacity = 1) => T.accent,
+                labelColor: (_opacity = 1) => T.muted,
                 style: { borderRadius: 16 },
                 propsForDots: { r: "3", strokeWidth: "1", stroke: T.accentDeep }
               }}

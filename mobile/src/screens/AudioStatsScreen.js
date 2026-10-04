@@ -97,7 +97,7 @@ export default function AudioStatsScreen({ T, navigation }) {
               data={chartData}
               width={width - 44}
               height={200}
-              chartConfig={{ color: (opacity = 1) => T.accent }}
+              chartConfig={{ color: (_opacity = 1) => T.accent }}
               accessor={"population"}
               backgroundColor={"transparent"}
               paddingLeft={"15"}

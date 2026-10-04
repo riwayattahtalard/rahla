@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { View, Text, StyleSheet, ScrollView, Platform, TextInput, ActivityIndicator, Dimensions, Animated, LayoutAnimation } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform, TextInput, ActivityIndicator, Animated, LayoutAnimation } from 'react-native';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,7 +8,6 @@ import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 
-const { width } = Dimensions.get('window');
 
 const AZKAR_CATS = {
   morning: { en: 'Morning Remembrance', ar: 'أذكار الصباح', icon: 'sunny' },
@@ -158,7 +157,12 @@ export default function AzkarScreen({ T, navigation }) {
     <Page T={T} pad={false}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={styles.topBar}>
-          <View>
+          {navigation?.canGoBack() && (
+            <Touchable onPress={() => navigation.goBack()} hitSlop={10} style={{ marginRight: 14 }} accessibilityRole="button" accessibilityLabel={t('back')}>
+              <Ionicons name="arrow-back" size={22} color={T.ink} />
+            </Touchable>
+          )}
+          <View style={{ flex: 1 }}>
             <Text style={[styles.topTitle, { color: T.ink }]}>{t('azkar')}</Text>
             <Text style={[styles.topArabic, { color: T.muted }]}>الأذكار</Text>
           </View>

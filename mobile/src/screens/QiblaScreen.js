@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
-import { Pulse } from '../components/motion';
+import { Pulse, Touchable } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line, Text as SvgText, G, Path } from 'react-native-svg';
@@ -12,7 +12,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 
 
-export default function QiblaScreen({ T }) {
+export default function QiblaScreen({ T, navigation }) {
   const { t } = useLanguage();
   const [heading, setHeading] = useState(0); // Qibla Bearing (Degrees from North)
   const [current, setCurrent] = useState(0); // Device Orientation (Degrees from North)
@@ -96,7 +96,12 @@ export default function QiblaScreen({ T }) {
 
   return (
     <Page T={T} pad={false}>
-      <View style={styles.topBar}>
+      <View style={[styles.topBar, { flexDirection: 'row', alignItems: 'center', gap: 14 }]}>
+        {navigation?.canGoBack() && (
+          <Touchable onPress={() => navigation.goBack()} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('back')}>
+            <Ionicons name="arrow-back" size={22} color={T.ink} />
+          </Touchable>
+        )}
         <View>
           <Text style={[styles.topTitle, { color: T.ink }]}>Qibla</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>القِبْلَة</Text>

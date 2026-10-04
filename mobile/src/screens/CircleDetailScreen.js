@@ -311,7 +311,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                   },
                   {
                     data: analytics.user,
-                    color: (opacity = 1) => T.accent, // User in Accent
+                    color: (_opacity = 1) => T.accent, // User in Accent
                     strokeWidth: 3
                   }
                 ],
@@ -324,8 +324,8 @@ export default function CircleDetailScreen({ T, route, navigation }) {
                 backgroundGradientFrom: T.surface,
                 backgroundGradientTo: T.surface,
                 decimalPlaces: 0,
-                color: (opacity = 1) => T.accent,
-                labelColor: (opacity = 1) => T.muted,
+                color: (_opacity = 1) => T.accent,
+                labelColor: (_opacity = 1) => T.muted,
                 style: { borderRadius: 16 },
                 propsForDots: { r: "5", strokeWidth: "2", stroke: T.accentDeep }
               }}

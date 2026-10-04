@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Dimensions, Animated } from 'react-native';
+import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Touchable } from '../components/motion';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Magnetometer } from 'expo-sensors';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
 
-const { width, height } = Dimensions.get('window');
 
-export default function ARQiblaScreen({ navigation, T }) {
+export default function ARQiblaScreen({ navigation }) {
   const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
   const [magnetometer, setMagnetometer] = useState(0);

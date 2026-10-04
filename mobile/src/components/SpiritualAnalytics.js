@@ -67,8 +67,8 @@ export default function SpiritualAnalytics({ journey, T }) {
     backgroundGradientFrom: T.surface,
     backgroundGradientTo: T.surface,
     decimalPlaces: 0,
-    color: (opacity = 1) => T.accent,
-    labelColor: (opacity = 1) => T.muted,
+    color: (_opacity = 1) => T.accent,
+    labelColor: (_opacity = 1) => T.muted,
     style: { borderRadius: 16 },
     propsForDots: {
       r: "4",
@@ -102,7 +102,7 @@ export default function SpiritualAnalytics({ journey, T }) {
           fromZero={true}
           chartConfig={{
               ...chartConfig,
-              color: (opacity = 1) => T.accentDeep,
+              color: (_opacity = 1) => T.accentDeep,
           }}
           verticalLabelRotation={0}
           style={{ marginVertical: 8, borderRadius: 16 }}
@@ -142,7 +142,7 @@ export default function SpiritualAnalytics({ journey, T }) {
           radius={36}
           chartConfig={{
             ...chartConfig,
-            color: (opacity = 1, i) => i === 0 ? T.accent : T.accentDeep,
+            color: (_opacity = 1, i) => i === 0 ? T.accent : T.accentDeep,
           }}
           hideLegend={true}
         />

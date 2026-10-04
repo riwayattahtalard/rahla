@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator } from 'react-native';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,7 +9,6 @@ import SpiritualAnalytics from '../components/SpiritualAnalytics';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 
-const { width } = Dimensions.get('window');
 
 export default function PublicJourneyScreen({ T, route, navigation }) {
   const { t } = useLanguage();
