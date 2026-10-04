@@ -1,12 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Alert } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { View, Text, StyleSheet } from 'react-native';
 import Animated, { interpolateColor, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { Pulse, Touchable } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Circle, Line, Text as SvgText, G, Path } from 'react-native-svg';
-import { Magnetometer } from 'expo-sensors';
-import * as Location from 'expo-location';
+import { useHeading, useQiblaTarget } from '../prayer/useQibla';
 import * as Haptics from 'expo-haptics';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
@@ -14,72 +13,26 @@ import { FONTS } from '../fonts';
 
 export default function QiblaScreen({ T, navigation }) {
   const { t } = useLanguage();
-  const [heading, setHeading] = useState(0); // Qibla Bearing (Degrees from North)
-  const [current, setCurrent] = useState(0); // Device Orientation (Degrees from North)
-  const [location, setLocation] = useState(null);
-  const subscription = useRef(null);
+  // Device heading (from the OS compass) and the Qibla bearing for this place.
+  const { heading: compass, lowAccuracy } = useHeading();
+  const target = useQiblaTarget();
+  const current = compass ?? 0;
+  const heading = target.bearing ?? 0; // Qibla bearing, degrees from north
 
   // Continuous (unwrapped) dial angle so crossing 359°→0° doesn't spin the
-  // dial all the way round; the spring smooths the 10 Hz sensor steps.
+  // dial all the way round; the spring smooths the sensor steps.
   const dial = useSharedValue(0);
   const unwrapped = useRef(null);
   const dialStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${dial.value}deg` }] }));
-
   useEffect(() => {
-    (async () => {
-      let { status } = await Location.requestForegroundPermissionsAsync();
-      if (status !== 'granted') {
-        Alert.alert(t('permission_denied'), t('qibla_location_needed'));
-        setHeading(135); // Default for major regions if no location
-        return;
-      }
-
-      let loc = await Location.getCurrentPositionAsync({});
-      setLocation(loc);
-      calculateQibla(loc.coords.latitude, loc.coords.longitude);
-    })();
-
-    _subscribe();
-    return () => _unsubscribe();
-  }, []);
-
-  const _subscribe = () => {
-    subscription.current = Magnetometer.addListener(data => {
-      let angle = Math.atan2(data.y, data.x) * (180 / Math.PI);
-      // Correcting for magnetometer orientation
-      angle = (angle + 360) % 360;
-      setCurrent(angle);
-
-      if (unwrapped.current === null) unwrapped.current = angle;
-      else unwrapped.current += ((angle - (unwrapped.current % 360) + 540) % 360) - 180;
-      dial.value = withSpring(-unwrapped.current, { damping: 20, stiffness: 90, mass: 0.6 });
-    });
-    Magnetometer.setUpdateInterval(100);
-  };
-
-  // Uses a ref: the old version read `subscription` state captured at mount
-  // (always null), so the magnetometer listener was never removed.
-  const _unsubscribe = () => {
-    subscription.current?.remove();
-    subscription.current = null;
-  };
-
-  const calculateQibla = (lat, lon) => {
-    // Kaaba coordinates
-    const kaabaLat = 21.4225 * (Math.PI / 180);
-    const kaabaLon = 39.8262 * (Math.PI / 180);
-    const userLat = lat * (Math.PI / 180);
-    const userLon = lon * (Math.PI / 180);
-
-    const y = Math.sin(kaabaLon - userLon);
-    const x = Math.cos(userLat) * Math.tan(kaabaLat) - Math.sin(userLat) * Math.cos(kaabaLon - userLon);
-    let qibla = Math.atan2(y, x) * (180 / Math.PI);
-    qibla = (qibla + 360) % 360;
-    setHeading(qibla);
-  };
+    if (compass === null) return;
+    if (unwrapped.current === null) unwrapped.current = compass;
+    else unwrapped.current += ((compass - (unwrapped.current % 360) + 540) % 360) - 180;
+    dial.value = withSpring(-unwrapped.current, { damping: 20, stiffness: 90, mass: 0.6 });
+  }, [compass, dial]);
 
   const diff = ((heading - current + 360) % 360);
-  const aligned = diff < 5 || diff > 355;
+  const aligned = target.bearing !== null && compass !== null && (diff < 5 || diff > 355);
 
   const alignP = useSharedValue(0);
   useEffect(() => {
@@ -87,7 +40,7 @@ export default function QiblaScreen({ T, navigation }) {
     if (aligned) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
-  }, [aligned]);
+  }, [alignP, aligned]);
   const kaabaStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(alignP.value, [0, 1], [T.surface, T.accent]),
     transform: [{ scale: 1 + alignP.value * 0.08 }],
@@ -109,8 +62,11 @@ export default function QiblaScreen({ T, navigation }) {
       </View>
 
       <Text style={[styles.introText, { color: T.muted }]}>
-        {location ? t('qibla_live') : t('qibla_acquiring')}
+        {{ gps: t('qibla_live'), saved: t('qibla_saved_place'), denied: t('qibla_location_needed'), nofix: t('qibla_no_fix') }[target.source] || t('qibla_acquiring')}
       </Text>
+      {lowAccuracy && (
+        <Text style={[styles.introText, { color: T.accentDeep, marginTop: 4 }]}>{t('compass_calibrate')}</Text>
+      )}
 
       {/* Compass */}
       <View style={styles.compassWrapper}>
@@ -136,13 +92,13 @@ export default function QiblaScreen({ T, navigation }) {
                 return <SvgText key={l} x={x} y={y + 5} textAnchor="middle" fill={l === 'N' ? T.accent : T.muted} fontSize="13" fontWeight="600">{l}</SvgText>;
               })}
 
-              <G transform={`rotate(${heading} 150 150)`}>
+              {target.bearing !== null && <G transform={`rotate(${heading} 150 150)`}>
                 <Line x1="150" y1="150" x2="150" y2="18" stroke={T.accent} strokeWidth="1" strokeDasharray="2 3" opacity="0.5" />
                 <G transform="translate(150, 20)">
                   <Path d="M0 -12 L10 0 L0 12 L-10 0 Z" fill={T.accent} />
                   <Circle cx="0" cy="0" r="3" fill={T.page} />
                 </G>
-              </G>
+              </G>}
             </Svg>
           </Animated.View>
 
@@ -167,18 +123,26 @@ export default function QiblaScreen({ T, navigation }) {
       </View>
 
       <View style={styles.statsRow}>
-        <StatCard T={T} label={t('bearing')} value={`${Math.round(heading)}°`} />
-        <StatCard T={T} label={t('latitude')} value={location ? location.coords.latitude.toFixed(2) : '-'} />
-        <StatCard T={T} label={t('longitude')} value={location ? location.coords.longitude.toFixed(2) : '-'} />
+        <StatCard T={T} label={t('bearing')} value={target.bearing !== null ? `${Math.round(heading)}°` : '-'} />
+        <StatCard T={T} label={t('latitude')} value={target.coords ? target.coords.latitude.toFixed(2) : '-'} />
+        <StatCard T={T} label={t('longitude')} value={target.coords ? target.coords.longitude.toFixed(2) : '-'} />
       </View>
 
       <View style={styles.statusBox}>
         <View style={[styles.statusCard, { backgroundColor: aligned ? T.accent : T.surface, borderColor: T.hairline }]}>
           <Ionicons name={aligned ? "checkmark-circle" : "compass-outline"} size={18} color={aligned ? "#fff" : T.ink} />
           <Text style={[styles.statusText, { color: aligned ? "#fff" : T.ink }]}>
-             {aligned ? t('facing_kaaba_caps') : t(diff < 180 ? 'turn_right' : 'turn_left', { d: Math.round(Math.min(diff, 360 - diff)) })}
+             {target.bearing === null ? t(target.source === 'locating' ? 'qibla_acquiring' : 'qibla_no_direction')
+               : compass === null ? t('qibla_no_compass', { d: Math.round(heading) })
+               : aligned ? t('facing_kaaba_caps') : t(diff < 180 ? 'turn_right' : 'turn_left', { d: Math.round(Math.min(diff, 360 - diff)) })}
           </Text>
         </View>
+        {(target.source === 'denied' || target.source === 'nofix') && (
+          <Touchable onPress={target.retry} style={[styles.retryBtn, { borderColor: T.hairline }]} accessibilityRole="button">
+            <Ionicons name="locate-outline" size={16} color={T.ink} />
+            <Text style={[styles.retryText, { color: T.ink }]}>{t('try_again')}</Text>
+          </Touchable>
+        )}
       </View>
     </Page>
   );
@@ -303,5 +267,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     letterSpacing: 0.5,
-  }
+    flexShrink: 1,
+  },
+  retryBtn: {
+    marginTop: 12,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+  },
+  retryText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
 });

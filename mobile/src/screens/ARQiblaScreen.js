@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import { Touchable } from '../components/motion';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { Magnetometer } from 'expo-sensors';
+import { useHeading, useQiblaTarget } from '../prayer/useQibla';
+import { turnTo, distanceToKaaba } from '../prayer/qibla';
 import { Ionicons } from '@expo/vector-icons';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -10,26 +11,16 @@ import { useLanguage } from '../context/LanguageContext';
 export default function ARQiblaScreen({ navigation }) {
   const { t } = useLanguage();
   const [permission, requestPermission] = useCameraPermissions();
-  const [magnetometer, setMagnetometer] = useState(0);
-
   useEffect(() => {
-    if (!permission) {
-      requestPermission();
-    }
+    if (permission && !permission.granted && permission.canAskAgain) requestPermission();
+  }, [permission, requestPermission]);
 
-    Magnetometer.setUpdateInterval(100);
-    const subscription = Magnetometer.addListener(data => {
-      let angle = Math.atan2(data.y, data.x) * (180 / Math.PI);
-      if (angle < 0) angle += 360;
-      setMagnetometer(Math.round(angle));
-    });
-
-    return () => subscription.remove();
-  }, [permission]);
-
-  const qiblaAngle = 135; // Simplified for demo, should be calculated from GPS
-  const diff = Math.abs(magnetometer - qiblaAngle);
-  const isAligned = diff < 10 || diff > 350;
+  // The real Qibla bearing for this place (it was a fixed 135° before) and
+  // the OS compass heading (the raw magnetometer read 90° off).
+  const { heading } = useHeading();
+  const target = useQiblaTarget();
+  const turn = target.bearing !== null && heading !== null ? turnTo(heading, target.bearing) : null;
+  const isAligned = turn !== null && Math.abs(turn) < 8;
 
   if (!permission) return <View />;
   if (!permission.granted) return <Text style={{ color: '#fff', textAlign: 'center', marginTop: 100 }}>{t('no_camera')}</Text>;
@@ -50,7 +41,8 @@ export default function ARQiblaScreen({ navigation }) {
           <View style={styles.targetContainer}>
             <Animated.View style={[
                 styles.kaabaContainer,
-                { transform: [{ translateX: (magnetometer - qiblaAngle) * 5 }] }
+                // The Kaaba drifts towards the side to turn to.
+                { transform: [{ translateX: Math.max(-160, Math.min(160, (turn ?? 0) * 5)) }], opacity: turn === null ? 0.3 : 1 }
             ]}>
                 <View style={[styles.kaabaModel, { borderColor: isAligned ? '#FFD700' : 'rgba(255,255,255,0.3)' }]}>
                     <View style={styles.kaabaTop} />
@@ -58,14 +50,16 @@ export default function ARQiblaScreen({ navigation }) {
                     <Ionicons name="location" size={40} color={isAligned ? '#FFD700' : '#fff'} style={{ marginTop: 20 }} />
                 </View>
                 <Text style={styles.distanceText}>{t('holy_kaaba')}</Text>
-                <Text style={styles.cityText}>{t('makkah')}</Text>
+                <Text style={styles.cityText}>
+                  {t('makkah')}{target.coords ? ` · ${Math.round(distanceToKaaba(target.coords.latitude, target.coords.longitude)).toLocaleString()} km` : ''}
+                </Text>
             </Animated.View>
           </View>
 
           {/* Alignment Indicator */}
           <View style={[styles.indicator, { backgroundColor: isAligned ? '#4CAF50' : '#F44336' }]}>
             <Text style={styles.indicatorText}>
-                {isAligned ? t('aligned_caps') : t('rotate_caps')}
+                {turn === null ? t(target.source === 'locating' ? 'qibla_acquiring' : target.bearing === null ? 'qibla_no_direction' : 'qibla_no_compass', { d: Math.round(target.bearing ?? 0) }) : isAligned ? t('aligned_caps') : t(turn > 0 ? 'turn_right' : 'turn_left', { d: Math.round(Math.abs(turn)) })}
             </Text>
           </View>
         </View>

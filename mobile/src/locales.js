@@ -755,6 +755,11 @@ export const translations = {
     text_size: "Text size",
     text_size_arabic: "Arabic",
     text_size_translation: "Translation",
+    qibla_saved_place: "From the place chosen for prayer times. Allow location for a precise direction.",
+    compass_calibrate: "Compass not precise: move the phone in a figure 8, away from metal.",
+    qibla_no_fix: "Your position could not be found. Check that location is on, then try again.",
+    qibla_no_direction: "No position, no direction: allow location or choose a place for prayer times.",
+    qibla_no_compass: "No compass on this phone: the Qibla is at {d}° from north.",
   },
   fr: {
     home: 'Accueil',
@@ -1512,6 +1517,11 @@ export const translations = {
     text_size: "Taille du texte",
     text_size_arabic: "Arabe",
     text_size_translation: "Traduction",
+    qibla_saved_place: "Depuis le lieu choisi pour les horaires de prière. Autorisez la localisation pour une direction précise.",
+    compass_calibrate: "Boussole imprécise : décrivez un 8 avec le téléphone, loin du métal.",
+    qibla_no_fix: "Votre position n'a pas pu être trouvée. Vérifiez que la localisation est activée, puis réessayez.",
+    qibla_no_direction: "Sans position, pas de direction : autorisez la localisation ou choisissez un lieu pour les horaires de prière.",
+    qibla_no_compass: "Pas de boussole sur ce téléphone : la Qibla est à {d}° du nord.",
   },
   ar: {
     home: 'الرئيسية',
@@ -2269,5 +2279,10 @@ export const translations = {
     text_size: "حجم الخط",
     text_size_arabic: "العربية",
     text_size_translation: "الترجمة",
+    qibla_saved_place: "انطلاقًا من المكان المختار لمواقيت الصلاة. اسمح بتحديد الموقع لاتجاه أدق.",
+    compass_calibrate: "البوصلة غير دقيقة: حرّك الهاتف على شكل ٨ بعيدًا عن المعادن.",
+    qibla_no_fix: "تعذّر تحديد موقعك. تأكّد من تفعيل الموقع ثم أعد المحاولة.",
+    qibla_no_direction: "لا اتجاه دون موقع: اسمح بتحديد الموقع أو اختر مكانًا لمواقيت الصلاة.",
+    qibla_no_compass: "لا توجد بوصلة في هذا الهاتف: القبلة على بُعد {d}° من الشمال.",
   }
 };
