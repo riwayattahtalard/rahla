@@ -13,6 +13,7 @@ import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 import { useLatest, useMount } from '../utils/hooks';
+import { maybeAskForReview } from '../review';
 
 const DHIKR_DATA = {
   morning: [
@@ -76,6 +77,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
   const finishSession = () => {
     if (sessionDone.current) return Promise.resolve();
     sessionDone.current = true;
+    maybeAskForReview(); // a good moment: the adhkar are done
     api.updateProgress(id, 0).catch(() => {});
     return api.completeAzkar(id).catch((e) => console.log('complete azkar:', e.message));
   };

@@ -7,7 +7,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "node --test src/learn/__tests__/*.test.mjs src/prayer/__tests__/*.test.mjs src/kids/__tests__/*.test.mjs src/path/__tests__/*.test.mjs src/__tests__/*.test.mjs src/widgets/__tests__/*.test.mjs src/quran/__tests__/*.test.mjs src/content/__tests__/*.test.mjs",
+    "test": "node --test src/learn/__tests__/*.test.mjs src/prayer/__tests__/*.test.mjs src/kids/__tests__/*.test.mjs src/path/__tests__/*.test.mjs src/__tests__/*.test.mjs src/widgets/__tests__/*.test.mjs src/quran/__tests__/*.test.mjs src/content/__tests__/*.test.mjs src/review/__tests__/*.test.mjs",
     "lint": "expo lint --max-warnings 0",
     "eas-build-pre-install": "node scripts/check-release-env.js"
   },

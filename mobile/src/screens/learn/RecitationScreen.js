@@ -19,6 +19,7 @@ import { fmt, formatDue, WORD_COLORS } from '../../learn/format';
 import { syncReviewReminder } from '../../learn/reminders';
 import { FONTS } from '../../fonts';
 import { useLatest, useMount } from '../../utils/hooks';
+import { maybeAskForReview } from '../../review';
 
 const MAX_RECORDING_MS = 90000;
 
@@ -575,6 +576,7 @@ function SessionSummary({ T, t, summary, mode, lesson, earned, hasNextStep, onNe
   const passed = summary.passed;
   useEffect(() => {
     if (passed) {
+      maybeAskForReview(); // a good moment: a lesson passed
       const a = setTimeout(() => setBurst(1), 250);
       const b = setTimeout(() => setBurst(2), 800);
       return () => { clearTimeout(a); clearTimeout(b); };

@@ -15,6 +15,7 @@ import { useFonts } from 'expo-font';
 import { FONT_FILES } from './src/fonts';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import { useNotificationRouting } from './src/useNotificationRouting';
+import { noteAppOpened } from './src/review';
 import { initCrashReporting } from './src/crash';
 import './src/rtl';
 import SplashScreen from './src/screens/SplashScreen';
@@ -247,6 +248,9 @@ function NavigationRoot() {
     setThemeKeyState(k);
     SecureStore.setItemAsync('themeKey', k).catch(() => {});
   };
+
+  // Days the app is used: one of the conditions to ask for a store review.
+  useEffect(() => { noteAppOpened(); }, []);
 
   // The welcome screen (with its "Begin" button) only on the very first
   // launch; afterwards the app opens straight away.

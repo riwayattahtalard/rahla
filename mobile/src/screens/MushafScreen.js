@@ -10,6 +10,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAudio } from '../context/AudioContext';
 import { api } from '../api';
 import { useMount } from '../utils/hooks';
+import { maybeAskForReview } from '../review';
 import { FONTS } from '../fonts';
 
 const TOTAL_PAGES = 604;
@@ -72,6 +73,7 @@ export default function MushafScreen({ T, navigation, route }) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setCelebrate(c => c + 1);
         setTimeout(() => navigation.goBack(), 1100);
+        maybeAskForReview();
       }
     } finally {
       setMarking(false);
