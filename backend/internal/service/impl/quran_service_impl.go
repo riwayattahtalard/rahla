@@ -1,6 +1,8 @@
 package impl
 
 import (
+	"fmt"
+
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
@@ -59,6 +61,29 @@ func (u *quranService) ToggleBookmark(userID, entityType, entityID string) (bool
 
 func (u *quranService) GetBookmarks(userID string) ([]domain.Bookmark, error) {
 	return u.repo.GetBookmarks(userID)
+}
+
+func (u *quranService) GetNotes(userID string) ([]domain.AyahNote, error) {
+	return u.repo.GetNotes(userID)
+}
+
+// SetNote saves the note on a verse; an empty note removes it.
+func (u *quranService) SetNote(userID string, surah, ayah int, note string) error {
+	if surah < 1 || surah > domain.TotalSurahs || ayah < 1 {
+		return apperror.Validation("unknown verse")
+	}
+	note, ok := domain.CleanNote(note)
+	if !ok {
+		return apperror.Validation(fmt.Sprintf("a note is at most %d characters", domain.MaxNoteLength))
+	}
+	found, err := u.repo.SetNote(userID, surah, ayah, note)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return apperror.NotFound("unknown verse")
+	}
+	return nil
 }
 
 func (u *quranService) AddSurah(s *domain.Surah) error {

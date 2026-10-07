@@ -20,6 +20,7 @@ export default function QuranScreen({ T, navigation }) {
   const [surahs, setSurahs] = useState([]);
   const [juzList, setJuzList] = useState([]);
   const [bookmarks, setBookmarks] = useState([]);
+  const [notes, setNotes] = useState([]);
   const [progress, setProgress] = useState(null);
   const [loading, setLoading] = useState(true);
 
@@ -57,8 +58,9 @@ export default function QuranScreen({ T, navigation }) {
   const fetchBookmarks = React.useCallback(async () => {
     setLoading(true);
     try {
-      const data = await api.getBookmarks();
+      const [data, noteList] = await Promise.all([api.getBookmarks(), api.getNotes()]);
       if (Array.isArray(data)) setBookmarks(data);
+      if (Array.isArray(noteList)) setNotes(noteList);
     } catch (e) {
       console.log(e);
     } finally {
@@ -192,7 +194,7 @@ export default function QuranScreen({ T, navigation }) {
 
             {tab === 'bookmark' && isGuest && <GuestInvite T={T} compact />}
 
-            {tab === 'bookmark' && !isGuest && !loading && bookmarks.length === 0 && (
+            {tab === 'bookmark' && !isGuest && !loading && bookmarks.length === 0 && notes.length === 0 && (
               <View style={styles.emptyBox}>
                 <Ionicons name="bookmark-outline" size={40} color={T.hairlineStrong} />
                 <Text style={[styles.emptyText, { color: T.muted }]}>{t('bookmarks_empty')}</Text>
@@ -223,6 +225,26 @@ export default function QuranScreen({ T, navigation }) {
               </Touchable>
               </Reveal>
             ))}
+
+            {tab === 'bookmark' && notes.length > 0 && (
+              <Text style={[styles.sectionLabel, { color: T.muted }]}>{t('my_notes')}</Text>
+            )}
+            {tab === 'bookmark' && notes.map((x, idx) => (
+              <Reveal key={`note-${x.surah_number}:${x.ayah_number}`} index={bookmarks.length + idx} delay={35}>
+              <Touchable
+                onPress={() => navigation.navigate('QuranReader', { n: x.surah_number, title: x.surah_name_en, startAyah: x.ayah_number })}
+                style={[styles.listItem, { borderBottomColor: T.hairline }]}
+              >
+                <Ionicons name="create-outline" size={20} color={T.accent} />
+                <View style={styles.surahDetails}>
+                  <Text style={[styles.enName, { color: T.ink }]}>{`${x.surah_name_en} · ${x.ayah_number}`}</Text>
+                  <Text numberOfLines={2} style={[styles.noteText, { color: T.muted }]}>{x.note}</Text>
+                </View>
+                <Text style={[styles.bookmarkSurahAr, { color: T.accentDeep }]}>{x.surah_name_ar}</Text>
+                <Ionicons name="chevron-forward" size={16} color={T.muted} />
+              </Touchable>
+              </Reveal>
+            ))}
           </>
         )}
         <View style={{ height: 100 }} />
@@ -237,6 +259,8 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: 14, lineHeight: 21, textAlign: 'center' },
   bookmarkAr: { fontSize: 15, fontFamily: FONTS.quran, textAlign: 'right', marginTop: 4 },
   bookmarkSurahAr: { fontSize: 16, fontFamily: FONTS.arabic, marginRight: 8 },
+  sectionLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 1, marginTop: 22, marginBottom: 4, marginHorizontal: 22, textTransform: 'uppercase' },
+  noteText: { fontSize: 13, lineHeight: 19, marginTop: 4 },
   topBar: {
     paddingHorizontal: 22,
     paddingTop: 56,

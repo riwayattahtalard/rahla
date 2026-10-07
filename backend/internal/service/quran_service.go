@@ -13,6 +13,8 @@ type QuranService interface {
 	GetJuzList() ([]domain.Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]domain.Bookmark, error)
+	GetNotes(userID string) ([]domain.AyahNote, error)
+	SetNote(userID string, surah, ayah int, note string) error
 	GetProgress(userID string) (*domain.QuranProgress, error)
 	UpdateProgress(p *domain.QuranProgress) error
 

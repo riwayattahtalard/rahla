@@ -1,6 +1,8 @@
 package http
 
 import (
+	"strings"
+
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
@@ -22,13 +24,15 @@ func NewQuranContentHandler(public fiber.Router, service service.QuranService) {
 	public.Get("/quran/juz/:number", handler.GetJuzContent)
 }
 
-// NewQuranHandler: bookmarks and reading progress (an account is needed).
+// NewQuranHandler: bookmarks, verse notes and reading progress (an account is needed).
 func NewQuranHandler(router fiber.Router, service service.QuranService) {
 	handler := &QuranHandler{service: service}
 
 	quran := router.Group("/quran")
 	quran.Post("/bookmark", handler.ToggleBookmark)
 	quran.Get("/bookmarks", handler.GetBookmarks)
+	quran.Get("/notes", handler.GetNotes)
+	quran.Put("/notes/:surah/:ayah", handler.SetNote)
 	quran.Get("/progress", handler.GetProgress)
 	quran.Post("/progress", handler.UpdateProgress)
 }
@@ -171,4 +175,39 @@ func (h *QuranHandler) GetBookmarks(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(bookmarks)
+}
+
+func (h *QuranHandler) GetNotes(c *fiber.Ctx) error {
+	userID, err := GetUserID(c)
+	if err != nil {
+		return apperror.Unauthorized("unauthorized")
+	}
+	notes, err := h.service.GetNotes(userID)
+	if err != nil {
+		return err
+	}
+	return c.JSON(notes)
+}
+
+// SetNote: PUT /quran/notes/:surah/:ayah {"note": "..."}; an empty note deletes it.
+func (h *QuranHandler) SetNote(c *fiber.Ctx) error {
+	userID, err := GetUserID(c)
+	if err != nil {
+		return apperror.Unauthorized("unauthorized")
+	}
+	surah, err1 := c.ParamsInt("surah")
+	ayah, err2 := c.ParamsInt("ayah")
+	if err1 != nil || err2 != nil {
+		return apperror.BadRequest("invalid verse")
+	}
+	payload := struct {
+		Note string `json:"note"`
+	}{}
+	if err := c.BodyParser(&payload); err != nil {
+		return apperror.BadRequest("invalid request body")
+	}
+	if err := h.service.SetNote(userID, surah, ayah, payload.Note); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"note": strings.TrimSpace(payload.Note)})
 }

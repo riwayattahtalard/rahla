@@ -186,6 +186,9 @@ export const api = {
   getJuzContent: (number, lang = 'en', reciterId = 1) => get(`/quran/juz/${number}?lang=${lang}&reciter_id=${reciterId}`, []),
   toggleBookmark: (type, id) => send('POST', '/quran/bookmark', { type, id }),
   getBookmarks: async () => (guest ? [] : get('/quran/bookmarks', [])),
+  // Personal notes on verses; an empty note deletes it.
+  getNotes: async () => (guest ? [] : get('/quran/notes', [])),
+  setNote: (surah, ayah, note) => send('PUT', `/quran/notes/${surah}/${ayah}`, { note }),
   getQuranProgress: async () => (guest
     ? JSON.parse((await SecureStore.getItemAsync(GUEST_PROGRESS).catch(() => null)) || 'null')
     : get('/quran/progress')),

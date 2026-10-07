@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 type Surah struct {
@@ -74,6 +75,26 @@ func ValidBookmark(entityType, entityID string) bool {
 	return false
 }
 
+// AyahNote is a personal note on a verse, with what the list shows.
+type AyahNote struct {
+	SurahNumber int       `json:"surah_number" db:"surah_number"`
+	AyahNumber  int       `json:"ayah_number" db:"ayah_number"`
+	Note        string    `json:"note" db:"note"`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
+	SurahNameEn string    `json:"surah_name_en" db:"name_en"`
+	SurahNameAr string    `json:"surah_name_ar" db:"name_ar"`
+	TextAr      string    `json:"text_ar" db:"text_ar"`
+}
+
+// MaxNoteLength is the longest note on a verse, in characters.
+const MaxNoteLength = 2000
+
+// CleanNote trims a note and checks its length; "" means delete the note.
+func CleanNote(note string) (string, bool) {
+	note = strings.TrimSpace(note)
+	return note, utf8.RuneCountInString(note) <= MaxNoteLength
+}
+
 type QuranProgress struct {
 	UserID        string `json:"user_id"`
 	SurahNumber   int    `json:"surah_number"`
@@ -97,6 +118,9 @@ type QuranRepository interface {
 	GetJuzList() ([]Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]Bookmark, error)
+	GetNotes(userID string) ([]AyahNote, error)
+	// SetNote saves (or with "" deletes) a note; false when the verse doesn't exist.
+	SetNote(userID string, surah, ayah int, note string) (bool, error)
 	GetProgress(userID string) (*QuranProgress, error)
 	UpdateProgress(p *QuranProgress) error
 	GetLanguageStats() ([]LanguageStat, error)

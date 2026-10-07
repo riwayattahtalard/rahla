@@ -176,6 +176,39 @@ func (r *quranRepository) GetBookmarks(userID string) ([]domain.Bookmark, error)
 	return bookmarks, err
 }
 
+// GetNotes lists the user's verse notes in Quran order, with the surah names and the verse text.
+func (r *quranRepository) GetNotes(userID string) ([]domain.AyahNote, error) {
+	notes := []domain.AyahNote{}
+	err := r.db.Select(&notes, `
+		SELECT n.surah_number, n.ayah_number, n.note, n.updated_at,
+		       s.name_en, s.name_ar, COALESCE(a.text_ar, '') AS text_ar
+		FROM ayah_notes n
+		JOIN surahs s ON s.number = n.surah_number
+		LEFT JOIN ayahs a ON a.surah_number = n.surah_number AND a.number_in_surah = n.ayah_number
+		WHERE n.user_id = $1
+		ORDER BY n.surah_number, n.ayah_number`, userID)
+	return notes, err
+}
+
+// SetNote saves a note ("" deletes it). Reports false when the verse doesn't exist.
+func (r *quranRepository) SetNote(userID string, surah, ayah int, note string) (bool, error) {
+	if note == "" {
+		_, err := r.db.Exec(`DELETE FROM ayah_notes WHERE user_id = $1 AND surah_number = $2 AND ayah_number = $3`, userID, surah, ayah)
+		return true, err
+	}
+	res, err := r.db.Exec(`
+		INSERT INTO ayah_notes (user_id, surah_number, ayah_number, note)
+		SELECT $1, $2, $3, $4
+		WHERE EXISTS (SELECT 1 FROM ayahs WHERE surah_number = $2 AND number_in_surah = $3)
+		ON CONFLICT (user_id, surah_number, ayah_number)
+		DO UPDATE SET note = EXCLUDED.note, updated_at = CURRENT_TIMESTAMP`, userID, surah, ayah, note)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
 func (r *quranRepository) CreateSurah(s *domain.Surah) error {
 	query := `INSERT INTO surahs (number, name_ar, name_en, revelation_type, ayahs_count) VALUES ($1, $2, $3, $4, $5)`
 	_, err := r.db.Exec(query, s.Number, s.NameAr, s.NameEn, s.RevelationType, s.AyahsCount)

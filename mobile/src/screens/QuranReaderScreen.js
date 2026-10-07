@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Alert, FlatList, Modal } from 'react-native';
+import { View, Text, StyleSheet, Alert, FlatList, Modal, Platform, ToastAndroid } from 'react-native';
 import Animated, { FadeInDown, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Touchable, Skeleton, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import * as Clipboard from 'expo-clipboard';
 import Svg, { Path } from 'react-native-svg';
 
 import { useAudio } from '../context/AudioContext';
@@ -20,6 +21,10 @@ import { useAuth } from '../context/AuthContext';
 import { askForAccount } from '../components/AccountGate';
 import { FONTS } from '../fonts';
 import WordSheet from '../components/WordSheet';
+import HifzSheet from '../components/HifzSheet';
+import NoteSheet from '../components/NoteSheet';
+import { buildRepeatPlan } from '../quran/repeat';
+import { useLatest } from '../utils/hooks';
 import { normalizeWord } from '../learn/alignment';
 import { resolveSurahAudioUrl, reciterOffset, playSegment } from '../learn/audio';
 import {
@@ -32,6 +37,8 @@ const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّ
 const SIZES_KEY = 'readerTextSizes';
 const DEFAULT_SIZES = { arabic: 26, translation: 16 };
 const SIZE_LIMITS = { arabic: [20, 44], translation: [13, 24] };
+// Play on with the next surah when one ends (kept on the phone).
+const AUTO_NEXT_KEY = 'quranAutoNext';
 
 export default function QuranReaderScreen({ T, navigation, route }) {
   const params = route.params || {};
@@ -41,7 +48,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const startAyah = params.startAyah ? Number(params.startAyah) : null;
   const startAudioPos = Number(params.startAudioPos) || 0;
 
-  const { playTrack, stopPlayback, togglePlayback, currentTrack, isPlaying, position, selectedReciter } = useAudio();
+  const { playTrack, stopPlayback, togglePlayback, currentTrack, isPlaying, position, selectedReciter, repeat, startRepeat, stopRepeat } = useAudio();
   const { lang: appLang, t } = useLanguage();
   const { isGuest, leaveGuest } = useAuth();
   const [verses, setVerses] = useState([]);
@@ -68,6 +75,18 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     });
   };
   const isRTL = selectedLanguage === 'ar' || selectedLanguage === 'ur';
+
+  // Listen & memorise: the sheet opens at a verse (index), or is closed (null).
+  const [hifzAt, setHifzAt] = useState(null);
+  const openHifz = useCallback((i) => setHifzAt(i), []);
+  const [autoNext, setAutoNext] = useState(false);
+  useEffect(() => {
+    SecureStore.getItemAsync(AUTO_NEXT_KEY).then((v) => setAutoNext(v === '1')).catch(() => {});
+  }, []);
+  const changeAutoNext = (on) => {
+    setAutoNext(on);
+    SecureStore.setItemAsync(AUTO_NEXT_KEY, on ? '1' : '0').catch(() => {});
+  };
 
   // Surah names (the list is cached): titles, juz dividers, audio labels.
   const [surahNames, setSurahNames] = useState({});
@@ -98,6 +117,17 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     return () => { alive = false; };
   }, []);
 
+  // Personal notes on verses ("2:255" → text), shown under the verse.
+  const [notes, setNotes] = useState(() => new Map());
+  const [noteTarget, setNoteTarget] = useState(null); // { key, surah, ayah, title, textAr, note }
+  useEffect(() => {
+    let alive = true;
+    api.getNotes().then((list) => {
+      if (alive) setNotes(new Map(list.map((x) => [ayahKey(x.surah_number, x.ayah_number), x.note])));
+    });
+    return () => { alive = false; };
+  }, []);
+
   // ── Recitation state ────────────────────────────────────────────────────
   // A Quran track's id is its surah number: only that surah's verses follow it
   // (a juz holds several surahs; another surah may be playing in the background).
@@ -107,6 +137,8 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const activeAyahIdx = isPlaying && playingHere ? activeVerseIndex(verses, playingSurah, position, offsetMs) : -1;
   const activeWord = activeAyahIdx >= 0 ? activeWordKey(verses[activeAyahIdx], position, offsetMs) : -1;
   const shownIdx = selectedIdx ?? activeAyahIdx;
+  // A memorisation repeat running on this surah's recitation.
+  const repeatHere = !!repeat && playingHere;
 
   // Latest values for listeners registered once.
   const live = useRef({});
@@ -295,19 +327,53 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const versesRef = useRef(verses);
   versesRef.current = verses;
 
-  /** Plays the surah file of `verse` from that verse (or from resumeMs). In a juz, continues with the next surah. */
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  // When a surah's recitation ends: the next surah of the juz, or, when the
+  // listener chose it, the next surah of the Quran (the reader follows it if open).
+  const afterSurah = useLatest((surah) => {
+    if (juz) {
+      const next = nextSurahStart(versesRef.current, surah);
+      if (next) playFrom(next);
+      return;
+    }
+    if (!autoNext || surah >= 114) return;
+    playFrom({ surah_number: surah + 1, number_in_surah: 1 });
+    if (mounted.current && surah === n) {
+      navigation.setParams({ n: surah + 1, title: undefined, startAyah: undefined, startSurah: undefined, startAudioPos: undefined });
+    }
+  });
+
+  /** Plays the surah file of `verse` from that verse (or from resumeMs). */
   const playFrom = useCallback(async (verse, { resumeMs } = {}) => {
     const surah = Number(verse?.surah_number) || n;
     setSelectedIdx(null);
     api.logEvent('play_audio', 'surah', String(surah), { reciter: selectedReciter?.name });
     const url = await resolveSurahAudioUrl(surah, selectedReciter);
     const start = resumeMs ?? startPositionFor(verse, reciterOffset(surah, selectedReciter));
-    const onFinish = juz ? () => {
-      const next = nextSurahStart(versesRef.current, surah);
-      if (next) playFrom(next);
-    } : undefined;
-    playTrack(url, surahLabel(surah), selectedReciter?.name || 'Mishary Alafasy', start, String(surah), { onFinish });
-  }, [n, juz, selectedReciter, playTrack, surahLabel]);
+    playTrack(url, surahLabel(surah), selectedReciter?.name || 'Mishary Alafasy', start, String(surah), { onFinish: () => afterSurah.current(surah) });
+  }, [n, selectedReciter, playTrack, surahLabel, afterSurah]);
+
+  /** Repeats verses fromIdx..toIdx (one surah) for memorising, see quran/repeat.js. */
+  const startHifz = useCallback(async ({ fromIdx, toIdx, each, times }) => {
+    setHifzAt(null);
+    const surah = Number(verses[fromIdx]?.surah_number) || n;
+    const passage = verses.slice(fromIdx, toIdx + 1)
+      .filter((v) => (Number(v.surah_number) || n) === surah)
+      .map((v) => ({ ...v, surah_number: surah }));
+    const plan = buildRepeatPlan(passage, { each, times }, reciterOffset(surah, selectedReciter));
+    if (!plan) { Alert.alert(t('error'), t('learn_no_audio')); return; }
+    setSelectedIdx(null);
+    api.logEvent('play_audio', 'surah', String(surah), { reciter: selectedReciter?.name });
+    try {
+      const url = await resolveSurahAudioUrl(surah, selectedReciter);
+      await playTrack(url, surahLabel(surah), selectedReciter?.name || 'Mishary Alafasy', Math.max(1, plan.segments[0].startMs), String(surah));
+      startRepeat(plan);
+    } catch (_e) {
+      Alert.alert(t('error'), t('learn_no_audio'));
+    }
+  }, [verses, n, selectedReciter, playTrack, startRepeat, surahLabel, t]);
 
   const resumed = useRef(false);
   const onPlayPress = () => {
@@ -362,6 +428,39 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     steps: ['read'],
   }), [navigation, n, surahNames, title]);
 
+  const openNote = useCallback((v) => {
+    if (isGuest) { askForAccount(t, leaveGuest); return; }
+    const surah = Number(v.surah_number) || n;
+    const key = ayahKey(surah, v.number_in_surah);
+    setNoteTarget({ key, surah, ayah: v.number_in_surah, title: `${surahNames[surah]?.en || title} · ${v.number_in_surah}`, textAr: v.text_ar, note: notes.get(key) || '' });
+  }, [isGuest, leaveGuest, t, n, surahNames, title, notes]);
+
+  const saveNote = async (text) => {
+    const { key, surah, ayah } = noteTarget;
+    try {
+      await api.setNote(surah, ayah, text);
+    } catch (e) {
+      Alert.alert(t('error'), e.message || t('note_failed'));
+      throw e;
+    }
+    setNotes((cur) => {
+      const next = new Map(cur);
+      if (text) next.set(key, text); else next.delete(key);
+      return next;
+    });
+  };
+
+  const copyVerse = useCallback(async (v) => {
+    const surah = Number(v.surah_number) || n;
+    const name = surahNames[surah]?.en || title;
+    const text = [v.text_ar, v.translation || v.text_en, `— ${name} ${surah}:${v.number_in_surah}`].filter(Boolean).join('\n\n');
+    await Clipboard.setStringAsync(text);
+    Haptics.selectionAsync().catch(() => {});
+    // Android 13+ confirms a copy itself.
+    if (Platform.OS === 'android') { if (Platform.Version < 33) ToastAndroid.show(t('verse_copied'), ToastAndroid.SHORT); }
+    else Alert.alert(t('verse_copied'));
+  }, [n, surahNames, title, t]);
+
   const share = useCallback((v) => navigation.navigate('ShareVerse', {
     ayah: { ...v, surah_number: Number(v.surah_number) || n, surah_name_en: surahNames[v.surah_number || n]?.en || title },
   }), [navigation, n, surahNames, title]);
@@ -378,6 +477,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       activeWord={i === activeAyahIdx ? activeWord : -1}
       isShown={i === shownIdx}
       isBookmarked={bookmarks.has(ayahKey(v.surah_number || n, v.number_in_surah))}
+      note={notes.get(ayahKey(v.surah_number || n, v.number_in_surah))}
       divider={juz && v.number_in_surah === 1 ? (surahNames[v.surah_number] || { en: `${t('surah')} ${v.surah_number}` }) : null}
       onSelect={toggleSelect}
       onWord={openWord}
@@ -385,10 +485,13 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       onPractice={practice}
       onBookmark={toggleBookmark}
       onPlayFrom={playFrom}
+      onRepeat={openHifz}
+      onNote={openNote}
+      onCopy={copyVerse}
       onShare={share}
     />
   ), [T, t, isRTL, sizes, activeAyahIdx, activeWord, shownIdx, bookmarks, n, juz, surahNames,
-    toggleSelect, openWord, handleShowTafsir, practice, toggleBookmark, playFrom, share]);
+    toggleSelect, openWord, handleShowTafsir, practice, toggleBookmark, playFrom, openHifz, openNote, copyVerse, share, notes]);
 
   // Header: surah title + Basmala (and the live isti'adha/Basmala while the
   // recitation intro plays). A juz shows its title; each surah inside gets a divider.
@@ -459,6 +562,9 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         <Touchable style={styles.iconBtn} onPress={() => setShowSizes(true)} accessibilityLabel={t('text_size')}>
           <Ionicons name="text" size={20} color={T.accent} />
         </Touchable>
+        <Touchable style={styles.iconBtn} onPress={() => openHifz(activeAyahIdx >= 0 ? activeAyahIdx : (selectedIdx ?? 0))} accessibilityLabel={t('hifz_title')}>
+          <Ionicons name="repeat" size={22} color={repeatHere ? T.accentDeep : T.accent} />
+        </Touchable>
         <View style={styles.titleArea}>
           <Text style={[styles.title, { color: T.ink }]}>{title}</Text>
           <Touchable onPress={() => setShowReciters(true)} accessibilityLabel={t('choose_reciter_a11y')}>
@@ -471,6 +577,24 @@ export default function QuranReaderScreen({ T, navigation, route }) {
           <Ionicons name={isPlaying && playingHere ? "pause-circle" : "play-circle-outline"} size={22} color={T.accent} />
         </Touchable>
       </View>
+
+      {repeatHere && (
+        <View style={[styles.repeatBar, { backgroundColor: T.accent + '1F', borderColor: T.accent + '55' }]}>
+          <Ionicons name="repeat" size={16} color={T.accentDeep} />
+          <Text style={[styles.repeatText, { color: T.ink }]} numberOfLines={1}>
+            {t('repeat_status', {
+              verse: repeat.plan.segments[repeat.cursor.seg].key,
+              n: repeat.cursor.count + 1,
+              each: repeat.plan.each,
+              round: repeat.cursor.round + 1,
+              times: repeat.plan.times || '∞',
+            })}
+          </Text>
+          <Touchable onPress={stopRepeat} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('repeat_stop')}>
+            <Ionicons name="close" size={18} color={T.ink} />
+          </Touchable>
+        </View>
+      )}
 
       <FlatList
         key={verses.length ? 'verses' : 'loading'}
@@ -513,6 +637,21 @@ export default function QuranReaderScreen({ T, navigation, route }) {
 
       <WordSheet target={wordTarget} T={T} onClose={() => setWordTarget(null)} />
 
+      <NoteSheet target={noteTarget} T={T} t={t} onClose={() => setNoteTarget(null)} onSave={saveNote} />
+
+      <HifzSheet
+        visible={hifzAt !== null}
+        onClose={() => setHifzAt(null)}
+        T={T}
+        t={t}
+        verses={verses}
+        startIdx={hifzAt}
+        juz={!!juz}
+        autoNext={autoNext}
+        onAutoNext={changeAutoNext}
+        onStart={startHifz}
+      />
+
       {/* Text size */}
       <Modal visible={showSizes} transparent animationType="fade" onRequestClose={() => setShowSizes(false)}>
         <Touchable activeOpacity={1} style={styles.sizeOverlay} onPress={() => setShowSizes(false)}>
@@ -549,8 +688,8 @@ export default function QuranReaderScreen({ T, navigation, route }) {
 // One verse. Memoised: while a recitation plays, only the recited verse (and
 // the one whose actions open) re-render, not the whole list.
 const VerseRow = React.memo(function VerseRow({
-  v, index, T, t, isRTL, sizes, isActive, activeWord, isShown, isBookmarked, divider,
-  onSelect, onWord, onTafsir, onPractice, onBookmark, onPlayFrom, onShare,
+  v, index, T, t, isRTL, sizes, isActive, activeWord, isShown, isBookmarked, note, divider,
+  onSelect, onWord, onTafsir, onPractice, onBookmark, onPlayFrom, onRepeat, onNote, onCopy, onShare,
 }) {
   const words = useMemo(() => (v.text_ar || '').split(/\s+/).filter(w => w.trim().length > 0), [v.text_ar]);
   return (
@@ -626,12 +765,22 @@ const VerseRow = React.memo(function VerseRow({
           {v.translation || v.text_en}
         </Text>
 
+        {!!note && (
+          <Touchable onPress={() => onNote(v)} style={[styles.noteBox, { backgroundColor: T.accent + '14', borderColor: T.accent + '40' }]} accessibilityRole="button" accessibilityLabel={t('edit_note')}>
+            <Ionicons name="create-outline" size={14} color={T.accentDeep} style={{ marginTop: 2 }} />
+            <Text style={[styles.noteText, { color: T.ink }]}>{note}</Text>
+          </Touchable>
+        )}
+
         {isShown && (
           <Animated.View entering={FadeInDown.duration(260)} style={styles.verseActions}>
             <ActionChip T={T} icon="sparkles" label={t('tafsir_caps')} onPress={() => onTafsir(v)} />
             <ActionChip T={T} icon={isBookmarked ? 'bookmark' : 'bookmark-outline'} label={isBookmarked ? t('bookmarked_caps') : t('bookmark_caps')} onPress={() => onBookmark(v)} />
             <ActionChip T={T} icon="play" label={t('play_from_here_caps')} onPress={() => onPlayFrom(v)} />
+            <ActionChip T={T} icon="repeat" label={t('repeat_caps')} onPress={() => onRepeat(index)} />
             <ActionChip T={T} icon="mic" label={t('practice_caps')} onPress={() => onPractice(v)} />
+            <ActionChip T={T} icon="create-outline" label={note ? t('edit_note_caps') : t('note_caps')} onPress={() => onNote(v)} />
+            <ActionChip T={T} icon="copy-outline" label={t('copy_caps')} onPress={() => onCopy(v)} muted />
             <ActionChip T={T} icon="share-outline" label={t('share_caps')} onPress={() => onShare(v)} muted />
           </Animated.View>
         )}
@@ -655,6 +804,28 @@ function ActionChip({ T, icon, label, onPress, muted }) {
 }
 
 const styles = StyleSheet.create({
+  noteBox: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 12,
+    marginLeft: 40,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  noteText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  repeatBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginHorizontal: 20,
+    marginBottom: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  repeatText: { flex: 1, fontSize: 13, fontWeight: '600' },
   topBar: {
     paddingTop: 54,
     paddingHorizontal: 20,

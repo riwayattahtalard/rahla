@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidBookmark(t *testing.T) {
 	for _, tc := range []struct {
@@ -21,5 +24,21 @@ func TestValidBookmark(t *testing.T) {
 		if got := ValidBookmark(tc.typ, tc.id); got != tc.ok {
 			t.Errorf("ValidBookmark(%q, %q) = %v, want %v", tc.typ, tc.id, got, tc.ok)
 		}
+	}
+}
+
+func TestCleanNote(t *testing.T) {
+	if got, ok := CleanNote("  keep this  \n"); got != "keep this" || !ok {
+		t.Errorf("CleanNote trims: got %q, %v", got, ok)
+	}
+	if got, ok := CleanNote("   "); got != "" || !ok {
+		t.Errorf("a blank note is a deletion: got %q, %v", got, ok)
+	}
+	long := strings.Repeat("ب", MaxNoteLength) // counted in characters, not bytes
+	if _, ok := CleanNote(long); !ok {
+		t.Error("a note of MaxNoteLength Arabic letters is accepted")
+	}
+	if _, ok := CleanNote(long + "x"); ok {
+		t.Error("a longer note is refused")
 	}
 }

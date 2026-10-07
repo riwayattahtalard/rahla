@@ -25,6 +25,7 @@ var exportQueries = map[string]string{
 	"activity":             `SELECT * FROM user_activity_logs WHERE user_id = $1 ORDER BY created_at`,
 	"badges":               `SELECT * FROM user_badges WHERE user_id = $1`,
 	"bookmarks":            `SELECT * FROM user_bookmarks WHERE user_id = $1`,
+	"ayah_notes":           `SELECT * FROM ayah_notes WHERE user_id = $1`,
 	"quran_progress":       `SELECT * FROM user_quran_progress WHERE user_id = $1`,
 	"daily_stats":          `SELECT * FROM user_daily_stats WHERE user_id = $1`,
 	"azkar_favorites":      `SELECT * FROM user_favorites WHERE user_id = $1`,
