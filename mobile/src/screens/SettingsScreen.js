@@ -406,6 +406,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               { label: t('prayer_times'), icon: 'time-outline', to: 'Prayer' },
               { label: t('qibla_compass'), icon: 'compass-outline', to: 'Qibla' },
               { label: t('names_title'), icon: 'sparkles-outline', to: 'Names' },
+              { label: t('zakat_title'), icon: 'calculator-outline', to: 'Zakat' },
               { label: t('saved_items'), icon: 'bookmark-outline', to: 'Saved' },
               { label: t('blocked_users'), icon: 'person-remove-outline', to: 'BlockedUsers' },
               { label: t('privacy_policy'), icon: 'shield-checkmark-outline', to: 'Privacy' },

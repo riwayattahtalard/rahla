@@ -28,6 +28,7 @@ import AzkarScreen from './src/screens/AzkarScreen';
 import DhikrReaderScreen from './src/screens/DhikrReaderScreen';
 import TasbihScreen from './src/screens/TasbihScreen';
 import NamesScreen from './src/screens/NamesScreen';
+import ZakatScreen from './src/screens/ZakatScreen';
 import QiblaScreen from './src/screens/QiblaScreen';
 import PrayerTimesScreen from './src/screens/PrayerTimesScreen';
 import FavoritesScreen from './src/screens/FavoritesScreen';
@@ -210,6 +211,7 @@ const ROOT_SCREENS = [
   ['DhikrReader', DhikrReaderScreen],
   ['Tasbih', TasbihScreen],
   ['Names', NamesScreen],
+  ['Zakat', ZakatScreen],
   ['Qibla', QiblaScreen],
   ['ARQibla', ARQiblaScreen],
   ['Mushaf', MushafScreen],

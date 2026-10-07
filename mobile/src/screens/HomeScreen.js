@@ -184,6 +184,7 @@ export default function HomeScreen({ T, navigation }) {
     { label: t('khatm'), icon: 'calendar', color: '#8D6E63', route: 'Khatm' },
     { label: t('mushaf'), icon: 'book-outline', color: '#5C6BC0', route: 'Mushaf' },
     { label: t('names_short'), icon: 'sparkles', color: '#C9A227', route: 'Names' },
+    { label: t('zakat_short'), icon: 'calculator', color: '#43A047', route: 'Zakat' },
     { label: t('calendar'), icon: 'moon-outline', color: '#26A69A', route: 'Calendar' },
     { label: t('alphabet'), icon: 'book', color: '#E91E63', route: 'Alphabet' },
     { label: t('garden'), icon: 'leaf', color: '#4CAF50', route: 'Garden' },
