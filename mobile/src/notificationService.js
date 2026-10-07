@@ -2,11 +2,14 @@ import * as Notifications from 'expo-notifications';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { streakReminderPlan } from './path/reminder';
-import { prayerSchedule } from './prayer/schedule';
+import { prayerSchedule, OBLIGATORY, DEFAULT_PRAYER_PREFS } from './prayer/schedule';
+import { getPlace, getPrayerSettings } from './prayer/settings';
 
-// Which reminders the user wants (chosen at sign-up, editable in Settings).
+// Which reminders the user wants (chosen at sign-up, editable in Settings):
+// azkar, the prayers (each one can be silenced), a reminder N minutes before,
+// Jumu'a and Al-Kahf on Friday.
 const PREFS_KEY = 'reminderPrefs';
-const DEFAULT_PREFS = { morning: true, evening: true, adhan: true };
+const DEFAULT_PREFS = { morning: true, evening: true, adhan: true, ...DEFAULT_PRAYER_PREFS };
 
 export async function getReminderPrefs() {
   try {
@@ -21,26 +24,34 @@ export async function saveReminderPrefs(prefs) {
   await SecureStore.setItemAsync(PREFS_KEY, JSON.stringify({ ...DEFAULT_PREFS, ...prefs }));
 }
 
+// [title, body, the reader's title when the reminder is tapped]
 const HABIT_COPY = {
-  en: { morning: ['Morning azkar ☀️', 'Start your day with the morning remembrance.'], evening: ['Evening azkar 🌙', 'Time for the evening remembrance.'] },
-  fr: { morning: ['Azkar du matin ☀️', 'Commencez la journée par les évocations du matin.'], evening: ['Azkar du soir 🌙', "C'est l'heure des évocations du soir."] },
-  ar: { morning: ['أذكار الصباح ☀️', 'ابدأ يومك بأذكار الصباح.'], evening: ['أذكار المساء 🌙', 'حان وقت أذكار المساء.'] },
+  en: { morning: ['Morning azkar ☀️', 'Start your day with the morning remembrance.', 'Morning'], evening: ['Evening azkar 🌙', 'Time for the evening remembrance.', 'Evening'] },
+  fr: { morning: ['Azkar du matin ☀️', 'Commencez la journée par les évocations du matin.', 'Matin'], evening: ['Azkar du soir 🌙', "C'est l'heure des évocations du soir.", 'Soir'] },
+  ar: { morning: ['أذكار الصباح ☀️', 'ابدأ يومك بأذكار الصباح.', 'أذكار الصباح'], evening: ['أذكار المساء 🌙', 'حان وقت أذكار المساء.', 'أذكار المساء'] },
 };
 const HABIT_TIMES = { morning: [6, 45], evening: [17, 30] };
 
+// One copy per kind of prayer reminder (see prayer/schedule.js).
 const ADHAN_COPY = {
   en: {
-    title: (name, ar) => `Time for ${name} (${ar})`,
-    body: (name) => `It is now time for ${name} prayer. Tap to open Rahla.`,
+    adhan: (p) => [`Time for ${p.en} (${p.ar})`, `It is now time for ${p.en} prayer. Tap to open Rahla.`],
+    before: (p) => [`${p.en} in ${p.minutes} min`, 'Get ready for the prayer.'],
+    jumuah: () => ["Jumu'ah today 🕌", 'In an hour. Ghusl, perfume, and go early.'],
+    kahf: () => ['Surat Al-Kahf 📖', "It's Friday: a light between the two Fridays. Tap to read it."],
   },
   fr: {
-    title: (name, ar) => `Heure de ${name} (${ar})`,
-    body: (name) => `C'est l'heure de la prière de ${name}. Appuyez pour ouvrir Rahla.`,
+    adhan: (p) => [`Heure de ${p.en} (${p.ar})`, `C'est l'heure de la prière de ${p.en}. Appuyez pour ouvrir Rahla.`],
+    before: (p) => [`${p.en} dans ${p.minutes} min`, 'Préparez-vous pour la prière.'],
+    jumuah: () => ["Jumu'a aujourd'hui 🕌", 'Dans une heure. Ghusl, parfum, et partez tôt.'],
+    kahf: () => ['Sourate Al-Kahf 📖', "C'est vendredi : une lumière entre les deux vendredis. Touchez pour la lire."],
   },
   ar: {
-    title: (name, ar) => `حان وقت صلاة ${ar}`,
-    body: (name) => `أقم الصلاة، حان وقت صلاة ${name}.`,
-  }
+    adhan: (p) => [`حان وقت صلاة ${p.ar}`, `أقم الصلاة، حان وقت صلاة ${p.ar}.`],
+    before: (p) => [`صلاة ${p.ar} بعد ${p.minutes} دقيقة`, 'استعدّ للصلاة.'],
+    jumuah: () => ['الجمعة اليوم 🕌', 'بعد ساعة. اغتسل وتطيّب وبكّر.'],
+    kahf: () => ['سورة الكهف 📖', 'إنها الجمعة: نورٌ ما بين الجمعتين. اضغط لقراءتها.'],
+  },
 };
 
 const CIRCLE_COPY = {
@@ -89,7 +100,8 @@ const PRAYER_CHANNEL = 'prayer-times';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
-    shouldShowAlert: true,
+    shouldShowBanner: true,
+    shouldShowList: true,
     shouldPlaySound: true,
     shouldSetBadge: true,
   }),
@@ -132,23 +144,37 @@ export const NotificationService = {
    */
   schedulePrayerNotifications: async (place, settings, lang = 'en') => {
     await NotificationService.cancelPrayerNotifications();
-    if (!place || !(await getReminderPrefs()).adhan) return;
+    const prefs = await getReminderPrefs();
+    if (!place || !(prefs.adhan || prefs.jumuah || prefs.kahf)) return;
     if (!(await Notifications.getPermissionsAsync()).granted) return;
 
     const copy = ADHAN_COPY[lang] || ADHAN_COPY.en;
-    for (const p of prayerSchedule(place, settings)) {
+    // Prayer reminders off: every prayer silenced (Friday's reminders have their own switches).
+    const prayers = prefs.adhan ? prefs.prayers : Object.fromEntries(OBLIGATORY.map((k) => [k, false]));
+    const plan = prayerSchedule(place, settings, new Date(), undefined, {
+      prayers, before: prefs.adhan ? prefs.before : 0, jumuah: prefs.jumuah, kahf: prefs.kahf,
+    });
+    for (const p of plan) {
+      const [title, body] = copy[p.kind](p);
       await Notifications.scheduleNotificationAsync({
         identifier: p.id,
         content: {
-          title: copy.title(p.en, p.ar),
-          body: copy.body(p.en),
+          title,
+          body,
           // No adhan recording is bundled yet: the system sound, never silent.
           sound: 'default',
-          data: { type: 'prayer', prayer: p.key },
+          data: { type: p.kind === 'adhan' ? 'prayer' : p.kind, prayer: p.key },
         },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: PRAYER_CHANNEL },
       }).catch(() => {});
     }
+  },
+
+  /** Rebuilds the prayer reminders for the saved place (after a change in Settings). */
+  refreshPrayerReminders: async (lang = 'en') => {
+    const place = await getPlace();
+    const settings = await getPrayerSettings(place);
+    await NotificationService.schedulePrayerNotifications(place, settings, lang);
   },
 
   cancelAll: async () => {
@@ -246,7 +272,7 @@ export const NotificationService = {
       const [hour, minute] = HABIT_TIMES[kind];
       await Notifications.scheduleNotificationAsync({
         identifier: id,
-        content: { title: copy[kind][0], body: copy[kind][1], data: { type: 'azkar', id: kind } },
+        content: { title: copy[kind][0], body: copy[kind][1], data: { type: 'azkar', id: kind, title: copy[kind][2] } },
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour, minute },
       });
     }

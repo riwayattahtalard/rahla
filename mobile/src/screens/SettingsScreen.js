@@ -4,6 +4,7 @@ import KeyboardAware from '../components/KeyboardAware';
 import LocationPicker, { coordsOf } from '../components/LocationPicker';
 import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
 import { placeFromCity, savePlace, getPlace } from '../prayer/settings';
+import { OBLIGATORY, BEFORE_CHOICES } from '../prayer/schedule';
 import { useAuth } from '../context/AuthContext';
 import { GuestInvite } from '../components/AccountGate';
 import Animated, { SlideInDown } from 'react-native-reanimated';
@@ -141,19 +142,16 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
   // Reminder preferences (adhan, morning/evening azkar).
   const [reminders, setReminders] = useState(null);
   useEffect(() => { getReminderPrefs().then(setReminders); }, []);
-  const toggleReminder = async (key) => {
-    const next = { ...reminders, [key]: !reminders[key] };
+  const updateReminders = async (patch) => {
+    const next = { ...reminders, ...patch };
     setReminders(next);
     await saveReminderPrefs(next);
     if (!(await NotificationService.requestPermissions())) return;
-    if (key === 'adhan') {
-      // Prayer reminders are rebuilt from today's times on the Home screen;
-      // turning them off cancels them right away.
-      if (!next.adhan) await NotificationService.cancelPrayerNotifications();
-    } else {
-      await NotificationService.scheduleHabitReminders(lang);
-    }
+    if ('morning' in patch || 'evening' in patch) await NotificationService.scheduleHabitReminders(lang);
+    else await NotificationService.refreshPrayerReminders(lang);
   };
+  const toggleReminder = (key) => updateReminders({ [key]: !reminders[key] });
+  const togglePrayer = (key) => updateReminders({ prayers: { ...reminders.prayers, [key]: reminders.prayers?.[key] === false } });
 
   // Account deletion (required by the App Store / Play Store).
   const [exporting, setExporting] = useState(false);
@@ -351,6 +349,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
             <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>
               {[
                 { key: 'adhan', label: t('adhan_reminders'), icon: 'notifications-outline' },
+                { key: 'jumuah', label: t('jumuah_reminder'), icon: 'people-outline' },
+                { key: 'kahf', label: t('kahf_reminder'), icon: 'book-outline' },
                 { key: 'morning', label: t('morning_azkar'), icon: 'sunny-outline' },
                 { key: 'evening', label: t('evening_azkar'), icon: 'moon-outline' },
               ].map((r, i) => (
@@ -365,6 +365,34 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
                 </View>
               ))}
             </View>
+            {reminders.adhan && (
+              <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, marginTop: 12, gap: 14 }]}>
+                <Text style={[styles.subLabel, { color: T.muted }]}>{t('which_prayers')}</Text>
+                <View style={styles.chipRow}>
+                  {OBLIGATORY.map((k) => {
+                    const on = reminders.prayers?.[k] !== false;
+                    return (
+                      <Touchable key={k} onPress={() => togglePrayer(k)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                        style={[styles.chip, { borderColor: on ? T.accent : T.hairlineStrong, backgroundColor: on ? T.accent + '22' : 'transparent' }]}>
+                        <Text style={[styles.chipText, { color: on ? T.accentDeep : T.muted }]}>{t(`prayer_${k}`)}</Text>
+                      </Touchable>
+                    );
+                  })}
+                </View>
+                <Text style={[styles.subLabel, { color: T.muted }]}>{t('remind_before')}</Text>
+                <View style={styles.chipRow}>
+                  {BEFORE_CHOICES.map((m) => {
+                    const on = (reminders.before || 0) === m;
+                    return (
+                      <Touchable key={m} onPress={() => updateReminders({ before: m })} accessibilityRole="button" accessibilityState={{ selected: on }}
+                        style={[styles.chip, { borderColor: on ? T.accent : T.hairlineStrong, backgroundColor: on ? T.accent + '22' : 'transparent' }]}>
+                        <Text style={[styles.chipText, { color: on ? T.accentDeep : T.muted }]}>{m ? t('sleep_min', { n: m }) : t('sleep_off')}</Text>
+                      </Touchable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
           </Reveal>
         )}
 
@@ -536,6 +564,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 16,
   },
+  subLabel: { fontSize: 12, fontWeight: '600' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
+  chipText: { fontSize: 13, fontWeight: '600' },
   profileAvatar: {
     width: 52,
     height: 52,

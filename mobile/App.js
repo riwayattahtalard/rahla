@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { THEMES } from './src/theme';
 import { useFonts } from 'expo-font';
 import { FONT_FILES } from './src/fonts';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import { useNotificationRouting } from './src/useNotificationRouting';
 import { initCrashReporting } from './src/crash';
 import './src/rtl';
 import SplashScreen from './src/screens/SplashScreen';
@@ -259,6 +260,9 @@ function NavigationRoot() {
   const { lang } = useLanguage();
   useWidgetSync(api, lang, isAuthed);
   const T = THEMES[themeKey];
+  // Tapped notifications open their screen (prayer times, Al-Kahf, azkar…).
+  const navigationRef = useNavigationContainerRef();
+  useNotificationRouting(navigationRef, !!introSeen && !loading && kidsReady && !activeKid && (isAuthed || isGuest));
 
   if (introSeen === null || loading || !kidsReady) {
     return <View style={{ flex: 1, backgroundColor: T.page }} />;
@@ -281,7 +285,7 @@ function NavigationRoot() {
   }
 
   return (
-    <NavigationContainer key={isAuthed || isGuest ? 'main' : `auth-${authStart}`}>
+    <NavigationContainer ref={navigationRef} key={isAuthed || isGuest ? 'main' : `auth-${authStart}`}>
       <Stack.Navigator screenOptions={stackOptions(T, { animation: 'fade' })} initialRouteName={isAuthed || isGuest ? 'MainApp' : authStart}>
         {!isAuthed && !isGuest ? (
           <>

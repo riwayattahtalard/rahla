@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { countryCodeOf, methodForCountry, madhabForCountry, resolveSettings } from '../methods.js';
 import { computePrayerTimes, DEFAULT_SETTINGS, DEFAULT_PLACE } from '../times.js';
-import { prayerSchedule, PRAYER_DAYS } from '../schedule.js';
+import { prayerSchedule, PRAYER_DAYS, PRAYER_DAYS_WITH_BEFORE } from '../schedule.js';
 
 const mins = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 
@@ -57,7 +57,7 @@ test('schedule: each day computed for its own date, past prayers skipped, ids un
   const paris = { latitude: 48.8566, longitude: 2.3522, country: 'France' };
   // 14:30 on the Saturday before the clocks go back (25 Oct 2026): Dhuhr (~13:45) is past.
   const now = new Date(2026, 9, 24, 14, 30);
-  const list = prayerSchedule(paris, { method: 'France' }, now);
+  const list = prayerSchedule(paris, { method: 'France' }, now, undefined, { jumuah: false, kahf: false });
   assert.equal(list.length, PRAYER_DAYS * 5 - 2); // today's Fajr and Dhuhr are past
   assert.ok(list.every((p) => p.at > now));
   assert.equal(new Set(list.map((p) => p.id)).size, list.length);
@@ -67,4 +67,41 @@ test('schedule: each day computed for its own date, past prayers skipped, ids un
   const sun = maghrib('prayer-maghrib-2026-10-25');
   const clock = (d) => d.getHours() * 60 + d.getMinutes();
   assert.ok(clock(sat) - clock(sun) > 55, `${sat.toTimeString()} → ${sun.toTimeString()}`);
+});
+
+test('schedule: a prayer can be silenced, and a reminder comes before each prayer', () => {
+  process.env.TZ = 'Africa/Tunis';
+  const tunis = { latitude: 36.8065, longitude: 10.1815, country: 'Tunisia' };
+  const now = new Date(2026, 9, 6, 0, 30); // a Tuesday, before Fajr
+  const list = prayerSchedule(tunis, {}, now, undefined, { prayers: { fajr: false }, before: 15, jumuah: false, kahf: false });
+  // Fewer days with reminders before: 4 prayers × (adhan + before) a day.
+  assert.equal(list.length, PRAYER_DAYS_WITH_BEFORE * 4 * 2);
+  assert.ok(!list.some((x) => x.key === 'fajr'));
+  const adhan = list.find((x) => x.id === 'prayer-asr-2026-10-06');
+  const early = list.find((x) => x.id === 'prayer-before-asr-2026-10-06');
+  assert.equal(adhan.at - early.at, 15 * 60000);
+  assert.equal(early.minutes, 15);
+  // In time order.
+  assert.ok(list.every((x, i) => i === 0 || list[i - 1].at <= x.at));
+});
+
+test("schedule: Friday brings Jumu'a an hour before Dhuhr and Al-Kahf in the morning", () => {
+  process.env.TZ = 'Africa/Tunis';
+  const tunis = { latitude: 36.8065, longitude: 10.1815, country: 'Tunisia' };
+  const now = new Date(2026, 9, 8, 22, 0); // Thursday evening
+  const list = prayerSchedule(tunis, {}, now, 2);
+  const friday = list.filter((x) => x.id.endsWith('2026-10-09'));
+  const jumuah = friday.find((x) => x.kind === 'jumuah');
+  const dhuhr = friday.find((x) => x.id === 'prayer-dhuhr-2026-10-09');
+  assert.equal(dhuhr.en, "Jumu'ah"); // Friday's Dhuhr is called Jumu'a
+  assert.equal(dhuhr.at - jumuah.at, 60 * 60000);
+  const kahf = friday.find((x) => x.kind === 'kahf');
+  assert.equal(kahf.at.getHours(), 10);
+  // Turned off: neither.
+  const off = prayerSchedule(tunis, {}, now, 2, { jumuah: false, kahf: false });
+  assert.ok(!off.some((x) => x.kind === 'jumuah' || x.kind === 'kahf'));
+  // Silencing Dhuhr keeps the Jumu'a reminder.
+  const noDhuhr = prayerSchedule(tunis, {}, now, 2, { prayers: { dhuhr: false } });
+  assert.ok(noDhuhr.some((x) => x.kind === 'jumuah'));
+  assert.ok(!noDhuhr.some((x) => x.kind === 'adhan' && x.key === 'dhuhr'));
 });
