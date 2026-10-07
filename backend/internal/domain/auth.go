@@ -21,11 +21,14 @@ type User struct {
 	ResetExpiry   *time.Time `json:"-" db:"reset_expiry"`
 	ResetAttempts int        `json:"-" db:"reset_attempts"`
 	TokenVersion  int        `json:"-" db:"token_version"`
-	City          string     `json:"city" db:"city"`
-	Country       string     `json:"country" db:"country"`
-	IsAdmin       bool       `json:"is_admin" db:"is_admin"`
-	CreatedAt     time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt     time.Time  `json:"updated_at" db:"updated_at"`
+	// EmailVerified: the user entered the code sent to the address (or signed
+	// in with a provider that verified it).
+	EmailVerified bool      `json:"email_verified" db:"email_verified"`
+	City          string    `json:"city" db:"city"`
+	Country       string    `json:"country" db:"country"`
+	IsAdmin       bool      `json:"is_admin" db:"is_admin"`
+	CreatedAt     time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // TokenResponse represents the JWT tokens sent to the client.
@@ -49,6 +52,16 @@ type AuthRepository interface {
 	// CompletePasswordReset sets the password if codeHash is still the pending
 	// code, clears it and revokes every session. Reports whether it applied.
 	CompletePasswordReset(ctx context.Context, id uuid.UUID, codeHash, passwordHash string) (bool, error)
+	// SetVerifyCode stores a new email verification code (hashed) unless the
+	// email is verified or a code was sent less than `cooldown` ago. Reports
+	// whether a new code was stored (and must be sent).
+	SetVerifyCode(ctx context.Context, id uuid.UUID, codeHash string, ttl, cooldown time.Duration) (bool, error)
+	// ClaimVerifyAttempt atomically uses one attempt on the pending code and
+	// returns its hash. NotFound when there is no valid code or no attempt left.
+	ClaimVerifyAttempt(ctx context.Context, id uuid.UUID, maxAttempts int) (string, error)
+	// CompleteEmailVerification marks the email verified if codeHash is still
+	// the pending code. Reports whether it applied.
+	CompleteEmailVerification(ctx context.Context, id uuid.UUID, codeHash string) (bool, error)
 	// RevokeSessions raises token_version: every issued token stops working.
 	RevokeSessions(ctx context.Context, id uuid.UUID) error
 	// Delete removes the user and everything they own. Circles they own pass

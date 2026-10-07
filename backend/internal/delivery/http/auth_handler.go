@@ -36,6 +36,51 @@ func NewAuthHandler(router fiber.Router, service service.AuthService, jwtSecret 
 	protected.Post("/location", handler.UpdateLocation)
 	protected.Delete("/account", perMinute(10), handler.DeleteAccount)
 	protected.Post("/sessions/revoke", perMinute(10), handler.RevokeSessions)
+	protected.Post("/email/send-code", perMinute(5), handler.SendEmailVerification)
+	protected.Post("/email/verify", perMinute(10), handler.VerifyEmail)
+}
+
+// SendEmailVerification: POST /auth/email/send-code (a new code, at most one a minute).
+func (h *AuthHandler) SendEmailVerification(c *fiber.Ctx) error {
+	userID, err := currentUserID(c)
+	if err != nil {
+		return err
+	}
+	if err := h.service.SendEmailVerification(c.Context(), userID); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"message": "if your email isn't verified yet, a code is on its way"})
+}
+
+// VerifyEmail: POST /auth/email/verify {"code": "123456"}.
+func (h *AuthHandler) VerifyEmail(c *fiber.Ctx) error {
+	userID, err := currentUserID(c)
+	if err != nil {
+		return err
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return apperror.BadRequest("invalid request body")
+	}
+	if err := h.service.VerifyEmail(c.Context(), userID, body.Code); err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"email_verified": true})
+}
+
+// currentUserID is the signed-in user, as a UUID.
+func currentUserID(c *fiber.Ctx) (uuid.UUID, error) {
+	idStr, err := GetUserID(c)
+	if err != nil {
+		return uuid.Nil, apperror.Unauthorized("unauthorized")
+	}
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		return uuid.Nil, apperror.Unauthorized("invalid user id")
+	}
+	return id, nil
 }
 
 type registerRequest struct {

@@ -17,6 +17,52 @@ type fakeAuthRepo struct {
 	domain.AuthRepository
 	users   map[uuid.UUID]*domain.User
 	deleted []uuid.UUID
+	verify  map[uuid.UUID]*fakeVerify
+}
+
+// fakeVerify is the pending email verification code of a user.
+type fakeVerify struct {
+	hash     string
+	expiry   time.Time
+	attempts int
+}
+
+func (f *fakeAuthRepo) Create(_ context.Context, u *domain.User) error {
+	f.users[u.ID] = u
+	return nil
+}
+
+func (f *fakeAuthRepo) SetVerifyCode(_ context.Context, id uuid.UUID, hash string, ttl, cooldown time.Duration) (bool, error) {
+	if f.users[id].EmailVerified {
+		return false, nil
+	}
+	if f.verify == nil {
+		f.verify = map[uuid.UUID]*fakeVerify{}
+	}
+	if v := f.verify[id]; v != nil && v.expiry.After(time.Now().Add(ttl-cooldown)) {
+		return false, nil
+	}
+	f.verify[id] = &fakeVerify{hash: hash, expiry: time.Now().Add(ttl)}
+	return true, nil
+}
+
+func (f *fakeAuthRepo) ClaimVerifyAttempt(_ context.Context, id uuid.UUID, max int) (string, error) {
+	v := f.verify[id]
+	if v == nil || time.Now().After(v.expiry) || v.attempts >= max {
+		return "", apperror.NotFound("no valid verification code")
+	}
+	v.attempts++
+	return v.hash, nil
+}
+
+func (f *fakeAuthRepo) CompleteEmailVerification(_ context.Context, id uuid.UUID, hash string) (bool, error) {
+	v := f.verify[id]
+	if v == nil || v.hash != hash {
+		return false, nil
+	}
+	delete(f.verify, id)
+	f.users[id].EmailVerified = true
+	return true, nil
 }
 
 func (f *fakeAuthRepo) GetByID(_ context.Context, id uuid.UUID) (*domain.User, error) {
@@ -69,6 +115,11 @@ func (f *fakeAuthRepo) RevokeSessions(_ context.Context, id uuid.UUID) error {
 type fakeMailer struct{ to, code string }
 
 func (m *fakeMailer) SendResetToken(to, code string) error {
+	m.to, m.code = to, code
+	return nil
+}
+
+func (m *fakeMailer) SendVerificationCode(to, code string) error {
 	m.to, m.code = to, code
 	return nil
 }
@@ -237,5 +288,78 @@ func TestRevokeSessions(t *testing.T) {
 	}
 	if _, err := svc.Refresh(context.Background(), refresh); status(err) != 401 {
 		t.Fatalf("revoked session must not refresh, got %v", err)
+	}
+}
+
+func TestEmailVerificationFlow(t *testing.T) {
+	repo := &fakeAuthRepo{users: map[uuid.UUID]*domain.User{}}
+	mail := &fakeMailer{}
+	svc := NewAuthService(repo, testJWT, mail).(*authService)
+	svc.background = func(f func()) { f() }
+	ctx := context.Background()
+
+	// Signing up sends the code.
+	if _, err := svc.Register(ctx, "Yusuf@Example.com", "long-password", "Yusuf"); err != nil {
+		t.Fatal(err)
+	}
+	var id uuid.UUID
+	for k := range repo.users {
+		id = k
+	}
+	if mail.to != "yusuf@example.com" || len(mail.code) != 6 {
+		t.Fatalf("the sign-up code goes to the address: to %q code %q", mail.to, mail.code)
+	}
+	if repo.verify[id].hash == mail.code || repo.verify[id].hash == svc.resetCodeHash(id, mail.code) {
+		t.Fatal("the code is stored as its own HMAC, never in clear nor as a reset code")
+	}
+	code := mail.code
+
+	// Asking again within a minute keeps the pending code.
+	mail.code = ""
+	if err := svc.SendEmailVerification(ctx, id); err != nil || mail.code != "" {
+		t.Fatalf("no second code within a minute (err %v, sent %q)", err, mail.code)
+	}
+
+	// A wrong code is refused.
+	if err := svc.VerifyEmail(ctx, id, "000000"); status(err) != 400 && code != "000000" {
+		t.Fatalf("wrong code: want 400, got %v", err)
+	}
+	if err := svc.VerifyEmail(ctx, id, " "+code+" "); err != nil {
+		t.Fatalf("verify: %v", err)
+	}
+	if !repo.users[id].EmailVerified {
+		t.Fatal("the email is verified")
+	}
+	if err := svc.VerifyEmail(ctx, id, code); status(err) != 400 {
+		t.Fatalf("a code works once, got %v", err)
+	}
+	mail.code = ""
+	if err := svc.SendEmailVerification(ctx, id); err != nil || mail.code != "" {
+		t.Fatalf("a verified email gets no code (err %v, sent %q)", err, mail.code)
+	}
+}
+
+func TestEmailVerificationAttemptsAreLimited(t *testing.T) {
+	repo, id := newAuthFixture(t)
+	mail := &fakeMailer{}
+	svc := NewAuthService(repo, testJWT, mail)
+	ctx := context.Background()
+	if err := svc.SendEmailVerification(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	wrong := 0
+	for i := 0; wrong < maxVerifyAttempts; i++ {
+		if guess := fmt.Sprintf("%06d", i); guess != mail.code {
+			if err := svc.VerifyEmail(ctx, id, guess); status(err) != 400 {
+				t.Fatalf("wrong code: want 400, got %v", err)
+			}
+			wrong++
+		}
+	}
+	if err := svc.VerifyEmail(ctx, id, mail.code); status(err) != 400 {
+		t.Fatalf("after %d wrong guesses the right code must fail too, got %v", maxVerifyAttempts, err)
+	}
+	if repo.users[id].EmailVerified {
+		t.Fatal("verified despite exhausted attempts")
 	}
 }

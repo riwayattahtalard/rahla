@@ -175,6 +175,9 @@ export const api = {
 
   // ── Profile ──
   getProfile: () => get('/auth/profile'),
+  // Email confirmation: a new code by email, then the code entered.
+  sendVerificationCode: () => send('POST', '/auth/email/send-code'),
+  verifyEmail: (code) => send('POST', '/auth/email/verify', { code }),
   // Returns { error } instead of throwing: the settings form shows it inline.
   updateLocation: (city, country) =>
     send('POST', '/auth/location', { city, country }).catch((e) => ({ error: e.message })),

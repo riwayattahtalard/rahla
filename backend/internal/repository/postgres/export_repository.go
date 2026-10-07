@@ -20,7 +20,7 @@ func NewExportRepository(db *sqlx.DB) domain.ExportRepository {
 // names are fixed here (never user input). Keep this list in sync with new
 // user tables: TestExportCoversUserTables fails otherwise.
 var exportQueries = map[string]string{
-	"profile": `SELECT id, email, full_name, avatar_url, provider, city, country, journey_public, created_at, updated_at
+	"profile": `SELECT id, email, email_verified_at, full_name, avatar_url, provider, city, country, journey_public, created_at, updated_at
 		FROM users WHERE id = $1`,
 	"activity":             `SELECT * FROM user_activity_logs WHERE user_id = $1 ORDER BY created_at`,
 	"badges":               `SELECT * FROM user_badges WHERE user_id = $1`,

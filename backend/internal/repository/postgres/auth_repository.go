@@ -25,7 +25,7 @@ func NewAuthRepository(db *sqlx.DB) domain.AuthRepository {
 const userColumns = `id, email, password_hash, full_name, provider,
 	COALESCE(provider_id, '') AS provider_id, reset_token, reset_expiry, reset_attempts,
 	token_version, COALESCE(city, '') AS city, COALESCE(country, '') AS country,
-	is_admin, created_at, updated_at`
+	is_admin, email_verified_at IS NOT NULL AS email_verified, created_at, updated_at`
 
 func (r *authRepository) Create(ctx context.Context, user *domain.User) error {
 	query := `
@@ -112,6 +112,47 @@ func (r *authRepository) CompletePasswordReset(ctx context.Context, id uuid.UUID
 		WHERE id = $2 AND reset_token = $3`, passwordHash, id, codeHash)
 	if err != nil {
 		return false, fmt.Errorf("complete password reset: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+func (r *authRepository) SetVerifyCode(ctx context.Context, id uuid.UUID, codeHash string, ttl, cooldown time.Duration) (bool, error) {
+	// The cooldown is checked in the same statement: two requests at once
+	// can't both send a code.
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE users SET verify_code = $1, verify_expiry = now() + $2 * interval '1 second', verify_attempts = 0
+		WHERE id = $3 AND email_verified_at IS NULL
+		  AND (verify_expiry IS NULL OR verify_expiry < now() + $4 * interval '1 second')`,
+		codeHash, ttl.Seconds(), id, (ttl - cooldown).Seconds())
+	if err != nil {
+		return false, fmt.Errorf("set verify code: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+func (r *authRepository) ClaimVerifyAttempt(ctx context.Context, id uuid.UUID, maxAttempts int) (string, error) {
+	var hash string
+	err := r.db.GetContext(ctx, &hash, `
+		UPDATE users SET verify_attempts = verify_attempts + 1
+		WHERE id = $1 AND verify_code IS NOT NULL AND verify_expiry > now() AND verify_attempts < $2
+		RETURNING verify_code`, id, maxAttempts)
+	if err == sql.ErrNoRows {
+		return "", apperror.NotFound("no valid verification code")
+	}
+	if err != nil {
+		return "", fmt.Errorf("claim verify attempt: %w", err)
+	}
+	return hash, nil
+}
+
+func (r *authRepository) CompleteEmailVerification(ctx context.Context, id uuid.UUID, codeHash string) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE users SET email_verified_at = now(), verify_code = NULL, verify_expiry = NULL, verify_attempts = 0, updated_at = now()
+		WHERE id = $1 AND verify_code = $2`, id, codeHash)
+	if err != nil {
+		return false, fmt.Errorf("complete email verification: %w", err)
 	}
 	n, err := res.RowsAffected()
 	return n == 1, err

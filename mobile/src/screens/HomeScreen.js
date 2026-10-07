@@ -4,6 +4,7 @@ import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, i
 import { LinearGradient } from 'expo-linear-gradient';
 import { Page } from '../theme';
 import { Touchable, Reveal, PressableScale, Pulse, ProgressBar, CountUp, Skeleton, Drift } from '../components/motion';
+import VerifyEmailCard from '../components/VerifyEmail';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
@@ -291,6 +292,13 @@ export default function HomeScreen({ T, navigation }) {
           </PressableScale>
           )}
         </Reveal>
+
+        {/* Address not confirmed yet: the code sent at sign-up */}
+        {user && user.email_verified === false && (
+          <Reveal index={3} style={[styles.heroWrapper, { marginTop: 12 }]}>
+            <VerifyEmailCard T={T} t={t} email={user.email} onVerified={() => setUser({ ...user, email_verified: true })} />
+          </Reveal>
+        )}
 
         {/* Learn Quran entry */}
         <Reveal index={3} style={[styles.heroWrapper, { marginTop: 12 }]}>

@@ -21,16 +21,19 @@ import (
 
 type EmailService interface {
 	SendResetToken(to string, token string) error
+	SendVerificationCode(to string, code string) error
 }
 
 type authService struct {
 	repo      domain.AuthRepository
 	jwtConfig authutil.JWTConfig
 	emailSvc  EmailService
+	// background runs work that must not hold the request (tests run it inline).
+	background func(func())
 }
 
 func NewAuthService(repo domain.AuthRepository, jwtConfig authutil.JWTConfig, emailSvc EmailService) service.AuthService {
-	return &authService{repo: repo, jwtConfig: jwtConfig, emailSvc: emailSvc}
+	return &authService{repo: repo, jwtConfig: jwtConfig, emailSvc: emailSvc, background: func(f func()) { go f() }}
 }
 
 const (
@@ -40,6 +43,12 @@ const (
 	// One new code per minute and per account: asking again sooner keeps the
 	// pending one (each code would otherwise bring 5 more guesses).
 	resetCodeCooldown = time.Minute
+
+	// Email verification: the code waits a day (the email may be read later),
+	// same attempts and cooldown as a reset code.
+	verifyCodeTTL      = 24 * time.Hour
+	maxVerifyAttempts  = 5
+	verifyCodeCooldown = time.Minute
 )
 
 // dummyHash is compared against when the email is unknown, so a failed login
@@ -55,6 +64,21 @@ func (a *authService) resetCodeHash(userID uuid.UUID, code string) string {
 	mac := hmac.New(sha256.New, []byte(a.jwtConfig.Secret))
 	mac.Write([]byte(userID.String() + ":" + code))
 	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// verifyCodeHash is the same kind of HMAC for an email verification code,
+// kept apart from reset codes so one can never stand for the other.
+func (a *authService) verifyCodeHash(userID uuid.UUID, code string) string {
+	return a.resetCodeHash(userID, "verify:"+code)
+}
+
+// newCode is a random 6-digit code.
+func newCode() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
 func (a *authService) tokensFor(user *domain.User) (*domain.TokenResponse, error) {
@@ -94,7 +118,64 @@ func (a *authService) Register(ctx context.Context, email, password, fullName st
 		logger.Error().Err(err).Msg("register: failed to create user")
 		return nil, apperror.Internal("failed to create account")
 	}
+	// The confirmation code goes out without delaying the sign-up; the app can
+	// ask for another one.
+	a.background(func() {
+		if err := a.SendEmailVerification(context.Background(), user.ID); err != nil {
+			logger.Error().Err(err).Msg("register: verification email not sent")
+		}
+	})
 	return a.tokensFor(user)
+}
+
+func (a *authService) SendEmailVerification(ctx context.Context, userID uuid.UUID) error {
+	user, err := a.repo.GetByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if user.EmailVerified {
+		return nil
+	}
+	code, err := newCode()
+	if err != nil {
+		return apperror.Internal("failed to generate code")
+	}
+	stored, err := a.repo.SetVerifyCode(ctx, userID, a.verifyCodeHash(userID, code), verifyCodeTTL, verifyCodeCooldown)
+	if err != nil {
+		logger.Error().Err(err).Msg("failed to save verification code")
+		return apperror.Internal("failed to send the code")
+	}
+	if !stored { // verified meanwhile, or a code sent less than a minute ago
+		return nil
+	}
+	if err := a.emailSvc.SendVerificationCode(user.Email, code); err != nil {
+		logger.Error().Err(err).Msg("verification email delivery failed")
+		return apperror.Internal("failed to send the code")
+	}
+	return nil
+}
+
+func (a *authService) VerifyEmail(ctx context.Context, userID uuid.UUID, code string) error {
+	invalid := apperror.BadRequest("invalid or expired code")
+	stored, err := a.repo.ClaimVerifyAttempt(ctx, userID, maxVerifyAttempts)
+	if err != nil {
+		if _, ok := apperror.As(err); ok {
+			return invalid
+		}
+		return err
+	}
+	if !hmac.Equal([]byte(stored), []byte(a.verifyCodeHash(userID, strings.TrimSpace(code)))) {
+		return invalid
+	}
+	ok, err := a.repo.CompleteEmailVerification(ctx, userID, stored)
+	if err != nil {
+		logger.Error().Err(err).Msg("failed to mark the email verified")
+		return apperror.Internal("failed to verify the email")
+	}
+	if !ok {
+		return invalid
+	}
+	return nil
 }
 
 func (a *authService) Login(ctx context.Context, email, password string) (*domain.TokenResponse, error) {
@@ -125,12 +206,11 @@ func (a *authService) RequestPasswordReset(ctx context.Context, email string) er
 		return nil
 	}
 
-	n, err := rand.Int(rand.Reader, big.NewInt(1000000))
+	code, err := newCode()
 	if err != nil {
 		logger.Error().Err(err).Msg("failed to generate secure token")
 		return apperror.Internal("failed to generate reset token")
 	}
-	code := fmt.Sprintf("%06d", n.Int64())
 
 	if err := a.repo.SetResetCode(ctx, user.ID, a.resetCodeHash(user.ID, code), time.Now().Add(resetCodeTTL)); err != nil {
 		logger.Error().Err(err).Msg("failed to save reset token")
