@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, Cell } from 'recharts';
-import { Flame, Users, Target, Gift, Baby, Star, TrendingDown, RefreshCw } from 'lucide-react';
+import { Flame, Users, Target, Gift, Baby, Star, TrendingDown, RefreshCw, Repeat } from 'lucide-react';
 import api from '../api';
 
 // Path & kids analytics: engagement, streaks, leagues, where learners stop,
@@ -13,6 +13,9 @@ const UNIT_LABELS = {
 };
 const tooltip = { backgroundColor: '#111827', border: '1px solid #ffffff10', borderRadius: '12px' };
 const pct = (n, d) => (d ? Math.round((n / d) * 100) : 0);
+const rate = (r) => (r === null || r === undefined ? '–' : `${Math.round(r * 100)}%`);
+// A cohort's day N: "40% (4/10)", or "–" while that day isn't over for anyone.
+const cell = (back, eligible) => (eligible ? `${pct(back, eligible)}% (${back}/${eligible})` : '–');
 
 function Stat({ icon: Icon, label, value, sub }) {
   return (
@@ -81,6 +84,40 @@ export default function Insights() {
         <Stat icon={Target} label="Goal met today" value={e.goal_met_today} sub={`${pct(e.goal_met_today, e.active_today)}% of today's ${e.active_today} active`} />
         <Stat icon={Flame} label="Average streak" value={`${e.avg_streak.toFixed(1)} d`} sub="among learners with a streak" />
         <Stat icon={Gift} label="Quests claimed" value={e.quests_claimed_7d} sub="last 7 days" />
+      </div>
+
+      {/* Retention */}
+      <div className="glass-card">
+        <h3 className="font-bold text-lg mb-1 flex items-center gap-2"><Repeat size={18} className="text-accent" />Retention</h3>
+        <p className="text-sm text-muted-foreground mb-6">Of the people who signed up, how many opened the app again 1, 7 and 30 days later (UTC days, last 10 weeks of sign-ups). A day counts once it is over.</p>
+        <div className="grid grid-cols-3 gap-4 mb-6">
+          <Stat icon={Repeat} label="Day 1" value={rate(data.retention?.d1)} sub="back the next day" />
+          <Stat icon={Repeat} label="Day 7" value={rate(data.retention?.d7)} sub="back a week later" />
+          <Stat icon={Repeat} label="Day 30" value={rate(data.retention?.d30)} sub="back a month later" />
+        </div>
+        {(data.retention?.cohorts || []).length === 0 ? (
+          <p className="text-sm text-muted-foreground">No sign-ups in the last 10 weeks.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-muted-foreground">
+                <th className="py-2 font-medium">Week of</th><th className="font-medium">Sign-ups</th>
+                <th className="font-medium">Day 1</th><th className="font-medium">Day 7</th><th className="font-medium">Day 30</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.retention.cohorts.map(c => (
+                <tr key={c.week} className="border-t border-white/5">
+                  <td className="py-2">{c.week}</td>
+                  <td>{c.signups}</td>
+                  <td>{cell(c.d1, c.d1_eligible)}</td>
+                  <td>{cell(c.d7, c.d7_eligible)}</td>
+                  <td>{cell(c.d30, c.d30_eligible)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
 
       <div className="glass-card">

@@ -37,6 +37,28 @@ func (r *insightsRepository) Insights(now time.Time) (*domain.Insights, error) {
 				  COALESCE((SELECT AVG(current_streak)::float8 FROM user_progress WHERE current_streak > 0), 0) AS avg_streak,
 				  (SELECT COUNT(*) FROM quest_claims WHERE day >= $2) AS quests_claimed_7d`, today, weekAgo)
 		}},
+		{"retention", func() error {
+			in.Retention.Cohorts = []domain.RetentionCohort{}
+			// Active on a day: any recorded activity or XP that day.
+			return r.db.Select(&in.Retention.Cohorts, `
+				WITH cohort AS (
+				  SELECT id, created_at::date AS d0, date_trunc('week', created_at)::date AS week
+				  FROM users WHERE created_at >= date_trunc('week', $1::date) - INTERVAL '9 weeks'
+				),
+				active AS (
+				  SELECT user_id, created_at::date AS d FROM user_activity_logs WHERE user_id IN (SELECT id FROM cohort)
+				  UNION
+				  SELECT user_id, day AS d FROM xp_daily WHERE user_id IN (SELECT id FROM cohort)
+				)
+				SELECT TO_CHAR(c.week, 'YYYY-MM-DD') AS week, COUNT(*)::int AS signups,
+				  COUNT(*) FILTER (WHERE c.d0 + 1 < $1::date)::int AS d1_eligible,
+				  COUNT(*) FILTER (WHERE c.d0 + 1 < $1::date AND EXISTS (SELECT 1 FROM active a WHERE a.user_id = c.id AND a.d = c.d0 + 1))::int AS d1,
+				  COUNT(*) FILTER (WHERE c.d0 + 7 < $1::date)::int AS d7_eligible,
+				  COUNT(*) FILTER (WHERE c.d0 + 7 < $1::date AND EXISTS (SELECT 1 FROM active a WHERE a.user_id = c.id AND a.d = c.d0 + 7))::int AS d7,
+				  COUNT(*) FILTER (WHERE c.d0 + 30 < $1::date)::int AS d30_eligible,
+				  COUNT(*) FILTER (WHERE c.d0 + 30 < $1::date AND EXISTS (SELECT 1 FROM active a WHERE a.user_id = c.id AND a.d = c.d0 + 30))::int AS d30
+				FROM cohort c GROUP BY c.week ORDER BY c.week`, today)
+		}},
 		{"xp by day", func() error {
 			in.XPByDay = []domain.DayValue{}
 			return r.db.Select(&in.XPByDay, `

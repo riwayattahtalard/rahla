@@ -27,6 +27,7 @@ func (s *insightsService) Insights() (*domain.Insights, error) {
 		return nil, err
 	}
 	in.Kids.ByUnit = kidsByUnit(s.units, counts)
+	in.Retention.D1, in.Retention.D7, in.Retention.D30 = domain.RetentionRates(in.Retention.Cohorts)
 	return in, nil
 }
 

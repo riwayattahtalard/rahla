@@ -26,7 +26,49 @@ type Insights struct {
 		AvgStars      float64     `json:"avg_stars" db:"avg_stars"`
 		ByUnit        []BandCount `json:"by_unit"` // children who finished each Qaida unit
 	} `json:"kids"`
+	Retention   Retention `json:"retention"`
 	GeneratedAt time.Time `json:"generated_at"`
+}
+
+// Retention: of the people who signed up, how many came back 1, 7 and 30
+// days later (any activity that day, UTC days). Weekly cohorts; a day counts
+// only once it is over.
+type Retention struct {
+	Cohorts []RetentionCohort `json:"cohorts"`
+	// Over all cohorts shown: back on day N / signed up long enough ago. Nil
+	// while nobody signed up long enough ago.
+	D1  *float64 `json:"d1"`
+	D7  *float64 `json:"d7"`
+	D30 *float64 `json:"d30"`
+}
+
+type RetentionCohort struct {
+	Week        string `json:"week" db:"week"` // Monday of the sign-up week
+	Signups     int    `json:"signups" db:"signups"`
+	D1Eligible  int    `json:"d1_eligible" db:"d1_eligible"`
+	D1          int    `json:"d1" db:"d1"`
+	D7Eligible  int    `json:"d7_eligible" db:"d7_eligible"`
+	D7          int    `json:"d7" db:"d7"`
+	D30Eligible int    `json:"d30_eligible" db:"d30_eligible"`
+	D30         int    `json:"d30" db:"d30"`
+}
+
+// RetentionRates totals the cohorts: returning / eligible for each day.
+func RetentionRates(cohorts []RetentionCohort) (d1, d7, d30 *float64) {
+	rate := func(back, eligible int) *float64 {
+		if eligible == 0 {
+			return nil
+		}
+		r := float64(back) / float64(eligible)
+		return &r
+	}
+	var b1, e1, b7, e7, b30, e30 int
+	for _, c := range cohorts {
+		b1, e1 = b1+c.D1, e1+c.D1Eligible
+		b7, e7 = b7+c.D7, e7+c.D7Eligible
+		b30, e30 = b30+c.D30, e30+c.D30Eligible
+	}
+	return rate(b1, e1), rate(b7, e7), rate(b30, e30)
 }
 
 type DayValue struct {

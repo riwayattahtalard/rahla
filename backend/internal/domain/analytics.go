@@ -26,6 +26,7 @@ var ClientEventTypes = map[string]bool{
 	"complete_audio":  true,
 	"view_adhkar":     true,
 	"complete_adhkar": true, // reached the end of a dhikr list (stats only)
+	"app_open":        true, // the app opened, once a day (retention only)
 }
 
 // Bounds on what a client event may carry.

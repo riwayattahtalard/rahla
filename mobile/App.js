@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
@@ -16,6 +16,7 @@ import { FONT_FILES } from './src/fonts';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import { useNotificationRouting } from './src/useNotificationRouting';
 import { noteAppOpened } from './src/review';
+import { logAppOpenOnce } from './src/appOpen';
 import { initCrashReporting } from './src/crash';
 import './src/rtl';
 import SplashScreen from './src/screens/SplashScreen';
@@ -267,6 +268,13 @@ function NavigationRoot() {
   const { activeKid, ready: kidsReady } = useKidsMode();
   const { lang } = useLanguage();
   useWidgetSync(api, lang, isAuthed);
+  // Signed in: "the app was opened today", once a day (retention stats).
+  useEffect(() => {
+    if (!isAuthed) return undefined;
+    logAppOpenOnce();
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') logAppOpenOnce(); });
+    return () => sub.remove();
+  }, [isAuthed]);
   const T = THEMES[themeKey];
   // Tapped notifications open their screen (prayer times, Al-Kahf, azkar…).
   const navigationRef = useNavigationContainerRef();

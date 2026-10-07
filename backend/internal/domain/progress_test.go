@@ -175,3 +175,19 @@ func TestJustReached(t *testing.T) {
 		}
 	}
 }
+
+func TestRetentionRates(t *testing.T) {
+	d1, d7, d30 := RetentionRates([]RetentionCohort{
+		{Signups: 10, D1Eligible: 10, D1: 4, D7Eligible: 10, D7: 2, D30Eligible: 0},
+		{Signups: 6, D1Eligible: 5, D1: 1, D7Eligible: 0},
+	})
+	if d1 == nil || *d1 != 5.0/15 {
+		t.Fatalf("d1 = %v, want 5/15 (the cohort counts only users whose day 1 is over)", d1)
+	}
+	if d7 == nil || *d7 != 0.2 {
+		t.Fatalf("d7 = %v, want 0.2", d7)
+	}
+	if d30 != nil {
+		t.Fatalf("d30 = %v, want nil: nobody signed up 30 days ago", *d30)
+	}
+}
