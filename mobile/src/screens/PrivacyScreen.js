@@ -9,7 +9,7 @@ import { FONTS } from '../fonts';
 // ⚠️ Fill in before publishing: the address users write to about their data.
 // The stores require a reachable contact in the privacy policy.
 export const PRIVACY_CONTACT = '';
-const LAST_UPDATED = '2026-09-27';
+const LAST_UPDATED = '2026-10-08';
 
 // Plain description of what the app actually does with data. Keep it in sync
 // with the code when features change (new permissions, new third parties).
@@ -18,13 +18,14 @@ const POLICY = {
     title: 'Privacy policy',
     intro: 'Rahla is an app for reading, listening to and learning the Quran. This page explains which data it uses, why, and how to delete it.',
     sections: [
-      ['Your account', 'Email address, name and password (stored only as a secure hash). Used to sign you in and to send password-reset emails through our email provider (Mailtrap).'],
-      ['Your practice', 'Reading progress, bookmarks, favourites, dhikr counts, streaks, goals, habits, and your Quran recitation results (score per word and the text recognised). Used to show your progress, schedule reviews and power the Path (XP, streak, quests, leagues), the Garden and Circles.'],
+      ['Your account', 'Email address, name and password (stored only as a secure hash). Used to sign you in and to send you a code to confirm your address or reset your password, through our email provider (Mailtrap).'],
+      ['Your practice', 'Reading progress, bookmarks, your notes on verses, favourites, dhikr counts, streaks, goals, habits, and your Quran recitation results (score per word and the text recognised), and the days you open the app. Used to show your progress, schedule reviews and power the Path (XP, streak, quests, leagues), the Garden and Circles, and to know how many people come back to the app.'],
       ['Microphone', 'Only while you press the microphone in a learning exercise. Your recitation is turned into text by our own speech-recognition server (a Quran model we host ourselves) or, when it is unavailable, by your phone\'s speech service (Google or Apple), which may process audio under its own privacy policy. On our server the recording is transcribed in memory and discarded at once: it is never stored or listened to. Only the recognised text and its score are saved.'],
       ['Location', 'Your location is used on the device only: prayer times and the Qibla direction are calculated on your phone, and your coordinates are never sent to our server. The city and country shown in your profile are saved to your account. The "Ummah Pulse" shares your country anonymously.'],
       ['Camera', 'Used only for the AR Qibla view, on the device. No image is recorded or sent.'],
       ['Circles', 'If you join a circle, its members can see your name, your activity in the circle and your reflections. Members can report a reflection: we keep who reported it, when and why, so our team can review it and delete content that breaks the community rules. If you block someone, we keep that list to hide their reflections and activity from you.'],
       ['Notifications', 'Prayer and review reminders are scheduled locally on your phone.'],
+      ['On your phone only', 'The figures you enter in the zakat calculator, your reminder and playback settings (speed, sleep timer) stay on your phone and are never sent to our server.'],
       ['Error reports', 'When the app hits an error, it sends our own server the error message, where it happened in the code, the app version and your phone\'s system version — linked to your account if you are signed in — so we can fix it. No screenshots, no personal content.'],
       ['What we don\'t do', 'No advertising, no selling or sharing of data with advertisers, no third-party tracking.'],
       ['Children (kids mode)', 'Children have no account. A parent can create up to six child profiles on their own account: a first name, an animal avatar and the child\'s Qaida lessons and stars. Nothing else is asked of the child, the kids area has no social feature, and leaving it requires the parent gate. The profiles are deleted with the parent\'s account, or one by one from the Kids space.'],
@@ -38,13 +39,14 @@ const POLICY = {
     title: 'Politique de confidentialité',
     intro: 'Rahla est une application pour lire, écouter et apprendre le Coran. Cette page explique quelles données elle utilise, pourquoi, et comment les supprimer.',
     sections: [
-      ['Votre compte', 'Adresse e-mail, nom et mot de passe (conservé uniquement sous forme de hachage sécurisé). Utilisés pour vous connecter et pour envoyer les e-mails de réinitialisation du mot de passe via notre prestataire d\'e-mail (Mailtrap).'],
-      ['Votre pratique', 'Progression de lecture, signets, favoris, compteurs de dhikr, séries, objectifs, habitudes, et résultats de vos récitations du Coran (score par mot et texte reconnu). Utilisés pour afficher votre progression, planifier les révisions et faire fonctionner le Chemin (XP, série, quêtes, ligues), le Jardin et les Cercles.'],
+      ['Votre compte', 'Adresse e-mail, nom et mot de passe (conservé uniquement sous forme de hachage sécurisé). Utilisés pour vous connecter et pour vous envoyer un code de confirmation de votre adresse ou de réinitialisation du mot de passe, via notre prestataire d\'e-mail (Mailtrap).'],
+      ['Votre pratique', 'Progression de lecture, signets, vos notes sur les versets, favoris, compteurs de dhikr, séries, objectifs, habitudes, résultats de vos récitations du Coran (score par mot et texte reconnu), et les jours où vous ouvrez l\'application. Utilisés pour afficher votre progression, planifier les révisions, faire fonctionner le Chemin (XP, série, quêtes, ligues), le Jardin et les Cercles, et savoir combien de personnes reviennent dans l\'application.'],
       ['Micro', 'Uniquement quand vous appuyez sur le micro dans un exercice. Votre récitation est transformée en texte par notre propre serveur de reconnaissance vocale (un modèle coranique que nous hébergeons nous-mêmes) ou, s\'il est indisponible, par le service vocal de votre téléphone (Google ou Apple), qui peut traiter l\'audio selon sa propre politique de confidentialité. Sur notre serveur, l\'enregistrement est transcrit en mémoire puis effacé aussitôt : il n\'est jamais conservé ni écouté. Seuls le texte reconnu et son score sont conservés.'],
       ['Localisation', 'Votre position est utilisée uniquement sur le téléphone : les horaires de prière et la direction de la Qibla y sont calculés, et vos coordonnées ne sont jamais envoyées à notre serveur. La ville et le pays de votre profil sont enregistrés dans votre compte. Le « Pouls de l\'Oumma » partage votre pays de façon anonyme.'],
       ['Caméra', 'Utilisée uniquement pour la Qibla en réalité augmentée, sur le téléphone. Aucune image n\'est enregistrée ni envoyée.'],
       ['Cercles', 'Si vous rejoignez un cercle, ses membres voient votre nom, votre activité dans le cercle et vos réflexions. Les membres peuvent signaler une réflexion : nous conservons qui l\'a signalée, quand et pourquoi, afin que notre équipe l\'examine et supprime les contenus contraires aux règles de la communauté. Si vous bloquez quelqu\'un, nous conservons cette liste pour vous masquer ses réflexions et son activité.'],
       ['Notifications', 'Les rappels de prière et de révision sont programmés localement sur votre téléphone.'],
+      ['Seulement sur votre téléphone', 'Les montants saisis dans le calcul de la zakat, vos réglages de rappels et de lecture (vitesse, minuterie) restent sur votre téléphone et ne sont jamais envoyés à notre serveur.'],
       ['Rapports d\'erreur', 'Quand l\'application rencontre une erreur, elle envoie à notre propre serveur le message d\'erreur, l\'endroit du code concerné, la version de l\'app et celle du système du téléphone — liés à votre compte si vous êtes connecté — pour que nous puissions la corriger. Aucune capture d\'écran, aucun contenu personnel.'],
       ['Ce que nous ne faisons pas', 'Pas de publicité, pas de vente ni de partage de données avec des annonceurs, pas de pistage par des tiers.'],
       ['Enfants (mode enfant)', 'Les enfants n\'ont pas de compte. Un parent peut créer jusqu\'à six profils sur son propre compte : un prénom, un avatar animal, et les leçons et étoiles de la Qaida de l\'enfant. Rien d\'autre n\'est demandé à l\'enfant, l\'espace enfants n\'a aucune fonction sociale et on n\'en sort qu\'avec la question des parents. Les profils sont supprimés avec le compte du parent, ou un par un depuis l\'Espace enfants.'],
@@ -58,13 +60,14 @@ const POLICY = {
     title: 'سياسة الخصوصية',
     intro: 'رحلة تطبيق لقراءة القرآن والاستماع إليه وتعلّمه. توضّح هذه الصفحة البيانات التي يستخدمها، ولماذا، وكيف تحذفها.',
     sections: [
-      ['حسابك', 'البريد الإلكتروني والاسم وكلمة المرور (تُحفظ فقط بصيغة مُعمّاة آمنة). تُستخدم لتسجيل دخولك ولإرسال رسائل إعادة تعيين كلمة المرور عبر مزوّد البريد لدينا (Mailtrap).'],
-      ['ممارستك', 'تقدّم القراءة، والعلامات، والمفضلة، وعدّادات الذكر، والسلاسل، والأهداف، والعادات، ونتائج تلاواتك (درجة كل كلمة والنص المتعرَّف عليه). تُستخدم لعرض تقدّمك، وجدولة المراجعات، وتشغيل الطريق (النقاط، السلسلة، المهام، الدوريات) والحديقة والحلقات.'],
+      ['حسابك', 'البريد الإلكتروني والاسم وكلمة المرور (تُحفظ فقط بصيغة مُعمّاة آمنة). تُستخدم لتسجيل دخولك ولإرسال رمز لتأكيد بريدك أو لإعادة تعيين كلمة المرور عبر مزوّد البريد لدينا (Mailtrap).'],
+      ['ممارستك', 'تقدّم القراءة، والعلامات، وملاحظاتك على الآيات، والمفضلة، وعدّادات الذكر، والسلاسل، والأهداف، والعادات، ونتائج تلاواتك (درجة كل كلمة والنص المتعرَّف عليه)، والأيام التي تفتح فيها التطبيق. تُستخدم لعرض تقدّمك، وجدولة المراجعات، وتشغيل الطريق (النقاط، السلسلة، المهام، الدوريات) والحديقة والحلقات، ولمعرفة عدد من يعودون إلى التطبيق.'],
       ['الميكروفون', 'فقط عندما تضغط على الميكروفون في تمرين. تُحوَّل تلاوتك إلى نص عبر خادم التعرّف على الكلام الخاص بنا (نموذج قرآني نستضيفه بأنفسنا)، أو عند تعذّره عبر خدمة الكلام في هاتفك (Google أو Apple) التي قد تعالج الصوت وفق سياسة الخصوصية الخاصة بها. على خادمنا يُحوَّل التسجيل إلى نص في الذاكرة ثم يُحذف فورًا: لا يُخزَّن ولا يُستمع إليه أبدًا. لا يُحفظ إلا النص المتعرَّف عليه ودرجته.'],
       ['الموقع', 'يُستخدم موقعك على الهاتف فقط: تُحسب مواقيت الصلاة واتجاه القبلة على جهازك، ولا تُرسل إحداثياتك إلى خادمنا أبدًا. تُحفظ المدينة والبلد الظاهران في ملفك الشخصي في حسابك. ويشارك «نبض الأمة» بلدك دون الكشف عن هويتك.'],
       ['الكاميرا', 'تُستخدم فقط لعرض القبلة بالواقع المعزّز، على الجهاز. لا تُسجَّل أي صورة ولا تُرسل.'],
       ['الحلقات', 'إذا انضممت إلى حلقة، يرى أعضاؤها اسمك ونشاطك فيها وتأملاتك. يمكن للأعضاء الإبلاغ عن تأمّل: نحتفظ بمن أبلغ ومتى ولماذا، ليراجعه فريقنا ويحذف ما يخالف قواعد المجتمع. وإذا حظرت أحدًا نحتفظ بهذه القائمة لنخفي عنك تأمّلاته ونشاطه.'],
       ['الإشعارات', 'تُجدوَل تذكيرات الصلاة والمراجعة محليًا على هاتفك.'],
+      ['على هاتفك فقط', 'المبالغ التي تُدخلها في حاسبة الزكاة، وإعدادات التذكير والتشغيل (السرعة، مؤقّت الإيقاف) تبقى على هاتفك ولا تُرسل إلى خادمنا أبدًا.'],
       ['تقارير الأخطاء', 'عند حدوث خطأ، يرسل التطبيق إلى خادمنا رسالة الخطأ، ومكان حدوثه في الشيفرة، وإصدار التطبيق، وإصدار نظام الهاتف — مرتبطةً بحسابك إن كنت مسجّل الدخول — لكي نصلحه. لا لقطات شاشة ولا محتوى شخصي.'],
       ['ما لا نفعله', 'لا إعلانات، ولا بيع أو مشاركة للبيانات مع المعلنين، ولا تتبّع من أطراف ثالثة.'],
       ['الأطفال (وضع الأطفال)', 'ليس للأطفال حسابات. يمكن للوالد إنشاء ما يصل إلى ستة ملفات أطفال في حسابه: اسم أول، وصورة حيوان، ودروس القاعدة ونجوم الطفل. لا يُطلب من الطفل شيء آخر، ولا توجد في مساحة الأطفال أي ميزة اجتماعية، ولا يُخرج منها إلا بسؤال الوالدين. تُحذف الملفات مع حساب الوالد، أو واحدًا تلو الآخر من مساحة الأطفال.'],

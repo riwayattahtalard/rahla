@@ -1,7 +1,9 @@
 # Play Console — réponses et étapes de publication (Android)
 
 Réponses aux formulaires de *Play Console → Règles et programmes → Contenu de
-l'application*, vérifiées dans le code le 2026-09-27. Si une fonctionnalité
+l'application*, vérifiées dans le code le 2026-09-27, mises à jour le 2026-10-08
+(lecture audio sur l'écran verrouillé, alarmes exactes, notes sur les versets,
+vérification de l'e-mail). Si une fonctionnalité
 change (nouvelle permission, nouveau service tiers), mettre à jour ce fichier,
 `mobile/src/screens/PrivacyScreen.js` puis `node landing/tools/sync-privacy.mjs`.
 
@@ -48,7 +50,9 @@ Textes et visuels : [listing.md](listing.md), `icon-512.png`,
 ### Accès à l'application
 « Toutes ou certaines fonctionnalités sont restreintes » → fournir un compte de
 test **sur le serveur de production** (les examinateurs de Google l'utilisent) :
-e-mail + mot de passe d'un compte de démo avec de la progression. Préciser :
+e-mail + mot de passe d'un compte de démo avec de la progression, **e-mail
+déjà confirmé** (sinon une carte « Confirmez votre e-mail » s'affiche sur
+l'accueil). Préciser :
 « Mode enfants : Réglages → Espace enfants ; code parental = la question de calcul affichée. »
 
 ### Annonces
@@ -84,8 +88,9 @@ Le mode enfants rend l'app **attrayante pour les enfants**. Deux options :
 
 **Collecte et partage**
 - L'app collecte des données : **Oui**.
-- Données partagées avec des tiers : **Non** (Mailtrap envoie les e-mails de
-  réinitialisation pour notre compte = prestataire, pas un « partage »).
+- Données partagées avec des tiers : **Non** (Mailtrap envoie les codes de
+  confirmation et de réinitialisation pour notre compte = prestataire, pas un
+  « partage »).
 - Chiffrées en transit : **Oui** (HTTPS obligatoire en production).
 - Suppression sur demande : **Oui** — dans l'app (Réglages → Supprimer mon compte)
   et `https://<domaine>/delete-account.html`.
@@ -99,21 +104,55 @@ Le mode enfants rend l'app **attrayante pour les enfants**. Deux options :
 | Informations personnelles | ID utilisateur | Obligatoire | Gestion du compte | Lié |
 | Position | Position approximative (ville/pays) | Facultatif | Fonctionnement de l'app | Lié |
 | Audio | Enregistrements vocaux | Facultatif | Fonctionnement de l'app | **Traitement éphémère** (transcrit en mémoire puis effacé) |
-| Activité dans l'app | Interactions avec l'app (progression, séries, XP, révisions, dhikr) | Obligatoire | Fonctionnement de l'app | Lié |
-| Activité dans l'app | Autre contenu généré par l'utilisateur (réflexions, cercles, texte reconnu) | Facultatif | Fonctionnement de l'app | Lié |
+| Activité dans l'app | Interactions avec l'app (progression, séries, XP, révisions, dhikr, jours d'ouverture) | Obligatoire | Fonctionnement de l'app, Analyse | Lié |
+| Activité dans l'app | Autre contenu généré par l'utilisateur (réflexions, cercles, notes sur les versets, texte reconnu) | Facultatif | Fonctionnement de l'app | Lié |
 | Infos et performances de l'app | Journaux de plantage, Diagnostics | Obligatoire | Analyse (correction de bugs) | Lié si connecté |
 
 **Non collecté** : position précise (calculs faits sur le téléphone), contacts,
 photos/vidéos (caméra sans enregistrement), fichiers, calendrier, santé,
-finances, historique web, identifiants d'appareil / publicitaires (pas de
-jeton push envoyé au serveur).
+finances (les montants du calcul de la zakat restent sur le téléphone),
+historique web, identifiants d'appareil / publicitaires (pas de jeton push
+envoyé au serveur).
 
 ### Autres déclarations
 - Application d'actualités : non · Santé : non · Application gouvernementale : non
 - Services financiers : non · Suivi des contacts COVID : non
-- Permissions sensibles : aucune déclaration nécessaire (pas de localisation en
-  arrière-plan, pas de service au premier plan, pas d'accès à tous les fichiers,
-  pas de SMS/journal d'appels). Voir la liste ci-dessous.
+- Pas de localisation en arrière-plan, pas d'accès à tous les fichiers, pas de
+  SMS/journal d'appels. Voir la liste ci-dessous.
+
+### Services au premier plan — ⚠️ formulaire obligatoire
+Depuis le passage à `expo-audio`, la récitation continue écran verrouillé avec
+ses commandes (lecture/pause, avance/recul) : service `mediaPlayback`
+(`FOREGROUND_SERVICE_MEDIA_PLAYBACK`). Play Console demande pour chaque type :
+une description, l'impact si la tâche est retardée ou interrompue, un **lien
+vers une vidéo** de démonstration, et le cas d'usage.
+
+- Type : **Media playback** → cas d'usage « Media playback ».
+- Description (à coller) : *"Rahla plays Quran recitations (whole surahs,
+  memorisation repeats of verses). Playback continues when the user leaves the
+  app or locks the screen, with play/pause and seek controls in the
+  notification and on the lock screen. It only runs after the user presses
+  play, and stops when they pause or close the player."*
+- Impact (à coller) : *"If deferred or interrupted, the recitation the user is
+  listening to stops in the middle of a verse, and a memorisation repeat loses
+  its place."*
+- Vidéo à filmer (30 s, YouTube « non répertoriée ») : ouvrir une sourate →
+  ▶ → revenir à l'écran d'accueil du téléphone → l'audio continue → verrouiller
+  → les commandes sont sur l'écran verrouillé → pause.
+
+`expo-audio` déclare aussi un service `microphone` pour l'enregistrement en
+arrière-plan, mais sans la permission `FOREGROUND_SERVICE_MICROPHONE` il ne
+peut pas démarrer (on n'enregistre que l'app ouverte) : rien à déclarer pour
+lui. Si Play Console le liste quand même, répondre qu'il n'est pas utilisé.
+
+### Alarmes exactes
+L'app demande `SCHEDULE_EXACT_ALARM` (pas `USE_EXACT_ALARM`, réservée aux
+réveils et agendas) : refusée par défaut depuis Android 14, l'utilisateur
+l'accorde lui-même depuis l'écran Prière (carte « Rappels à la minute près » → Autoriser). Sans
+elle, les rappels arrivent avec un retard possible. Aucune déclaration n'est
+prévue pour cette permission ; si Play Console en demande une : *"Prayer-time
+alerts must fire at the exact prayer time; the user grants the permission from
+the prayer times screen."*
 
 ## 5. Permissions Android (vérifiées dans le manifeste final)
 
@@ -124,7 +163,9 @@ jeton push envoyé au serveur).
 | RECORD_AUDIO, MODIFY_AUDIO_SETTINGS | récitation (micro), lecture audio |
 | CAMERA | qibla en réalité augmentée |
 | POST_NOTIFICATIONS, RECEIVE_BOOT_COMPLETED, VIBRATE, WAKE_LOCK | rappels de prière / révision / série |
-| FOREGROUND_SERVICE | déclarée par une bibliothèque, aucun service typé |
+| SCHEDULE_EXACT_ALARM | rappels de prière à l'heure exacte (accordée par l'utilisateur) |
+| FOREGROUND_SERVICE, FOREGROUND_SERVICE_MEDIA_PLAYBACK | récitation écran verrouillé (voir le formulaire ci-dessus) |
+| com.google.android.c2dm.permission.RECEIVE | ajoutée par expo-notifications (Firebase) ; inutilisée tant que les notifications push ne sont pas configurées |
 | READ_APP_BADGE + permissions de badge des lanceurs | pastille sur l'icône (expo-notifications) |
 
 Bloquées exprès (`android.blockedPermissions` dans app.json) : reconnaissance
