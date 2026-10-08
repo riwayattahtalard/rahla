@@ -29,8 +29,9 @@ const userColumns = `id, email, password_hash, full_name, provider,
 
 func (r *authRepository) Create(ctx context.Context, user *domain.User) error {
 	query := `
-		INSERT INTO users (id, email, password_hash, full_name, provider, provider_id, city, country, created_at, updated_at)
-		VALUES (:id, :email, :password_hash, :full_name, :provider, :provider_id, :city, :country, :created_at, :updated_at)`
+		INSERT INTO users (id, email, password_hash, full_name, provider, provider_id, city, country, created_at, updated_at, email_verified_at)
+		VALUES (:id, :email, :password_hash, :full_name, :provider, :provider_id, :city, :country, :created_at, :updated_at,
+		        CASE WHEN :email_verified THEN now() END)`
 	if _, err := r.db.NamedExecContext(ctx, query, user); err != nil {
 		// Two sign-ups racing for the same email: the unique index decides.
 		if pqErr, ok := err.(*pq.Error); ok && pqErr.Code == "23505" {
@@ -156,6 +157,16 @@ func (r *authRepository) CompleteEmailVerification(ctx context.Context, id uuid.
 	}
 	n, err := res.RowsAffected()
 	return n == 1, err
+}
+
+func (r *authRepository) ClaimUnverifiedAccount(ctx context.Context, id uuid.UUID) error {
+	if _, err := r.db.ExecContext(ctx, `
+		UPDATE users SET password_hash = '', email_verified_at = now(), token_version = token_version + 1,
+		       verify_code = NULL, verify_expiry = NULL, reset_token = NULL, reset_expiry = NULL, updated_at = now()
+		WHERE id = $1 AND email_verified_at IS NULL`, id); err != nil {
+		return fmt.Errorf("claim unverified account: %w", err)
+	}
+	return nil
 }
 
 func (r *authRepository) RevokeSessions(ctx context.Context, id uuid.UUID) error {

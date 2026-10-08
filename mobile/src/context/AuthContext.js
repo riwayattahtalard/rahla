@@ -2,6 +2,7 @@ import React, { createContext, useState, useContext, useEffect, useCallback } fr
 import * as SecureStore from 'expo-secure-store';
 import { api, saveTokens, clearTokens, setOnSessionExpired, setGuestMode } from '../api';
 import { clearAccountData } from '../accountData';
+import { googleSignOut } from '../auth/google';
 
 const AuthContext = createContext();
 
@@ -56,6 +57,7 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     await clearTokens();
     await clearAccountData();
+    await googleSignOut(); // the next Google sign-in asks which account
     setAuthStart('Login');
     setIsAuthed(false);
   };

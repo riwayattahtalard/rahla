@@ -9,7 +9,7 @@ window.RAHLA_LEGAL = {
       "sections": [
         [
           "Your account",
-          "Email address, name and password (stored only as a secure hash). Used to sign you in and to send you a code to confirm your address or reset your password, through our email provider (Mailtrap)."
+          "Email address, name and password (stored only as a secure hash). Used to sign you in and to send you a code to confirm your address or reset your password, through our email provider (Mailtrap). If you sign in with Google, Google gives us your name, your email address and an account identifier, nothing else."
         ],
         [
           "Your practice",
@@ -69,7 +69,7 @@ window.RAHLA_LEGAL = {
       "sections": [
         [
           "Votre compte",
-          "Adresse e-mail, nom et mot de passe (conservé uniquement sous forme de hachage sécurisé). Utilisés pour vous connecter et pour vous envoyer un code de confirmation de votre adresse ou de réinitialisation du mot de passe, via notre prestataire d'e-mail (Mailtrap)."
+          "Adresse e-mail, nom et mot de passe (conservé uniquement sous forme de hachage sécurisé). Utilisés pour vous connecter et pour vous envoyer un code de confirmation de votre adresse ou de réinitialisation du mot de passe, via notre prestataire d'e-mail (Mailtrap). Si vous vous connectez avec Google, Google nous transmet votre nom, votre adresse e-mail et un identifiant de compte, rien d'autre."
         ],
         [
           "Votre pratique",
@@ -129,7 +129,7 @@ window.RAHLA_LEGAL = {
       "sections": [
         [
           "حسابك",
-          "البريد الإلكتروني والاسم وكلمة المرور (تُحفظ فقط بصيغة مُعمّاة آمنة). تُستخدم لتسجيل دخولك ولإرسال رمز لتأكيد بريدك أو لإعادة تعيين كلمة المرور عبر مزوّد البريد لدينا (Mailtrap)."
+          "البريد الإلكتروني والاسم وكلمة المرور (تُحفظ فقط بصيغة مُعمّاة آمنة). تُستخدم لتسجيل دخولك ولإرسال رمز لتأكيد بريدك أو لإعادة تعيين كلمة المرور عبر مزوّد البريد لدينا (Mailtrap). إذا سجّلت الدخول عبر Google، يرسل إلينا Google اسمك وبريدك الإلكتروني ومعرّف حسابك فقط."
         ],
         [
           "ممارستك",

@@ -30,6 +30,7 @@ func NewAuthHandler(router fiber.Router, service service.AuthService, jwtSecret 
 	auth.Post("/forgot-password", perMinute(5), handler.ForgotPassword)
 	auth.Post("/reset-password", perMinute(10), handler.ResetPassword)
 	auth.Post("/refresh", perMinute(30), handler.Refresh)
+	auth.Post("/social", perMinute(10), handler.SocialAuth)
 
 	protected := auth.Group("/", JWTMiddleware(jwtSecret))
 	protected.Get("/profile", handler.GetProfile)

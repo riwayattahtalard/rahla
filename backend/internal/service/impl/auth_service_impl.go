@@ -15,6 +15,7 @@ import (
 	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/googleauth"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 	"github.com/google/uuid"
 )
@@ -24,16 +25,32 @@ type EmailService interface {
 	SendVerificationCode(to string, code string) error
 }
 
+// GoogleVerifier checks a "Sign in with Google" ID token (pkg/googleauth).
+type GoogleVerifier interface {
+	Verify(ctx context.Context, idToken string) (*googleauth.Identity, error)
+}
+
 type authService struct {
 	repo      domain.AuthRepository
 	jwtConfig authutil.JWTConfig
 	emailSvc  EmailService
+	google    GoogleVerifier // nil: Google sign-in is off
 	// background runs work that must not hold the request (tests run it inline).
 	background func(func())
 }
 
-func NewAuthService(repo domain.AuthRepository, jwtConfig authutil.JWTConfig, emailSvc EmailService) service.AuthService {
-	return &authService{repo: repo, jwtConfig: jwtConfig, emailSvc: emailSvc, background: func(f func()) { go f() }}
+// AuthOption turns on optional sign-in methods.
+type AuthOption func(*authService)
+
+// WithGoogleSignIn accepts Google ID tokens checked by v.
+func WithGoogleSignIn(v GoogleVerifier) AuthOption { return func(a *authService) { a.google = v } }
+
+func NewAuthService(repo domain.AuthRepository, jwtConfig authutil.JWTConfig, emailSvc EmailService, opts ...AuthOption) service.AuthService {
+	a := &authService{repo: repo, jwtConfig: jwtConfig, emailSvc: emailSvc, background: func(f func()) { go f() }}
+	for _, o := range opts {
+		o(a)
+	}
+	return a
 }
 
 const (
@@ -190,8 +207,54 @@ func (a *authService) Login(ctx context.Context, email, password string) (*domai
 	return a.tokensFor(user)
 }
 
+// SocialAuth signs in with a Google ID token: the Google account already
+// linked, else the account with the same (Google-verified) address, else a
+// new account.
 func (a *authService) SocialAuth(ctx context.Context, provider, idToken string) (*domain.TokenResponse, error) {
-	return nil, apperror.BadRequest("social authentication is not available")
+	if provider != "google" || a.google == nil {
+		return nil, apperror.BadRequest("social authentication is not available")
+	}
+	id, err := a.google.Verify(ctx, idToken)
+	if err != nil {
+		logger.Debug().Err(err).Msg("google sign-in refused")
+		return nil, apperror.Unauthorized("invalid Google sign-in")
+	}
+	if id.Email == "" || !id.EmailVerified {
+		return nil, apperror.Unauthorized("this Google account has no verified email")
+	}
+	if user, err := a.repo.GetByProvider(ctx, "google", id.Subject); err == nil {
+		return a.tokensFor(user)
+	}
+	email := NormalizeEmail(id.Email)
+	if user, err := a.repo.GetByEmail(ctx, email); err == nil {
+		// Google vouches for the address. If the account was never confirmed,
+		// it may have been opened in the owner's name: its password goes.
+		if !user.EmailVerified {
+			if err := a.repo.ClaimUnverifiedAccount(ctx, user.ID); err != nil {
+				return nil, apperror.Internal("failed to sign in")
+			}
+			if user, err = a.repo.GetByID(ctx, user.ID); err != nil {
+				return nil, apperror.Internal("failed to sign in")
+			}
+		}
+		return a.tokensFor(user)
+	}
+	name := strings.TrimSpace(id.Name)
+	if name == "" {
+		name = strings.SplitN(email, "@", 2)[0]
+	}
+	user := &domain.User{
+		ID: uuid.New(), Email: email, FullName: name, Provider: "google", ProviderID: id.Subject,
+		EmailVerified: true, CreatedAt: time.Now(), UpdatedAt: time.Now(),
+	}
+	if err := a.repo.Create(ctx, user); err != nil {
+		if _, ok := apperror.As(err); ok {
+			return nil, err
+		}
+		logger.Error().Err(err).Msg("google sign-in: failed to create user")
+		return nil, apperror.Internal("failed to create account")
+	}
+	return a.tokensFor(user)
 }
 
 func (a *authService) RequestPasswordReset(ctx context.Context, email string) error {
@@ -268,6 +331,7 @@ func (a *authService) GetProfile(ctx context.Context, userID uuid.UUID) (*domain
 		}
 		return nil, apperror.NotFound("user not found")
 	}
+	user.HasPassword = user.Password != ""
 	return user, nil
 }
 

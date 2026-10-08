@@ -10,6 +10,7 @@ import (
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/googleauth"
 	"github.com/google/uuid"
 )
 
@@ -361,5 +362,114 @@ func TestEmailVerificationAttemptsAreLimited(t *testing.T) {
 	}
 	if repo.users[id].EmailVerified {
 		t.Fatal("verified despite exhausted attempts")
+	}
+}
+
+func (f *fakeAuthRepo) GetByProvider(_ context.Context, provider, providerID string) (*domain.User, error) {
+	for _, u := range f.users {
+		if u.Provider == provider && u.ProviderID == providerID {
+			return u, nil
+		}
+	}
+	return nil, apperror.NotFound("user not found")
+}
+
+func (f *fakeAuthRepo) ClaimUnverifiedAccount(_ context.Context, id uuid.UUID) error {
+	u := f.users[id]
+	if !u.EmailVerified {
+		u.Password, u.EmailVerified = "", true
+		u.TokenVersion++
+	}
+	return nil
+}
+
+// fakeGoogle accepts the tokens it knows.
+type fakeGoogle map[string]*googleauth.Identity
+
+func (g fakeGoogle) Verify(_ context.Context, token string) (*googleauth.Identity, error) {
+	if id, ok := g[token]; ok {
+		return id, nil
+	}
+	return nil, googleauth.ErrInvalidToken
+}
+
+func TestGoogleSignIn(t *testing.T) {
+	ctx := context.Background()
+	google := fakeGoogle{
+		"new":        {Subject: "g-1", Email: "Yusuf@Gmail.com", EmailVerified: true, Name: "Yusuf"},
+		"amina":      {Subject: "g-2", Email: "amina@example.com", EmailVerified: true},
+		"unverified": {Subject: "g-3", Email: "x@example.com", EmailVerified: false},
+	}
+
+	off := NewAuthService(&fakeAuthRepo{users: map[uuid.UUID]*domain.User{}}, testJWT, nil)
+	if _, err := off.SocialAuth(ctx, "google", "new"); status(err) != 400 {
+		t.Fatalf("without client IDs Google sign-in is off, got %v", err)
+	}
+
+	repo := &fakeAuthRepo{users: map[uuid.UUID]*domain.User{}}
+	svc := NewAuthService(repo, testJWT, nil, WithGoogleSignIn(google))
+	if _, err := svc.SocialAuth(ctx, "google", "forged"); status(err) != 401 {
+		t.Fatalf("an invalid token: want 401, got %v", err)
+	}
+	if _, err := svc.SocialAuth(ctx, "google", "unverified"); status(err) != 401 {
+		t.Fatalf("a Google account without verified email: want 401, got %v", err)
+	}
+	if _, err := svc.SocialAuth(ctx, "apple", "new"); status(err) != 400 {
+		t.Fatalf("another provider: want 400, got %v", err)
+	}
+
+	// First time: a new, verified account; second time: the same one.
+	if _, err := svc.SocialAuth(ctx, "google", "new"); err != nil {
+		t.Fatal(err)
+	}
+	if len(repo.users) != 1 {
+		t.Fatalf("one account created, got %d", len(repo.users))
+	}
+	for _, u := range repo.users {
+		if u.Email != "yusuf@gmail.com" || u.Provider != "google" || !u.EmailVerified || u.FullName != "Yusuf" || u.Password != "" {
+			t.Fatalf("new Google account = %+v", u)
+		}
+	}
+	if _, err := svc.SocialAuth(ctx, "google", "new"); err != nil || len(repo.users) != 1 {
+		t.Fatalf("signing in again uses the same account (users %d, err %v)", len(repo.users), err)
+	}
+}
+
+func TestGoogleSignInOnAnExistingAccount(t *testing.T) {
+	ctx := context.Background()
+	google := fakeGoogle{"amina": {Subject: "g-2", Email: "amina@example.com", EmailVerified: true}}
+
+	// A confirmed account with this address: signed in, nothing else changes.
+	repo, id := newAuthFixture(t)
+	repo.users[id].EmailVerified = true
+	svc := NewAuthService(repo, testJWT, nil, WithGoogleSignIn(google))
+	if _, err := svc.SocialAuth(ctx, "google", "amina"); err != nil {
+		t.Fatal(err)
+	}
+	if repo.users[id].Password == "" || repo.users[id].TokenVersion != 0 || len(repo.users) != 1 {
+		t.Fatal("a confirmed account keeps its password and sessions")
+	}
+
+	// Never confirmed: perhaps opened in the owner's name by someone else, who
+	// must lose access (password and sessions).
+	repo, id = newAuthFixture(t)
+	_, oldRefresh, _ := authutil.GenerateTokens(id, 0, testJWT)
+	svc = NewAuthService(repo, testJWT, nil, WithGoogleSignIn(google))
+	tokens, err := svc.SocialAuth(ctx, "google", "amina")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := repo.users[id]
+	if u.Password != "" || !u.EmailVerified || u.TokenVersion != 1 {
+		t.Fatalf("unconfirmed account must be claimed: %+v", u)
+	}
+	if _, err := svc.Login(ctx, "amina@example.com", "correct-pass"); status(err) != 401 {
+		t.Fatalf("the old password no longer works, got %v", err)
+	}
+	if _, err := svc.Refresh(ctx, oldRefresh); status(err) != 401 {
+		t.Fatalf("old sessions are revoked, got %v", err)
+	}
+	if _, err := svc.Refresh(ctx, tokens.RefreshToken); err != nil {
+		t.Fatalf("the Google session works: %v", err)
 	}
 }

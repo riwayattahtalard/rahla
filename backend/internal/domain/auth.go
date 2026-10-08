@@ -23,12 +23,15 @@ type User struct {
 	TokenVersion  int        `json:"-" db:"token_version"`
 	// EmailVerified: the user entered the code sent to the address (or signed
 	// in with a provider that verified it).
-	EmailVerified bool      `json:"email_verified" db:"email_verified"`
-	City          string    `json:"city" db:"city"`
-	Country       string    `json:"country" db:"country"`
-	IsAdmin       bool      `json:"is_admin" db:"is_admin"`
-	CreatedAt     time.Time `json:"created_at" db:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at" db:"updated_at"`
+	EmailVerified bool `json:"email_verified" db:"email_verified"`
+	// HasPassword: false for an account opened with Google (deleting it then
+	// asks for a typed confirmation instead of the password).
+	HasPassword bool      `json:"has_password" db:"-"`
+	City        string    `json:"city" db:"city"`
+	Country     string    `json:"country" db:"country"`
+	IsAdmin     bool      `json:"is_admin" db:"is_admin"`
+	CreatedAt   time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // TokenResponse represents the JWT tokens sent to the client.
@@ -62,6 +65,11 @@ type AuthRepository interface {
 	// CompleteEmailVerification marks the email verified if codeHash is still
 	// the pending code. Reports whether it applied.
 	CompleteEmailVerification(ctx context.Context, id uuid.UUID, codeHash string) (bool, error)
+	// ClaimUnverifiedAccount is for a sign-in with Google on an address whose
+	// account was never confirmed: someone may have created it in the owner's
+	// name, so its password and sessions are cancelled and the address marked
+	// verified. No-op for a verified account.
+	ClaimUnverifiedAccount(ctx context.Context, id uuid.UUID) error
 	// RevokeSessions raises token_version: every issued token stops working.
 	RevokeSessions(ctx context.Context, id uuid.UUID) error
 	// Delete removes the user and everything they own. Circles they own pass

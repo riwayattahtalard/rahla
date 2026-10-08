@@ -9,6 +9,7 @@ import { api, saveTokens } from '../api';
 import * as Location from 'expo-location';
 import { saveReminderPrefs } from '../notificationService';
 import { FONTS } from '../fonts';
+import GoogleButton from '../components/GoogleButton';
 import LocationPicker, { countryNameForIso, coordsOf } from '../components/LocationPicker';
 import { savePlace, placeFromCity } from '../prayer/settings';
 
@@ -275,6 +276,8 @@ export default function RegisterScreen({ T, navigation, onAuthed }) {
             </Text>
           )}
         </Touchable>
+
+        {step === 1 && <GoogleButton T={T} t={t} onAuthed={onAuthed} />}
 
         <Touchable onPress={() => navigation.navigate('Login')} style={styles.signinLink}>
           <Text style={[styles.signinText, { color: T.muted }]}>

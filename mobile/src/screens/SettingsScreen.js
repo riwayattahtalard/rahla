@@ -68,6 +68,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
   // profile without one).
   const fetchProfile = async () => {
     const [profile, place] = await Promise.all([isGuest ? null : api.getProfile(), getPlace()]);
+    // An account opened with Google has no password: deleting it asks for a typed word.
+    setHasPassword(profile?.has_password !== false);
     const local = place.isDefault ? {} : place;
     setCity(profile?.city || local.city || '');
     setCountry(profile?.country || local.country || '');
@@ -176,6 +178,8 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
   const [showDelete, setShowDelete] = useState(false);
   const [deletePassword, setDeletePassword] = useState('');
+  const [hasPassword, setHasPassword] = useState(true);
+  const deleteConfirmed = hasPassword ? !!deletePassword : deletePassword.trim().toUpperCase() === t('delete_word').toUpperCase();
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
 
@@ -183,7 +187,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     setDeleting(true);
     setDeleteError('');
     try {
-      const res = await api.deleteAccount(deletePassword);
+      const res = await api.deleteAccount(hasPassword ? deletePassword : '');
       if (!res?.ok) {
         setDeleteError(res?.error || t('delete_failed'));
         return;
@@ -496,21 +500,23 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               </Touchable>
             </View>
             <Text style={{ color: T.ink, fontSize: 14, lineHeight: 21, marginBottom: 18 }}>{t('delete_account_warning')}</Text>
-            <Text style={{ color: T.muted, fontSize: 12, fontWeight: '700', marginBottom: 8 }}>{t('confirm_password')}</Text>
+            <Text style={{ color: T.muted, fontSize: 12, fontWeight: '700', marginBottom: 8 }}>
+              {hasPassword ? t('confirm_password') : t('delete_type_word', { word: t('delete_word') })}
+            </Text>
             <TextInput
               value={deletePassword}
               onChangeText={setDeletePassword}
-              secureTextEntry
-              autoCapitalize="none"
-              placeholder="••••••••"
+              secureTextEntry={hasPassword}
+              autoCapitalize={hasPassword ? 'none' : 'characters'}
+              placeholder={hasPassword ? '••••••••' : t('delete_word')}
               placeholderTextColor={T.subtle}
               style={{ borderWidth: 1, borderColor: T.hairlineStrong, borderRadius: 14, padding: 14, color: T.ink, backgroundColor: T.surface }}
             />
             {!!deleteError && <Text style={{ color: '#D64545', marginTop: 10, fontSize: 13 }}>{deleteError}</Text>}
             <Touchable
-              disabled={!deletePassword || deleting}
+              disabled={!deleteConfirmed || deleting}
               onPress={confirmDelete}
-              style={{ marginTop: 20, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545', opacity: !deletePassword || deleting ? 0.5 : 1 }}
+              style={{ marginTop: 20, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: '#D64545', opacity: !deleteConfirmed || deleting ? 0.5 : 1 }}
             >
               {deleting
                 ? <ActivityIndicator color="#fff" />

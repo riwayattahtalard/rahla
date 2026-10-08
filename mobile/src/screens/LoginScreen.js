@@ -6,6 +6,7 @@ import { Ornament } from '../components/IslamicDesign';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import GoogleButton from '../components/GoogleButton';
 
 export default function LoginScreen({ T, navigation, onAuthed, onGuest }) {
   const { t } = useLanguage();
@@ -98,6 +99,8 @@ export default function LoginScreen({ T, navigation, onAuthed, onGuest }) {
             <Text style={[styles.mainBtnText, { color: T.page }]}>{t('sign_in_caps')}</Text>
           )}
         </Touchable>
+
+        <GoogleButton T={T} t={t} onAuthed={onAuthed} />
 
         <Touchable onPress={() => navigation.navigate('Register')} style={styles.signupContainer}>
           <Text style={[styles.signupText, { color: T.muted }]}>

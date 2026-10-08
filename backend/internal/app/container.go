@@ -7,6 +7,7 @@ import (
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/authutil"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/email"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/googleauth"
 	"github.com/SafraouOussema/quarn-backend/internal/pkg/tafsir"
 	"github.com/SafraouOussema/quarn-backend/internal/repository/postgres"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
@@ -60,7 +61,11 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 
 	// Services, in dependency order
 	c := &Container{JWT: jwt, Ping: db.PingContext, AuthRepo: authRepo, CrashRepo: postgres.NewCrashRepository(db)}
-	c.Auth = impl.NewAuthService(authRepo, jwt, email.NewMailService(cfg.MailtrapToken, cfg.MailtrapSenderEmail, cfg.MailtrapSenderName))
+	var authOpts []impl.AuthOption
+	if google := googleauth.New(cfg.GoogleClientIDs, googleauth.GoogleCertsURL); google != nil {
+		authOpts = append(authOpts, impl.WithGoogleSignIn(google))
+	}
+	c.Auth = impl.NewAuthService(authRepo, jwt, email.NewMailService(cfg.MailtrapToken, cfg.MailtrapSenderEmail, cfg.MailtrapSenderName), authOpts...)
 	c.Quran = impl.NewQuranService(quranRepo)
 	c.Audio = impl.NewAudioService(audioRepo)
 	c.Alphabet = impl.NewAlphabetService(postgres.NewAlphabetRepository(db))

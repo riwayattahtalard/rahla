@@ -6,6 +6,7 @@ package app
 import (
 	"errors"
 	"os"
+	"strings"
 )
 
 type Config struct {
@@ -22,6 +23,11 @@ type Config struct {
 	MailtrapToken       string
 	MailtrapSenderEmail string
 	MailtrapSenderName  string
+
+	// OAuth client IDs whose Google ID tokens are accepted (comma-separated:
+	// the web client ID the app signs in with, plus the iOS one later).
+	// Empty: Google sign-in is off.
+	GoogleClientIDs []string
 }
 
 func env(key, fallback string) string {
@@ -44,6 +50,7 @@ func LoadConfig() (Config, error) {
 		MailtrapToken:       os.Getenv("MAILTRAP_TOKEN"),
 		MailtrapSenderEmail: os.Getenv("MAILTRAP_SENDER_EMAIL"),
 		MailtrapSenderName:  os.Getenv("MAILTRAP_SENDER_NAME"),
+		GoogleClientIDs:     strings.Split(os.Getenv("GOOGLE_CLIENT_IDS"), ","),
 	}
 	if cfg.JWTSecret == "" {
 		return cfg, errors.New("JWT_SECRET is not set")
