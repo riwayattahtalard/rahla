@@ -20,15 +20,25 @@ import { arabic, C, quran, sans, serif } from "../theme";
 const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
-// Frames at which each word of An-Nas 1 is "heard" and lights up.
-const WORD_AT = [22, 38, 54, 70];
-const DONE = 84; // all words right: the mic turns into a check
-const COLLAPSE = 98; // the verse gathers into a point of light
-const STAR = 110; // the khatam star pops out of it
-const ROAD = [126, 164]; // the road draws itself
-const GLINT = 162; // the star at the end of the road lights up
-const MOVE = [148, 176]; // the mark moves aside for the name
-const NAME = 166;
+// An-Nas 1 recited by Mishary Rashid Alafasy, from the surah file the app
+// streams (public/audio, fetched by `npm run fetch-audio`). Word timings (ms)
+// are the app's own (ayah_audio_sync), checked against the pauses in the audio.
+// Each word lights up as it is recited and gets its check when it ends.
+const RECITE = 6; // frame the recitation starts
+const WORD_MS = [0, 330, 1230, 2050];
+const WORD_END_MS = [330, 1230, 2050, 6085];
+const AUDIO_MS = 6050; // the ayah ends here; ayah 2 starts at 6110
+const msToFrame = (ms: number) => RECITE + (ms * 30) / 1000;
+const WORD_AT = WORD_MS.map(msToFrame);
+const WORD_OK = WORD_END_MS.map(msToFrame);
+
+const DONE = 192; // recitation over: the mic turns into a check
+const COLLAPSE = 204; // the verse gathers into a point of light
+const STAR = 216; // the khatam star pops out of it
+const ROAD = [232, 270]; // the road draws itself
+const GLINT = 268; // the star at the end of the road lights up
+const MOVE = [254, 282]; // the mark moves aside for the name
+const NAME = 272;
 
 type Props = { readonly lang: Lang; readonly backdrop?: boolean };
 
@@ -106,15 +116,20 @@ export const Opening: React.FC<Props> = ({ lang, backdrop = false }) => {
           fontFamily: quran,
           fontSize: verseSize,
           lineHeight: 1.9,
-          scale: String(1 - collapse * 0.96),
+          scale: String((1 + 0.05 * Math.min(1, frame / DONE)) * (1 - collapse * 0.96)),
           opacity: 1 - collapse,
           filter: `blur(${collapse * 10}px)`,
         }}
       >
         {VERSES.nas1.words.map((w, i) => {
           const at = WORD_AT[i];
-          const glow = interpolate(frame, [at, at + 4, at + 22], [0, 1, 0.4], clamp);
-          const ok = spring({ frame: frame - at - 3, fps, config: { damping: 11 } });
+          const end = WORD_OK[i];
+          // Bright while it is being recited (breathing on the long final madd), softer after.
+          const glow =
+            frame < end
+              ? interpolate(frame, [at, at + 4], [0, 1], clamp) * (0.85 + 0.15 * Math.sin((frame - at) / 5))
+              : interpolate(frame, [end, end + 12], [1, 0.4], clamp);
+          const ok = spring({ frame: frame - end, fps, config: { damping: 11 } });
           return (
             <span key={i} style={{ position: "relative", display: "inline-block" }}>
               <span
@@ -228,6 +243,21 @@ export const Opening: React.FC<Props> = ({ lang, backdrop = false }) => {
         </div>
       </div>
 
+      <div
+        style={{
+          position: "absolute",
+          ...(v ? { left: 0, right: 0, top: 1720, textAlign: "center" } : { right: 70, bottom: 50, textAlign: "right" }),
+          fontFamily: sans,
+          fontWeight: 600,
+          fontSize: v ? 30 : 24,
+          letterSpacing: "0.12em",
+          color: C.muted,
+          opacity: Math.min(interpolate(frame, [10, 24], [0, 0.8], clamp), hookOut),
+        }}
+      >
+        {t.hook.reciter}
+      </div>
+
       {/* ── Collapse into a point of light → icon → name ─────── */}
       <div
         style={{
@@ -302,7 +332,15 @@ export const Opening: React.FC<Props> = ({ lang, backdrop = false }) => {
         </div>
       </div>
 
-      <Audio name="All words right" src={staticFile("sfx/ding.wav")} from={DONE} volume={0.35} premountFor={fps} />
+      {/* The recitation plays alone: no sound effect overlaps it. */}
+      <Audio
+        name="An-Nas 1 (Alafasy)"
+        src={staticFile("audio/alafasy-114.mp3")}
+        from={RECITE}
+        durationInFrames={Math.ceil((AUDIO_MS * fps) / 1000)}
+        volume={interpolate(frame, [msToFrame(AUDIO_MS) - 8, msToFrame(AUDIO_MS)], [1, 0], clamp)}
+        premountFor={fps}
+      />
       <Audio name="Gather" src={staticFile("sfx/whoosh.wav")} from={COLLAPSE + 2} volume={0.45} premountFor={fps} />
       <Audio name="Star lights" src={staticFile("sfx/ding.wav")} from={GLINT} volume={0.22} premountFor={fps} />
     </AbsoluteFill>

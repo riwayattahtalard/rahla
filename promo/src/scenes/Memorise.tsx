@@ -13,7 +13,7 @@ const GRAPH_TOP = 400;
 const GW = 840; // plot width
 const GH = 470; // plot height
 const PAD_L = 60;
-const DRAW = [24, 118]; // the curve draws left → right over these frames
+const DRAW = [20, 104]; // the curve draws left → right over these frames
 
 // Spaced repetition: reviews on day 1, 3, 7 and 21. Memory drops fast after
 // each review, then levels off, a little higher each time, always above the

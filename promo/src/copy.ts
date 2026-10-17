@@ -23,7 +23,7 @@ export const VERSES = {
 
 export const COPY = {
   fr: {
-    hook: { a: "Récite.", b: "Rahla écoute.", listening: "Rahla écoute…" },
+    hook: { a: "Récite.", b: "Rahla écoute.", reciter: "Récitation : Mishary Rashid Alafasy" },
     logo: { slogan: "Ton voyage dans le Coran", verbs: "Lire · Écouter · Réciter · Mémoriser" },
     path: {
       kicker: "Le chemin",

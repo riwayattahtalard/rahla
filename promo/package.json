@@ -24,10 +24,11 @@
     "typescript": "5.9.3"
   },
   "scripts": {
-    "dev": "remotion studio",
+    "dev": "npm run fetch-audio && remotion studio",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
-    "render": "remotion render Rahla-Vertical-FR out/rahla-vertical-fr.mp4 && remotion render Rahla-Landscape-FR out/rahla-landscape-fr.mp4"
+    "render": "npm run fetch-audio && remotion render Rahla-Vertical-FR out/rahla-vertical-fr.mp4 && remotion render Rahla-Landscape-FR out/rahla-landscape-fr.mp4",
+    "fetch-audio": "mkdir -p public/audio && test -f public/audio/alafasy-114.mp3 || curl -sSfL -o public/audio/alafasy-114.mp3 https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/114.mp3"
   }
 }

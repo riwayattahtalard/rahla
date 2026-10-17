@@ -16,7 +16,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Rahla-Vertical-FR"
           component={Promo}
-          durationInFrames={900}
+          durationInFrames={945}
           fps={30}
           width={1080}
           height={1920}
@@ -26,7 +26,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Rahla-Landscape-FR"
           component={Promo}
-          durationInFrames={900}
+          durationInFrames={945}
           fps={30}
           width={1920}
           height={1080}
@@ -37,7 +37,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Opening"
           component={Opening}
-          durationInFrames={210}
+          durationInFrames={315}
           fps={30}
           width={1080}
           height={1920}
@@ -46,7 +46,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Path"
           component={PathScene}
-          durationInFrames={165}
+          durationInFrames={150}
           fps={30}
           width={1080}
           height={1920}
@@ -55,7 +55,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Memorise"
           component={Memorise}
-          durationInFrames={140}
+          durationInFrames={130}
           fps={30}
           width={1080}
           height={1920}
@@ -64,7 +64,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Consistency"
           component={Consistency}
-          durationInFrames={135}
+          durationInFrames={125}
           fps={30}
           width={1080}
           height={1920}
@@ -73,7 +73,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="EveryDay"
           component={EveryDay}
-          durationInFrames={165}
+          durationInFrames={150}
           fps={30}
           width={1080}
           height={1920}
@@ -82,7 +82,7 @@ export const RemotionRoot: React.FC = () => {
         <Composition
           id="Pledge"
           component={Pledge}
-          durationInFrames={90}
+          durationInFrames={80}
           fps={30}
           width={1080}
           height={1920}

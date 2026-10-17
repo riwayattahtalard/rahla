@@ -13,7 +13,7 @@ const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 const W = 920;
 const DAY_AT = [14, 21, 28, 35, 42, 49, 56]; // the week fills, one goal-day at a time
 const STREAK_AT = 62;
-const LEAGUE_AT = [0, 74, 96]; // seed → sprout → palm
+const LEAGUE_AT = [0, 70, 90]; // seed → sprout → palm
 
 type Props = { readonly lang: Lang; readonly backdrop?: boolean };
 
