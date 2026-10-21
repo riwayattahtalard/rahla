@@ -180,6 +180,7 @@ export default function HomeScreen({ T, navigation }) {
 
   const innovations = [
     { label: t('learn_title'), icon: 'mic', color: '#00897B', route: 'Path' },
+    { label: t('stories_short'), icon: 'library', color: '#B5651D', route: 'Stories' },
     { label: t('kids_space'), icon: 'happy', color: '#FF8A3D', route: 'KidsProfiles' },
     { label: t('khatm'), icon: 'calendar', color: '#8D6E63', route: 'Khatm' },
     { label: t('mushaf'), icon: 'book-outline', color: '#5C6BC0', route: 'Mushaf' },

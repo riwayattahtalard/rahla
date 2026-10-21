@@ -12,6 +12,7 @@ const CACHEABLE = [
   /^\/kids\/curriculum$/,
   /^\/audio\/reciters$/,
   /^\/transcendence\/tafsir\//,
+  /^\/stories(\/|\?|$)/,
 ];
 
 export const isCacheable = (path) => CACHEABLE.some((re) => re.test(path));

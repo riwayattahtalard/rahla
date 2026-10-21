@@ -88,6 +88,7 @@ func NewServer(cfg Config, c *Container) *fiber.App {
 	app.Use(apphttp.BodySizeLimit(defaultBodyLimit, map[string]int{
 		"/api/recitation/transcribe": 11 << 20,  // recordings up to 10 MB
 		"/api/admin/audio/upload":    210 << 20, // whole-surah recordings
+		"/api/admin/stories/upload":  61 << 20,  // story pictures and narrations (60 MB)
 	}))
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: cfg.AllowedOrigins,
@@ -138,6 +139,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewAudioHandler(public, c.Audio)
 	apphttp.NewSearchHandler(public, c.Search)
 	apphttp.NewTranscendencePublicHandler(public, c.Transcendence)
+	apphttp.NewStoryHandler(public, c.Story)
 
 	// Authenticated users
 	protected := api.Group("/", apphttp.JWTMiddleware(secret), perUserPerMinute(180))
@@ -166,4 +168,5 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewAnalyticsAdminHandler(admin, c.Analytics)
 	apphttp.NewModerationAdminHandler(admin, c.Moderation)
 	apphttp.NewInsightsAdminHandler(admin, c.Insights)
+	apphttp.NewStoryAdminHandler(admin, c.Story)
 }

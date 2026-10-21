@@ -45,6 +45,7 @@ type Container struct {
 	Insights      service.InsightsService
 	Export        service.ExportService
 	Moderation    service.ModerationService
+	Story         service.StoryService
 }
 
 func NewContainer(db *sqlx.DB, cfg Config) *Container {
@@ -84,5 +85,6 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 	c.Insights = impl.NewInsightsService(postgres.NewInsightsRepository(db))
 	c.Export = impl.NewExportService(postgres.NewExportRepository(db))
 	c.Moderation = impl.NewModerationService(postgres.NewModerationRepository(db), circleRepo)
+	c.Story = impl.NewStoryService(postgres.NewStoryRepository(db))
 	return c
 }

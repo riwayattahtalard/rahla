@@ -173,6 +173,10 @@ export const api = {
     if (!guest) await fire('POST', '/azkar/progress', { azkar_id: azkarId, index });
   },
 
+  // ── Stories of the prophets (public, kept offline) ──
+  getStories: (lang = 'en') => get(`/stories?lang=${lang}`, []),
+  getStory: (slug, lang = 'en', reciterId = 1) => get(`/stories/${encodeURIComponent(slug)}?lang=${lang}&reciter_id=${reciterId}`, null),
+
   // ── Profile ──
   getProfile: () => get('/auth/profile'),
   // Email confirmation: a new code by email, then the code entered.

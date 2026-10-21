@@ -10,6 +10,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAudio } from '../context/AudioContext';
 import { api } from '../api';
 import { useMount } from '../utils/hooks';
+import { arabicNumber } from '../utils/intl';
 import { maybeAskForReview } from '../review';
 import { FONTS } from '../fonts';
 
@@ -17,8 +18,6 @@ const TOTAL_PAGES = 604;
 const LAST_PAGE_KEY = 'mushafLastPage';
 const { width: SCREEN_W } = Dimensions.get('window');
 
-const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-const arabicNumber = (n) => String(n).replace(/\d/g, d => AR_DIGITS[d]);
 const BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
 
 // Pages already fetched this session; the mushaf is browsed back and forth a lot.

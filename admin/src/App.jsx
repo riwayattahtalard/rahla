@@ -4,6 +4,7 @@ import Dashboard from './views/Dashboard';
 import ContentCMS from './views/ContentCMS';
 import AlphabetAdmin from './views/AlphabetAdmin';
 import LearnAdmin from './views/LearnAdmin';
+import StoriesAdmin from './views/StoriesAdmin';
 import CrashesAdmin from './views/CrashesAdmin';
 import ReportsAdmin from './views/ReportsAdmin';
 import Insights from './views/Insights';
@@ -49,6 +50,7 @@ export default function App() {
       {activeTab === 'content' && <ContentCMS />}
       {activeTab === 'alphabet' && <AlphabetAdmin />}
       {activeTab === 'learn' && <LearnAdmin />}
+      {activeTab === 'stories' && <StoriesAdmin />}
       {activeTab === 'insights' && <Insights />}
       {activeTab === 'crashes' && <CrashesAdmin />}
       {activeTab === 'reports' && <ReportsAdmin />}

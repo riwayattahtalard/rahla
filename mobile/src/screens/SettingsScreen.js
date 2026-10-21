@@ -409,6 +409,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               { label: t('tasbih'), icon: 'disc-outline', to: 'Tasbih' },
               { label: t('prayer_times'), icon: 'time-outline', to: 'Prayer' },
               { label: t('qibla_compass'), icon: 'compass-outline', to: 'Qibla' },
+              { label: t('stories_title'), icon: 'library-outline', to: 'Stories' },
               { label: t('names_title'), icon: 'sparkles-outline', to: 'Names' },
               { label: t('zakat_title'), icon: 'calculator-outline', to: 'Zakat' },
               { label: t('saved_items'), icon: 'bookmark-outline', to: 'Saved' },

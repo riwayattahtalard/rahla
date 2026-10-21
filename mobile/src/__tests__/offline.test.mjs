@@ -11,7 +11,7 @@ const offline = () => { throw new TypeError('Network request failed'); };
 const httpError = (status) => () => { const e = new Error('x'); e.status = status; throw e; };
 
 test('only read-only, shareable data is cacheable', () => {
-  for (const p of ['/quran/surahs', '/quran/surahs/2?lang=fr&reciter_id=1', '/azkar', '/learn/path', '/kids/curriculum', '/quran/words/1/2']) {
+  for (const p of ['/quran/surahs', '/quran/surahs/2?lang=fr&reciter_id=1', '/azkar', '/learn/path', '/kids/curriculum', '/quran/words/1/2', '/stories?lang=fr', '/stories/yusuf?lang=en&reciter_id=1']) {
     assert.ok(isCacheable(p), p);
   }
   for (const p of ['/progress', '/goals', '/kids', '/kids/3/progress', '/learn/review', '/analytics/journey']) {
