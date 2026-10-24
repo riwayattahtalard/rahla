@@ -2,7 +2,7 @@
 // on request) and the Quran passage it retells, recited by the user's
 // reciter with the current verse highlighted. Params: { slug, index }.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Image } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Image, Linking, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
 import { Page } from '../../theme';
@@ -25,6 +25,8 @@ export default function StoryChapterScreen({ T, navigation, route }) {
   const [playing, setPlaying] = useState(null); // 'narration' | 'recitation' | null
   const [current, setCurrent] = useState(-1); // verse being recited
   const [error, setError] = useState('');
+  // The phone's voice couldn't read: 'no-voice' or 'error' (a message explains what to do).
+  const [voiceIssue, setVoiceIssue] = useState(null);
   const [, markRead] = useReadProgress();
   const audioRef = useRef(null);
   const scrollRef = useRef(null);
@@ -49,6 +51,7 @@ export default function StoryChapterScreen({ T, navigation, route }) {
   // A new chapter, or leaving the screen, silences the old one.
   useEffect(() => {
     setError('');
+    setVoiceIssue(null);
     scrollRef.current?.scrollTo({ y: 0, animated: false });
     return stop;
   }, [index, focused, stop]);
@@ -71,15 +74,17 @@ export default function StoryChapterScreen({ T, navigation, route }) {
 
   const startNarration = () => {
     if (playing === 'narration') { stop(); return; }
+    setVoiceIssue(null);
     start('narration', (isCurrent) => narrate({
       text: `${chapter.title}. ${chapter.body}`,
       lang,
       audioUrl: chapter.audio_url,
-      onEnd: (ok) => {
+      onEnd: (result) => {
         if (!isCurrent()) return;
         audioRef.current = null;
         setPlaying(null);
-        if (ok) markRead(slug, chapter.id);
+        if (result === true) markRead(slug, chapter.id);
+        else if (result === 'no-voice' || result === 'error') setVoiceIssue(result);
       },
     }));
   };
@@ -102,6 +107,11 @@ export default function StoryChapterScreen({ T, navigation, route }) {
       },
     }));
   };
+
+  // Android opens its text-to-speech settings; iOS only the app's (the message says where to go).
+  const openVoiceSettings = () => (Platform.OS === 'android'
+    ? Linking.sendIntent('com.android.settings.TTS_SETTINGS').catch(() => Linking.openSettings())
+    : Linking.openSettings()).catch(() => {});
 
   const go = (i) => {
     stop();
@@ -179,6 +189,27 @@ export default function StoryChapterScreen({ T, navigation, route }) {
             </View>
           </Touchable>
 
+          {!!voiceIssue && (
+            <View style={[styles.voiceIssue, { backgroundColor: T.surface, borderColor: T.accent }]} accessibilityLiveRegion="polite">
+              <View style={[styles.voiceIssueRow, ar && { flexDirection: 'row-reverse' }]}>
+                <Ionicons name="volume-mute-outline" size={20} color={T.accentDeep} />
+                <Text style={[styles.voiceIssueText, { color: T.ink }, ar && { textAlign: 'right' }]}>
+                  {voiceIssue === 'no-voice'
+                    ? t(Platform.OS === 'ios' ? 'stories_voice_missing_ios' : 'stories_voice_missing')
+                    : t('stories_voice_error')}
+                </Text>
+              </View>
+              <View style={[styles.voiceIssueRow, { marginTop: 10 }, ar && { flexDirection: 'row-reverse' }]}>
+                <Touchable onPress={openVoiceSettings} style={[styles.voiceIssueBtn, { backgroundColor: T.accent }]} accessibilityRole="button">
+                  <Text style={{ color: onAccent, fontWeight: '700' }}>{t('stories_voice_settings')}</Text>
+                </Touchable>
+                <Touchable onPress={() => setVoiceIssue(null)} style={[styles.voiceIssueBtn, { borderColor: T.hairlineStrong, borderWidth: 1 }]} accessibilityRole="button">
+                  <Text style={{ color: T.ink, fontWeight: '600' }}>{t('adhan_dismiss')}</Text>
+                </Touchable>
+              </View>
+            </View>
+          )}
+
           <Text style={[styles.body, { color: T.ink }, rtl]}>{chapter.body}</Text>
         </View>
 
@@ -238,6 +269,10 @@ const styles = StyleSheet.create({
   listenTitle: { fontSize: 15, fontWeight: '700' },
   listenSub: { fontSize: 12, marginTop: 1 },
   body: { marginTop: 18, fontSize: 17, lineHeight: 27 },
+  voiceIssue: { marginTop: 12, borderWidth: 1, borderRadius: 14, padding: 14 },
+  voiceIssueRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  voiceIssueText: { flex: 1, fontSize: 14, lineHeight: 20 },
+  voiceIssueBtn: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 9 },
   rtl: { fontFamily: FONTS.arabic, fontSize: 19, lineHeight: 36, textAlign: 'right', writingDirection: 'rtl' },
   passage: { marginHorizontal: 14, marginTop: 26, borderRadius: 22, borderWidth: 1, overflow: 'hidden' },
   passageHead: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, paddingBottom: 6 },

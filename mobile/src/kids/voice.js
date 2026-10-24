@@ -36,7 +36,9 @@ export async function playItem(item) {
 }
 
 // Instructions are spoken too: a young child can't read them.
-const HINT_LANGUAGES = { en: 'en-US', fr: 'fr-FR', ar: 'ar' };
+// Bare codes: Android's `new Locale("en-US")` is not a language and falls
+// back to the phone's own (see stories/speech.js).
+const HINT_LANGUAGES = { en: 'en', fr: 'fr', ar: 'ar' };
 
 /** Speaks an instruction in the app language, then calls onDone. */
 // onDone fires exactly once: when the hint ends, is interrupted (the child
@@ -52,7 +54,7 @@ export function sayHint(text, lang, onDone) {
   const fallback = setTimeout(done, 5000);
   Speech.stop();
   Speech.speak(text, {
-    language: HINT_LANGUAGES[lang] || 'en-US',
+    language: HINT_LANGUAGES[lang] || 'en',
     rate: 0.95,
     onDone: done,
     onStopped: done,
