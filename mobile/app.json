@@ -113,6 +113,15 @@
         }
       ],
       "./plugins/withoutLocationService",
+      [
+        "expo-notifications",
+        {
+          "sounds": [
+            "./assets/sounds/adhan.mp3",
+            "./assets/sounds/adhan_short.wav"
+          ]
+        }
+      ],
       "expo-audio"
     ],
     "newArchEnabled": true

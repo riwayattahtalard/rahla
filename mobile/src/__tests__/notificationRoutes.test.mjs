@@ -7,6 +7,8 @@ test('prayer reminders open the prayer times, Al-Kahf opens the surah', () => {
   for (const type of ['prayer', 'before', 'jumuah']) {
     assert.deepEqual(routeForNotification({ type }), ['Tabs', { screen: 'Prayer' }]);
   }
+  assert.deepEqual(routeForNotification({ type: 'prayer', prayer: 'dhuhr', at: '2026-10-24T12:30:00.000Z' }),
+    ['Tabs', { screen: 'Prayer', params: { adhan: 'dhuhr', at: '2026-10-24T12:30:00.000Z' } }]);
   const [name, params] = routeForNotification({ type: 'kahf' });
   assert.equal(name, 'Tabs');
   assert.equal(params.params.params.n, 18);

@@ -4,12 +4,14 @@ import { Platform } from 'react-native';
 import { streakReminderPlan } from './path/reminder';
 import { prayerSchedule, OBLIGATORY, DEFAULT_PRAYER_PREFS } from './prayer/schedule';
 import { getPlace, getPrayerSettings } from './prayer/settings';
+import { reminderSound, ADHAN_CHANNEL, PRAYER_CHANNEL, ADHAN_FILES } from './prayer/sound';
 
 // Which reminders the user wants (chosen at sign-up, editable in Settings):
 // azkar, the prayers (each one can be silenced), a reminder N minutes before,
-// Jumu'a and Al-Kahf on Friday.
+// Jumu'a and Al-Kahf on Friday, and the sound at prayer time ('adhan' or
+// 'default', see prayer/sound.js).
 const PREFS_KEY = 'reminderPrefs';
-const DEFAULT_PREFS = { morning: true, evening: true, adhan: true, ...DEFAULT_PRAYER_PREFS };
+const DEFAULT_PREFS = { morning: true, evening: true, adhan: true, sound: 'adhan', ...DEFAULT_PRAYER_PREFS };
 
 export async function getReminderPrefs() {
   try {
@@ -92,10 +94,21 @@ const ID = {
   review: 'learn-review',
 };
 const PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
-// Android channel of the prayer reminders. The first one ('adhan') was created
-// with a sound file that was never bundled; a channel's sound can't change, so
-// it is replaced (and deleted) rather than reused.
-const PRAYER_CHANNEL = 'prayer-times';
+
+// Android channels of the prayer reminders: the system sound, and the adhan.
+// The very first channel ('adhan') was created with a sound file that was
+// never bundled; a channel's sound can't change, so it is deleted.
+async function ensurePrayerChannels() {
+  if (Platform.OS !== 'android') return;
+  const common = {
+    importance: Notifications.AndroidImportance.MAX,
+    vibrationPattern: [0, 250, 250, 250],
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+  };
+  await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL, { ...common, name: 'Prayer times', sound: 'default' }).catch(() => {});
+  await Notifications.setNotificationChannelAsync(ADHAN_CHANNEL, { ...common, name: 'Adhan', sound: ADHAN_FILES.android }).catch(() => {});
+  Notifications.deleteNotificationChannelAsync('adhan').catch(() => {});
+}
 
 
 Notifications.setNotificationHandler({
@@ -118,15 +131,7 @@ export const NotificationService = {
     
     if (finalStatus !== 'granted') return false;
 
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL, {
-        name: 'Prayer times',
-        importance: Notifications.AndroidImportance.MAX,
-        sound: 'default',
-        vibrationPattern: [0, 250, 250, 250],
-      }).catch(() => {});
-      Notifications.deleteNotificationChannelAsync('adhan').catch(() => {});
-    }
+    await ensurePrayerChannels();
     return true;
   },
 
@@ -147,6 +152,8 @@ export const NotificationService = {
     const prefs = await getReminderPrefs();
     if (!place || !(prefs.adhan || prefs.jumuah || prefs.kahf)) return;
     if (!(await Notifications.getPermissionsAsync()).granted) return;
+    // Permission may date from before the adhan channel existed.
+    await ensurePrayerChannels();
 
     const copy = ADHAN_COPY[lang] || ADHAN_COPY.en;
     // Prayer reminders off: every prayer silenced (Friday's reminders have their own switches).
@@ -156,16 +163,16 @@ export const NotificationService = {
     });
     for (const p of plan) {
       const [title, body] = copy[p.kind](p);
+      const { sound, channelId } = reminderSound(p.kind, prefs.sound, Platform.OS);
       await Notifications.scheduleNotificationAsync({
         identifier: p.id,
         content: {
           title,
           body,
-          // No adhan recording is bundled yet: the system sound, never silent.
-          sound: 'default',
-          data: { type: p.kind === 'adhan' ? 'prayer' : p.kind, prayer: p.key },
+          sound,
+          data: { type: p.kind === 'adhan' ? 'prayer' : p.kind, prayer: p.key, at: p.at.toISOString() },
         },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at, channelId: PRAYER_CHANNEL },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: p.at, channelId },
       }).catch(() => {});
     }
   },

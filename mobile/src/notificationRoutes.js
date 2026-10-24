@@ -3,6 +3,10 @@
 export function routeForNotification(data) {
   switch (data?.type) {
     case 'prayer':
+      // The prayer has begun: the screen can offer the whole adhan.
+      return data.prayer
+        ? ['Tabs', { screen: 'Prayer', params: { adhan: data.prayer, at: data.at } }]
+        : ['Tabs', { screen: 'Prayer' }];
     case 'before':
     case 'jumuah':
       return ['Tabs', { screen: 'Prayer' }];
