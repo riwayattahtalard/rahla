@@ -9,6 +9,7 @@ import { IslamicPattern, Ornament } from '../components/IslamicDesign';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { updateStreakWidget, updatePrayerWidget, updateVerseWidget } from '../widgets';
+import { verseRefForDay, dayKey } from '../widgets/model';
 import { NotificationService } from '../notificationService';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -68,6 +69,29 @@ export default function HomeScreen({ T, navigation }) {
 
   // Live clock so the countdown and progress bar stay current.
   const [now, setNow] = useState(new Date());
+  // Verse of the day: same daily rotation as the widget. null → the 2:286 fallback.
+  const [dailyVerse, setDailyVerse] = useState(null);
+  const today = dayKey(now);
+  useEffect(() => {
+    let alive = true;
+    const { surah, ayah } = verseRefForDay();
+    Promise.all([api.getAyahs(surah, lang), api.getSurahs()]).then(([ayahs, surahs]) => {
+      const v = ayahs.find((a) => a.number_in_surah === ayah);
+      if (!alive || !v) return;
+      setDailyVerse({
+        text_ar: v.text_ar,
+        translation: lang === 'ar' ? '' : v.translation || v.text_en || '',
+        surah_number: surah, number_in_surah: ayah,
+        surah_name_en: surahs.find((x) => x.number === surah)?.name_en || '',
+      });
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [lang, today]);
+  const verse = dailyVerse || {
+    text_ar: 'لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
+    translation: t('verse_2_286').replace(/^["«\s]+|["»\s]+$/g, ''),
+    surah_number: 2, number_in_surah: 286, surah_name_en: 'Al-Baqarah',
+  };
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(id);
@@ -378,17 +402,13 @@ export default function HomeScreen({ T, navigation }) {
         {/* Verse of the Day */}
         <Reveal index={8} style={styles.verseWrapper}>
           <View style={[styles.verseCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
-            <Text style={[styles.label, { color: T.muted }]}>{t('verse_of_day')} · 2:286</Text>
-            <Text style={[styles.verseAr, { color: T.ink }]}>لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا</Text>
-            <Text style={[styles.verseEn, { color: T.muted }]}>{t('verse_2_286')}</Text>
+            <Text style={[styles.label, { color: T.muted }]}>{t('verse_of_day')} · {verse.surah_number}:{verse.number_in_surah}</Text>
+            <Text style={[styles.verseAr, { color: T.ink }]}>{verse.text_ar}</Text>
+            {!!verse.translation && <Text style={[styles.verseEn, { color: T.muted }]}>{verse.translation}</Text>}
             <Ornament color={T.accent} width={60} style={{ alignSelf: 'center', marginTop: 14, opacity: 0.6 }} />
             <Touchable
               haptic
-              onPress={() => navigation.navigate('ShareVerse', { ayah: {
-                text_ar: 'لَا يُكَلِّفُ ٱللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
-                translation: t('verse_2_286').replace(/^["«\s]+|["»\s]+$/g, ''),
-                surah_number: 2, number_in_surah: 286, surah_name_en: 'Al-Baqarah',
-              } })}
+              onPress={() => navigation.navigate('ShareVerse', { ayah: verse })}
               style={styles.verseShare}
              accessibilityRole="button" accessibilityLabel={t('share')}>
               <Ionicons name="share-social-outline" size={18} color={T.accentDeep} />

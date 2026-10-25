@@ -1,2 +1,3 @@
 out/
 chapters.json
+.env.prod

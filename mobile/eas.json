@@ -13,6 +13,9 @@
       "environment": "preview",
       "android": {
         "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "http://rahlaapp.local:8080"
       }
     },
     "production": {
@@ -21,6 +24,9 @@
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
+      },
+      "env": {
+        "EXPO_PUBLIC_BACKEND_URL": "http://rahlaapp.local:8080"
       }
     }
   },
