@@ -68,7 +68,12 @@ export default function StoriesScreen({ T, navigation }) {
             </Touchable>
           </View>
         )}
-        ListFooterComponent={stories.length ? <Text style={[styles.note, { color: T.subtle }]}>{t('stories_images_note')}</Text> : null}
+        ListFooterComponent={stories.length ? (
+          <View>
+            <Text style={[styles.note, { color: T.subtle }]}>{t('stories_images_note')}</Text>
+            <Text style={[styles.note, { color: T.subtle, marginTop: 8 }]}>{t('stories_narration_credit')}</Text>
+          </View>
+        ) : null}
         renderItem={({ item: s, index }) => {
           const done = readCount(read, s.slug, s.chapter_count);
           return (
