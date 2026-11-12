@@ -1,244 +1,252 @@
-# 🍓 Raspberry Pi (Lite OS) Deployment Guide
+# Déploiement du backend Rahla sur Raspberry Pi 5
 
-This guide will walk you through deploying the Quarn Backend on a headless **Raspberry Pi OS Lite** (Terminal Only). Since there is no graphical interface, all steps are performed via command line.
+Ce guide décrit l'installation réelle du backend sur le Pi 5, sans Docker : Go, PostgreSQL et un service systemd. Il inclut les pièges rencontrés pendant l'installation (octobre–novembre 2026).
 
----
+## État actuel (6 novembre 2026, réinstallation complète)
 
-## 1. 🔌 Connect via SSH
+| Élément | État |
+|---|---|
+| Matériel | Raspberry Pi 5, 8 Go de RAM, carte microSD ADATA 64 Go (version de test ; un SSD NVMe est prévu pour la version finale) |
+| Système | Raspberry Pi OS Lite 64 bits (Debian 13 « trixie »), réinstallé le 6 novembre, nom de machine `rahlaapp`, utilisateur `rahlaapp`, `sudo` sans mot de passe (`/etc/sudoers.d/rahlaapp`) |
+| Accès | LAN : `rahlaapp@192.168.1.237` (clé SSH du Mac). Tailscale : `rahlaapp.tail015a17.ts.net` / `100.108.173.91` |
+| Backend | `~/Quarn-2-backup/backend`, Go 1.26.10, service `rahla-api`, port 8080 |
+| Base de données | PostgreSQL 17 : `database_backup.sql` (mai) restaurée, puis migrations `0000` à `0022_prophet_stories` (25 prophètes, 73 chapitres). Mot de passe et `JWT_SECRET` aléatoires, uniquement dans le `.env` du Pi |
+| Fichiers audio | `backend/static/audio` (4,9 Go), copiés avec rsync |
+| Accès depuis Internet | **Tailscale Funnel actif** : `https://rahlaapp.tail015a17.ts.net` (santé, API et audio vérifiés depuis Internet ; la vraie IP du client apparaît bien dans les logs) |
+| APK | `~/Downloads/Rahla-test-2026-11-03.apk` pointe sur cette URL |
 
-To manage your Pi from your main computer, use SSH.
-
-1. Find your Pi's IP address. If `ifconfig` shows `127.0.1.1`, ignore it (that is the loopback address). Instead, use:
-   ```bash
-   hostname -I
-   ```
-   _Your actual IP is `192.168.100.52`._
-2. From your main computer, open a terminal and SSH into the Pi:
-   ```bash
-   ssh root@192.168.100.52
-   ```
-
----
-
-## 2. 📦 Install Docker & Docker Compose
-
-Since this is a fresh Lite OS, you need to install Docker.
-
-1. **Update packages:**
-   ```bash
-   sudo apt update && sudo apt upgrade -y
-   ```
-2. **Install Docker:**
-   ```bash
-   curl -sSL https://get.docker.com | sh
-   ```
-3. **Add your user to the Docker group** (so you don't have to type `sudo` before every docker command):
-   ```bash
-   sudo usermod -aG docker $USER
-   ```
-   _(Log out and log back in, or reboot the Pi, for this to take effect: `exit` then SSH back in)._
+Règle : on ne pousse rien sur GitHub et on ne déploie rien sur le Pi sans l'accord explicite du propriétaire.
 
 ---
 
-## 3. 📂 Get the Project Code
+## 1. Préparer la carte SD
 
-You can transfer the project via Git or secure copy (`scp`).
+1. Avec **Raspberry Pi Imager**, choisir **Raspberry Pi OS Lite (64-bit)**.
+2. Avant d'écrire la carte, ouvrir les réglages (roue dentée) :
+   - nom de machine : `rahlaapp`
+   - utilisateur : `rahlaapp`, avec un mot de passe **sans `$`** (le shell interprète ce caractère et ça casse les scripts)
+   - SSH : activé, connexion par mot de passe
+3. Écrire la carte, la mettre dans le Pi, puis le démarrer.
 
-**Option A: Using Git (Recommended)**
+## 2. Se connecter en SSH
 
 ```bash
-sudo apt install git -y
-git clone https://github.com/your-username/quarn-repo.git
-cd quarn-repo
+ping rahlaapp.local
+ssh rahlaapp@rahlaapp.local        # l'utilisateur est rahlaapp, pas pi
 ```
 
-**Option B: Using SCP (from your main computer)**
-If the code is only on your computer, run this from your _main computer's terminal_:
+Pièges rencontrés :
+- `Permission denied` : on essayait de se connecter avec `pi@`. L'utilisateur s'appelle `rahlaapp`.
+- `REMOTE HOST IDENTIFICATION HAS CHANGED` : ça arrive après avoir réécrit la carte. Corriger avec `ssh-keygen -R rahlaapp.local`.
+- `rahlaapp.local` ne fonctionne que sur le même réseau local. Pour l'accès à distance, utiliser Tailscale (section 9).
+
+## 3. Installer les logiciels
 
 ```bash
-scp -r /Users/safraououssema/Downloads/Quarn\ 2 root@192.168.100.52:~/quarn
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y git build-essential postgresql postgresql-contrib
+
+# Go (version ARM64) : prendre la version demandée par backend/go.mod (actuellement go 1.26)
+wget https://go.dev/dl/go1.26.10.linux-arm64.tar.gz
+sudo rm -rf /usr/local/go && sudo tar -C /usr/local -xzf go1.26.10.linux-arm64.tar.gz && rm go1.26.10.linux-arm64.tar.gz
+echo 'export PATH=$PATH:/usr/local/go/bin' >> ~/.bashrc && source ~/.bashrc
+go version
+
+sudo systemctl enable --now postgresql
 ```
 
-Then SSH into the Pi and `cd ~/quarn`.
+Node.js n'est pas nécessaire sur le Pi : le backend est écrit en Go.
 
----
+## 4. Récupérer le code
 
-## 4. 🚀 Run the Backend
+GitHub n'accepte plus les mots de passe pour `git clone` ou `git pull` en HTTPS. Il faut ajouter une clé SSH :
 
-We have created a specific `docker-compose.pi.yml` file to run on a Raspberry Pi 3 B. It limits database memory usage to prevent your Pi from crashing due to low RAM (1GB).
-
-1. Navigate to the backend directory:
-   ```bash
-   cd backend
-   ```
-2. Create `backend/.env` with your secrets (it is **not** copied into the Docker image — compose loads it via `env_file`). At minimum:
-   ```bash
-   JWT_SECRET=<long random string, e.g. from: openssl rand -hex 32>
-   MAILTRAP_TOKEN=...
-   MAILTRAP_SENDER_EMAIL=...
-   MAILTRAP_SENDER_NAME=Quarn
-   # Optional: a real DB password (only takes effect on a fresh database volume)
-   # POSTGRES_PASSWORD=...
-   ```
-   Postgres is bound to `127.0.0.1:5432`, so it is reachable from the Pi itself but not from the rest of the network.
-3. Start the services in detached (background) mode:
-   ```bash
-   docker compose -f docker-compose.pi.yml up --build -d
-   ```
-4. Check the logs to ensure the server and database started successfully:
-   ```bash
-   docker compose -f docker-compose.pi.yml logs -f
-   ```
-   _(Press `Ctrl+C` to exit the logs)._
-5. **Database migrations are automatic.** On start, the backend applies any new file from `backend/migrations/` (in order, once each, tracked in the `schema_migrations` table) and refuses to start if one fails — check the logs for `migration applied`. The older top-level `*.sql` scripts are one-off seeds and are not re-run.
-6. **Admin access** — `/api/admin/*` and the admin dashboard only accept users with `is_admin = true`. Promote your account once:
-   ```bash
-   docker exec -i quarn_db psql -U quarn_user -d quarn_db -c "UPDATE users SET is_admin = true WHERE email = 'you@example.com';"
-   ```
-
----
-
-## 5. 🌍 Expose the Backend with Ngrok (Optional but Recommended)
-
-Since your home internet likely has a dynamic IP address, you can use Ngrok to get a public, stable URL for your mobile app to connect to.
-
-1. **Install Ngrok** on the Pi:
-   ```bash
-   curl -s https://ngrok-agent.s3.amazonaws.com/ngrok.asc | sudo tee /etc/apt/trusted.gpg.d/ngrok.asc >/dev/null
-   echo "deb https://ngrok-agent.s3.amazonaws.com buster main" | sudo tee /etc/apt/sources.list.d/ngrok.list
-   sudo apt update
-   sudo apt install ngrok
-   ```
-2. **Authenticate Ngrok**:
-   Get your authtoken from your Ngrok dashboard and run:
-   ```bash
-   ngrok config add-authtoken YOUR_AUTHTOKEN
-   ```
-3. **Start the Tunnel** (Forwarding port 8080):
-   ```bash
-   ngrok http 8080
-   ```
-   _(Ngrok will display a URL like `https://abcdef123.ngrok.app`. This is the backend URL for the mobile app — see section 6.)_
-
-   The Pi compose file sets `PROXY_HEADER=X-Forwarded-For`, so rate limits apply per real client IP instead of treating every ngrok request as one user.
-
-> **Tip to run Ngrok in the background:**
-> If you close the terminal, Ngrok will stop. To keep it running, use `nohup`:
->
-> ```bash
-> nohup ngrok http 8080 > /dev/null 2>&1 &
-> ```
-
----
-
-## 6. 📱 Update the Mobile App
-
-Now that your backend is running on the Pi, you need to point your mobile app to it.
-
-1. On your **main computer**, copy `mobile/.env.example` to `mobile/.env`.
-2. Set `EXPO_PUBLIC_BACKEND_URL` (no trailing `/api`) to:
-   - Your Pi's local network IP (`http://192.168.100.52:8080`) if you only want it to work on your home Wi-Fi.
-   - Your **Ngrok URL** (e.g., `https://abcdef123.ngrok.app`) if you want the app to work from anywhere (cellular data, testing with friends, etc).
-3. Restart Expo with a cleared cache (`npx expo start -c`) or rebuild. For EAS builds, set the same variable in the build profile's `env` block in `eas.json`.
-
----
-
-## 7. 🛡️ Auto-Start (Power Outage Resilience)
-
-If your Raspberry Pi loses power or restarts, you want Docker and Ngrok to turn back on automatically.
-
-### Auto-Start Docker Backend
-Tell Docker to always restart your containers:
 ```bash
-docker update --restart unless-stopped quarn_db quarn_backend
+ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N ""
+cat ~/.ssh/id_ed25519.pub     # à ajouter sur https://github.com/settings/keys
 ```
 
-### Auto-Start Ngrok
-To ensure Ngrok starts automatically on boot and uses your authtoken, use this command (it automatically finds the `ngrok` location on your Pi):
+La première fois, le code a été copié depuis le Mac avec `scp -r` dans `~/Quarn-2-backup`. Ensuite, on a fait pointer le dépôt vers GitHub :
 
 ```bash
-NGROK_PATH=$(which ngrok)
-sudo tee /etc/systemd/system/ngrok.service > /dev/null <<EOF
+cd ~/Quarn-2-backup
+git remote set-url origin git@github.com:SafraouOussema/Quarn-2.git
+git pull origin main
+```
+
+## 5. Base de données
+
+Le backend lit **`DB_URL`** (et non `DATABASE_URL`). Si `DB_URL` est absent, il utilise par défaut `postgres://quarn_user:quarn_pass@localhost:5432/quarn_db?sslmode=disable`.
+
+```bash
+sudo -u postgres psql <<'EOF'
+CREATE USER quarn_user WITH PASSWORD 'quarn_pass';
+CREATE DATABASE quarn_db OWNER quarn_user;
+GRANT ALL PRIVILEGES ON DATABASE quarn_db TO quarn_user;
+EOF
+```
+
+Restaurer la sauvegarde **avant** le premier démarrage du backend, pour avoir le texte du Coran, les traductions et les récitants. (Depuis le 12 novembre 2026 le backend démarre aussi sur une base vide : il applique lui-même `migrations/init.sql` puis les migrations numérotées. Avant, `0000_baseline` échouait avec `relation "users" does not exist`.)
+
+```bash
+# depuis le Mac
+scp "database_backup.sql" rahlaapp@rahlaapp.local:~/
+# sur le Pi
+psql -U quarn_user -d quarn_db -h localhost < ~/database_backup.sql
+psql -U quarn_user -d quarn_db -h localhost -c "SELECT COUNT(*) FROM users;"
+```
+
+Pièges rencontrés :
+- Toujours ajouter `-h localhost`. Sans cette option, `psql` passe par le socket local et répond `Peer authentication failed`.
+- Un mot de passe qui commence par `$` est vidé par le shell dans `CREATE USER ... '$Mot...'`. Le compte est alors créé avec un mot de passe différent de celui qu'on croit.
+
+## 6. Configurer `backend/.env`
+
+```bash
+DB_URL=postgres://quarn_user:quarn_pass@localhost:5432/quarn_db?sslmode=disable
+JWT_SECRET=<générer avec : openssl rand -base64 32>
+PORT=8080
+ALLOWED_ORIGINS=http://localhost:3000
+PROXY_HEADER=X-Forwarded-For      # nécessaire derrière Tailscale Funnel (section 9)
+# MAILTRAP_TOKEN=...              # facultatif : sans lui, aucun e-mail n'est envoyé
+```
+
+Sans `JWT_SECRET`, le backend refuse de démarrer.
+
+## 7. Compiler et lancer comme service
+
+```bash
+cd ~/Quarn-2-backup/backend
+go build -o rahla-api .
+./rahla-api        # test : attendre le message "server starting on port 8080", puis Ctrl+C
+```
+
+Créer le service systemd, qui redémarre tout seul après une coupure de courant :
+
+```bash
+sudo tee /etc/systemd/system/rahla-api.service > /dev/null <<'EOF'
 [Unit]
-Description=Ngrok Tunnel
-After=network.target
+Description=Rahla API Server
+After=network.target postgresql.service
+Requires=postgresql.service
 
 [Service]
-# We point to your specific config file to ensure your Authtoken is loaded
-ExecStart=$NGROK_PATH http --config=/root/.config/ngrok/ngrok.yml --url=unlivable-nearest-moisture.ngrok-free.dev 8080
+Type=simple
+User=rahlaapp
+WorkingDirectory=/home/rahlaapp/Quarn-2-backup/backend
+ExecStart=/home/rahlaapp/Quarn-2-backup/backend/rahla-api
 Restart=always
-User=root
+RestartSec=10
 
 [Install]
 WantedBy=multi-user.target
 EOF
-
-### Mobile App (Android)
-For instructions on building the Android APK, stabilizing the environment, and handling permissions, refer to the [ANDROID_BUILD_GUIDE.md](./ANDROID_BUILD_GUIDE.md).
-
-#### Voice Recognition Note
-The mobile app requires native speech recognition permissions. If deploying to users for the first time, ensure they know that microphone access is required for pronunciation exercises. A "Skip" button is provided in case permissions are denied.
+sudo systemctl daemon-reload
+sudo systemctl enable --now rahla-api
+curl http://localhost:8080/health
 ```
 
-Then enable and start the service:
+Fichiers audio (4,9 Go, environ 30 minutes de copie) : ne pas redémarrer le Pi pendant la copie.
+
 ```bash
-systemctl daemon-reload
-systemctl enable ngrok
-systemctl restart ngrok
+scp -r "/Users/safraououssema/Downloads/Quarn 2/backend/static/audio/"* \
+  rahlaapp@rahlaapp.local:~/Quarn-2-backup/backend/static/audio/
 ```
 
----
+## 8. Mettre à jour le backend (nouvelle version)
 
-## 8. 💾 Database Data Migration
-
-To move your users and progress from your Mac to the Raspberry Pi:
-
-1. **On your Mac:** Create a database backup.
-   ```bash
-   docker exec -t quarn_db pg_dump -U quarn_user -d quarn_db > database_backup.sql
-   ```
-2. **Transfer to Pi:**
-   ```bash
-   scp database_backup.sql root@192.168.100.52:~/quarn/
-   ```
-3. **Import on Pi:**
-   ```bash
-   cat ~/quarn/database_backup.sql | docker exec -i quarn_db psql -U quarn_user -d quarn_db
-   ```
-
----
-
-## 9. 📦 Mobile Production Build (EAS)
-
-To generate an APK for your friends without needing Android Studio installed:
-
-1. **Install EAS CLI:** `sudo npm install -g eas-cli`
-2. **Login:** `eas login`
-3. **Build APK:** 
-   ```bash
-   eas build -p android --profile preview
-   ```
-   _This will take 10-15 minutes and give you a download link for the .apk file._
-
----
-
-## 10. 🛠️ Troubleshooting
-
-### "Login Failed" or "Registration Failed"
-If you get a generic error, check the backend logs on the Pi:
 ```bash
-docker logs quarn_backend --tail 50
+cd ~/Quarn-2-backup && git pull origin main
+cd backend && go build -o rahla-api .
+sudo systemctl restart rahla-api
+sudo journalctl -u rahla-api -n 30 --no-pager    # chercher les lignes "migration applied"
 ```
 
-### Resetting a User Password (Manual)
-If a user forgets their password, you can delete them so they can re-register:
+Les nouvelles migrations, et les données qu'elles contiennent (par exemple les histoires des prophètes), **s'appliquent automatiquement au démarrage**. Elles ne sont sautées que si `SKIP_MIGRATIONS=true`. Il n'y a rien à copier à la main dans la base. Le 24 octobre, la migration `0022_prophet_stories` s'est appliquée en moins d'une seconde. Le script `deploy-backend.sh` utilisé ce jour-là est resté bloqué pendant une heure sans raison utile : ne pas le réutiliser.
+
+Vérification :
+
 ```bash
-docker exec -it quarn_db psql -U quarn_user -d quarn_db -c "DELETE FROM users WHERE email = 'user@email.com';"
+psql -U quarn_user -d quarn_db -h localhost -c "SELECT COUNT(*) FROM prophets; SELECT COUNT(*) FROM prophet_story_chapters;"
 ```
 
-### Android Studio "Command 'node' not found"
-If you open Android Studio on Mac and it fails to find node, close it and open it from the terminal:
+## 9. Accès stable depuis Internet : Tailscale (en place depuis le 6 novembre)
+
+Au premier lancement de Funnel, l'erreur TLS `curl: (35)` est normale pendant une à deux minutes, le temps que le certificat soit délivré. Dans `journalctl -u tailscaled`, attendre la ligne `got cert`.
+
+L'adresse IP du Pi (`192.168.1.234`, puis `.237`) change, et `rahlaapp.local` ne fonctionne ni en 4G ni sur la plupart des téléphones Android. On utilise la même solution que pour le projet GSA :
+
+- **Tailscale** pour l'administration (SSH, déploiement) : le nom `rahlaapp.tail015a17.ts.net` ne change jamais.
+- **Tailscale Funnel** pour l'app : il publie le port 8080 en HTTPS public sur `https://rahlaapp.tail015a17.ts.net`. C'est le Pi qui ouvre la connexion vers l'extérieur, donc il n'y a aucun port à ouvrir sur la box, et un changement d'IP ne casse rien.
+
 ```bash
-cd mobile/android
-open -a "Android Studio" .
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up --ssh --hostname=rahlaapp      # valider le lien affiché (même compte que GSA)
+sudo tailscale funnel --bg 8080                  # reste actif après un redémarrage
+tailscale funnel status
+echo "PROXY_HEADER=X-Forwarded-For" >> ~/Quarn-2-backup/backend/.env
+sudo systemctl restart rahla-api
+```
+
+Test depuis un téléphone en 4G : `https://rahlaapp.tail015a17.ts.net/health`.
+
+Si `tailscale funnel status` affiche un autre nom, il faut changer l'URL de l'app (section 11) et recompiler l'APK.
+
+Plus tard, avec un nom de domaine : Cloudflare Tunnel (par exemple `api.rahla.app`).
+
+## 10. Réseau : à ne pas faire, et comment réparer
+
+**Ne pas mettre d'IP fixe dans `/etc/network/interfaces`.** Debian 13 gère le réseau avec NetworkManager, et un bloc `auto eth0 / iface eth0 inet static` ajouté dans ce fichier a probablement coupé le réseau au redémarrage suivant. Pour avoir une adresse stable, utiliser Tailscale (section 9), ou à défaut une réservation DHCP dans l'interface de la box.
+
+### 10.1 Réparer un Pi qui n'apparaît plus sur le réseau
+
+Symptôme : la LED verte est allumée, mais aucun appareil Raspberry Pi n'apparaît au scan du réseau, même branché en Ethernet. Les adresses MAC des Pi 5 commencent par `2c:cf:67` ou `d8:3a:dd`.
+
+Il faut un écran (câble **micro-HDMI**) et un clavier :
+
+```bash
+sudo nano /etc/network/interfaces    # supprimer le bloc auto eth0 / iface eth0 inet static / address / netmask / gateway
+sudo reboot
+ip addr                              # doit afficher une adresse 192.168.1.x sur eth0 ou wlan0
+```
+
+À éviter : réécrire la carte SD avec Raspberry Pi Imager. Ça efface la base du Pi, avec la progression enregistrée depuis le 24 octobre, que la sauvegarde `database_backup.sql` de mai ne contient pas.
+
+## 11. APK Android pointant vers le Pi
+
+L'URL du backend est intégrée à l'app au moment de la compilation. Elle est définie à trois endroits :
+- `mobile/eas.json` : profils `preview` et `production`, variable `EXPO_PUBLIC_BACKEND_URL`
+- `mobile/.env`
+- `mobile/src/config.js` : `DEFAULT_BACKEND`, l'adresse utilisée si la variable est absente
+
+Valeur actuelle : `https://rahlaapp.tail015a17.ts.net`. Il faut du HTTPS : un APK de release Android bloque le `http://` non chiffré.
+
+Compilation locale, sans EAS. **Gradle et CMake plantent sur le chemin `Quarn 2` à cause de l'espace**, donc on compile dans une copie :
+
+```bash
+B=/tmp/rahla-build
+rsync -a --delete --exclude /node_modules --exclude /android --exclude /ios "/Users/safraououssema/Downloads/Quarn 2/mobile/" $B/
+ln -sfn "/Users/safraououssema/Downloads/Quarn 2/mobile/node_modules" $B/node_modules
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+cd $B && CI=1 npx expo prebuild --platform android --no-install --clean
+cd android && ./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a
+cp app/build/outputs/apk/release/app-release.apk ~/Downloads/Rahla-test-$(date +%F).apk
+```
+
+Pour vérifier que l'APK contient la bonne URL :
+
+```bash
+unzip -p ~/Downloads/Rahla-test-*.apk assets/index.android.bundle | LC_ALL=C grep -a -o "rahlaapp\.[a-z0-9.]*"
+```
+
+Dernier APK : `~/Downloads/Rahla-test-2026-11-03.apk`. Il pointe sur l'URL Funnel et ne fonctionnera qu'une fois la section 9 faite.
+
+## 12. Commandes utiles
+
+```bash
+sudo systemctl status rahla-api          # état du service
+sudo journalctl -u rahla-api -f          # logs en direct
+df -h && free -h                         # espace disque et mémoire
+pg_dump -U quarn_user -h localhost quarn_db | gzip > ~/backup_$(date +%F).sql.gz   # sauvegarde de la base
 ```

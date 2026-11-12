@@ -15,7 +15,7 @@
 // Set EXPO_PUBLIC_BACKEND_URL per environment (mobile/.env for local runs, or the
 // `env` block of a profile in eas.json for builds). Expo inlines it at build time,
 // so changing the tunnel/domain no longer requires editing code.
-// The fallback is the current Raspberry Pi ngrok tunnel.
-const DEFAULT_BACKEND = 'https://unlivable-nearest-moisture.ngrok-free.dev';
+// The fallback is the Raspberry Pi, published over HTTPS by Tailscale Funnel.
+const DEFAULT_BACKEND = 'https://rahlaapp.tail015a17.ts.net';
 export const BACKEND_BASE = (process.env.EXPO_PUBLIC_BACKEND_URL || DEFAULT_BACKEND).replace(/\/+$/, '');
 export const BASE_URL = `${BACKEND_BASE}/api`;

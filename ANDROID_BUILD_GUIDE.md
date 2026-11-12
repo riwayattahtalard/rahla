@@ -38,7 +38,7 @@ again and rebuild. To test: long-press the home screen → Widgets → search "Q
 
 ### Testing against the local backend
 Create `mobile/.env` with `EXPO_PUBLIC_BACKEND_URL=http://<your Mac's IP>:8080` (`ipconfig getifaddr en0`),
-the phone on the same Wi-Fi, then `npx expo start --dev-client --clear`. Debug builds allow plain HTTP;
+the phone on the same Wi-Fi, then `npx expo start --dev-client --clear`. Debug builds allow plain HTTP, and so do test APKs from step 4;
 release builds need HTTPS.
 
 ### 3. Generate the Release APK
@@ -46,6 +46,41 @@ release builds need HTTPS.
 2. Click **"Sync Project with Gradle Files"**.
 3. Select **Build Variants** (bottom left) and set `:app` to `release`.
 4. Click **Build > Build Bundle(s) / APK(s) > Build APK(s)**.
+
+### 4. Test APK for a phone (command line, recommended)
+The way every test APK since 2026-10-08 was built. One command, about 10 min the first time
+(Gradle cache makes later builds much faster):
+```bash
+mobile/scripts/build-test-apk.sh                 # → ~/Downloads/Rahla-test-<date>.apk
+mobile/scripts/build-test-apk.sh ~/Downloads/x.apk   # custom output name
+```
+
+Before building:
+1. **Backend URL** — the APK uses `EXPO_PUBLIC_BACKEND_URL` from `mobile/.env`, baked in at build
+   time. Today: `http://rahlaapp.local:8080` (the Raspberry Pi, 192.168.1.237). For the Docker backend
+   on the Mac use `http://<ipconfig getifaddr en0>:8080` instead.
+2. **Check it answers**: `curl http://rahlaapp.local:8080/health` → `200`.
+3. **Commit or not** — the build uses the working tree, so uncommitted edits in `mobile/` are included.
+
+What the script does:
+1. Copies `mobile/` to a temp folder (without `node_modules`, `android`, `ios`) and symlinks
+   `node_modules`, so your own `mobile/android` and `app.json` stay untouched.
+2. In the copy only, sets `usesCleartextTraffic: true` in the `expo-build-properties` plugin, so the
+   release build may call a plain `http://` backend.
+3. `CI=1 npx expo prebuild --platform android --no-install`.
+4. `./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a` with Android Studio's JDK
+   (`/Applications/Android Studio.app/Contents/jbr/Contents/Home`).
+5. Copies `app-release.apk` to the output path.
+
+After building:
+- If the JS looked unchanged, Gradle may reuse the old bundle. To confirm a change is inside:
+  `unzip -p <apk> assets/index.android.bundle | grep -ac "<a string from your change>"`.
+- Install: send the APK to the phone and open it (allow "install unknown apps").
+- On the phone's browser, open `<backend URL>/health`: if it doesn't load, the app can't connect either.
+- New features with server code (e.g. stories) also need the backend on the Pi redeployed.
+
+Limits: arm64 phones only, signed with the debug key — for testing, never for the Play Store
+(the store build is `eas build --profile production`, HTTPS backend).
 
 ---
 
