@@ -9,6 +9,7 @@ import (
 	apphttp "github.com/SafraouOussema/quarn-backend/internal/delivery/http"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/helmet"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/gofiber/fiber/v2/middleware/requestid"
@@ -80,9 +81,28 @@ func NewServer(cfg Config, c *Container) *fiber.App {
 		TrustedProxies:          []string{"127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"},
 		EnableIPValidation:      true,
 		ErrorHandler:            errorHandler,
+		// A client that sends its request slowly, or never, must not hold a
+		// connection for ever (slowloris). Uploads of a whole surah fit in
+		// ReadTimeout; a 100 MB recitation download may take longer than
+		// WriteTimeout on a slow network, so writes are left unbounded and
+		// idle connections are closed instead.
+		ReadTimeout: 2 * time.Minute,
+		IdleTimeout: 2 * time.Minute,
 	})
 
 	app.Use(recover.New(recover.Config{EnableStackTrace: true})) // first: wraps everything
+	// Security headers on every answer. On the Pi nothing sits in front of the
+	// API (Tailscale Funnel terminates TLS and forwards as is), so they must
+	// come from here. HSTS is left to the TLS terminator.
+	app.Use(helmet.New(helmet.Config{
+		XSSProtection:             "0", // obsolete header, browsers ignore or misuse it
+		ContentTypeNosniff:        "nosniff",
+		XFrameOptions:             "DENY",
+		ReferrerPolicy:            "strict-origin-when-cross-origin",
+		CrossOriginEmbedderPolicy: "unsafe-none", // audio must stay embeddable by the admin panel
+		CrossOriginResourcePolicy: "cross-origin",
+		ContentSecurityPolicy:     "default-src 'none'; frame-ancestors 'none'",
+	}))
 	app.Use(requestid.New())
 	app.Use(apphttp.RequestLogger())
 	app.Use(apphttp.BodySizeLimit(defaultBodyLimit, map[string]int{

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 	// Time zone data inside the binary: the Alpine image has no
 	// /usr/share/zoneinfo, so every LoadLocation failed and users' streaks
 	// and daily goals were counted in UTC.
@@ -54,8 +55,10 @@ func main() {
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	<-stop
 
+	// In-flight requests get a few seconds to finish; systemd then restarts
+	// us. Without a deadline, one stuck download could block the restart.
 	logger.Info().Msg("shutting down…")
-	if err := server.Shutdown(); err != nil {
+	if err := server.ShutdownWithTimeout(10 * time.Second); err != nil {
 		logger.Error().Err(err).Msg("shutdown")
 	}
 }
