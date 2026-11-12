@@ -1,3 +1,10 @@
+-- Bootstrap schema: the first tables of the project (users, azkar, surahs,
+-- ayahs, stats, favorites, audio, activity logs). database.Migrate applies it
+-- once, before the numbered migrations, and records it as version "init".
+-- It used to run only through the PostgreSQL Docker entrypoint, so a native
+-- install (the Pi) could not start on an empty database. Every statement is
+-- idempotent: on an existing database it changes nothing.
+
 -- Users table
 CREATE TABLE IF NOT EXISTS users (
     id UUID PRIMARY KEY,
@@ -102,14 +109,6 @@ CREATE TABLE IF NOT EXISTS user_favorites (
     PRIMARY KEY (user_id, azkar_id)
 );
 
--- Seed some Azkar Items
-INSERT INTO azkar_items (category_id, text_ar, text_en, target_count) VALUES
-('morning', 'أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ', 'We have reached the morning and at this very time unto Allah belongs all sovereignty.', 1),
-('morning', 'اللَّهُمَّ بِكَ أَصْبَحْنَا، وَبِكَ أَمْسَيْنَا', 'O Allah, by your leave we have reached the morning and by Your leave we have reached the evening.', 1),
-('evening', 'أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ', 'We have reached the evening and at this very time unto Allah belongs all sovereignty.', 1),
-('sleep', 'بِاسْمِكَ رَبِّي وَضَعْتُ جَنْبِي', 'In Your name, my Lord, I lay my side down.', 1)
-ON CONFLICT DO NOTHING;
-
 -- Audio Metadata
 CREATE TABLE IF NOT EXISTS audio_metadata (
     id SERIAL PRIMARY KEY,
@@ -123,11 +122,6 @@ CREATE TABLE IF NOT EXISTS audio_metadata (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
--- Seed Sample Audio
-INSERT INTO audio_metadata (entity_type, entity_id, reciter_name, file_url, duration) VALUES
-('surah', '1', 'Mishary Alafasy', 'https://download.quranicaudio.com/quran/mishari_al_afasy/001.mp3', 42)
-ON CONFLICT DO NOTHING;
-
 -- User Activity Logs (for Analytics)
 CREATE TABLE IF NOT EXISTS user_activity_logs (
     id SERIAL PRIMARY KEY,
@@ -139,5 +133,5 @@ CREATE TABLE IF NOT EXISTS user_activity_logs (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX idx_activity_event ON user_activity_logs(event_type);
-CREATE INDEX idx_activity_created ON user_activity_logs(created_at);
+CREATE INDEX IF NOT EXISTS idx_activity_event ON user_activity_logs(event_type);
+CREATE INDEX IF NOT EXISTS idx_activity_created ON user_activity_logs(created_at);

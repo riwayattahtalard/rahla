@@ -10,9 +10,17 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-// Migrate applies every *.sql file from migrations that isn't recorded in
-// schema_migrations yet, in name order, each in its own transaction. A failing
-// migration stops startup: running against a half-migrated schema is worse.
+// bootstrapFile is the first schema (users, azkar, surahs…), applied before
+// the numbered migrations and recorded under bootstrapVersion.
+const (
+	bootstrapFile    = "init.sql"
+	bootstrapVersion = "init"
+)
+
+// Migrate applies the bootstrap schema, then every numbered *.sql file from
+// migrations that isn't recorded in schema_migrations yet, in name order, each
+// in its own transaction. A failing migration stops startup: running against a
+// half-migrated schema is worse.
 func Migrate(db *sqlx.DB, migrations fs.FS) error {
 	if _, err := db.Exec(`
 		CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -22,11 +30,13 @@ func Migrate(db *sqlx.DB, migrations fs.FS) error {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
 
-	names, err := fs.Glob(migrations, "*.sql")
+	names, err := fs.Glob(migrations, "[0-9]*.sql")
 	if err != nil {
 		return err
 	}
 	sort.Strings(names)
+	// The bootstrap schema first: the numbered migrations alter its tables.
+	names = append([]string{bootstrapFile}, names...)
 
 	applied := map[string]bool{}
 	var done []string
@@ -39,6 +49,9 @@ func Migrate(db *sqlx.DB, migrations fs.FS) error {
 
 	for _, name := range names {
 		version := strings.TrimSuffix(name, ".sql")
+		if name == bootstrapFile {
+			version = bootstrapVersion
+		}
 		if applied[version] {
 			continue
 		}

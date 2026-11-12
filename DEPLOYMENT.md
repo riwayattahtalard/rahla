@@ -24,7 +24,7 @@ backend ──▶ asr (optional speech recognition, not exposed)
    cd deploy && docker compose -f docker-compose.prod.yml up -d --build
    ```
    Caddy obtains the certificates on first start. Check `https://api.<domain>/health`.
-5. **Data**: a fresh database gets the full schema on its own (`init.sql`, then the migrations at start-up, starting with `0000_baseline`; courses included), so the API starts on an empty database. The Quran text, translations, reciters and azkar come from the existing database. Load them once from a dump of the current machine:
+5. **Data**: a fresh database gets the full schema on its own (the API applies `migrations/init.sql` then the numbered migrations at start-up; courses included), so the API starts on an empty database. The Quran text, translations, reciters and azkar come from the existing database. Load them once from a dump of the current machine:
    ```bash
    docker exec quarn_db pg_dump -U quarn_user --no-owner quarn_db | gzip > quarn-initial.sql.gz   # on the old machine
    cd deploy && ./restore.sh quarn-initial.sql.gz                                              # on the server

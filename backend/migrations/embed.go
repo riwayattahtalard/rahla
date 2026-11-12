@@ -1,5 +1,6 @@
-// Package migrations embeds the versioned SQL migrations into the binary.
-// Files are applied in name order (0001_..., 0002_...) by database.Migrate,
+// Package migrations embeds the SQL schema into the binary: init.sql (the
+// bootstrap schema, applied first as version "init") and the versioned
+// migrations, applied in name order (0000_..., 0001_...) by database.Migrate,
 // each exactly once, tracked in the schema_migrations table.
 //
 // The older one-off seeds and fixes (now in backend/legacy-sql/) were
