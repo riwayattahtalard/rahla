@@ -311,10 +311,24 @@ export const api = {
   removeAssignment: (circleId, id) => sendOrError('DELETE', `/circles/${circleId}/assignments/${id}`),
   getAssignmentReport: (circleId, id) => get(`/circles/${circleId}/assignments/${id}/report`),
 
+  // ── Shared khatm in a circle (30 juz split between members) ────
+  getCircleKhatms: (circleId) => get(`/circles/${circleId}/khatms`, []),
+  createCircleKhatm: (circleId, title) => sendOrError('POST', `/circles/${circleId}/khatms`, { title: title || '' }),
+  deleteCircleKhatm: (circleId, id) => sendOrError('DELETE', `/circles/${circleId}/khatms/${id}`),
+  claimJuz: (circleId, id, juz, take = true) => sendOrError(take ? 'POST' : 'DELETE', `/circles/${circleId}/khatms/${id}/juz/${juz}/claim`),
+  markJuzRead: (circleId, id, juz, done = true) => sendOrError(done ? 'POST' : 'DELETE', `/circles/${circleId}/khatms/${id}/juz/${juz}/done`),
+
+  // ── Ramadan season (public): the country's month starts and zakat
+  // al-fitr, and the team's announcements (shown as notifications).
+  getSeasonCalendar: (country) => get(`/season/calendar?country=${encodeURIComponent(country || '')}`, null),
+  getAnnouncements: (country, lang, after) =>
+    get(`/announcements?country=${encodeURIComponent(country || '')}&lang=${lang || ''}&after=${after || 0}`, []),
+
   // ── Mushaf pages & khatm ────────────────────────────────────────
   getPage: (page, lang = 'en', reciterId = 1) => get(`/quran/pages/${page}?lang=${lang}&reciter_id=${reciterId}`, []),
   getKhatm: () => get('/khatm'),
-  startKhatm: (days) => sendOrError('POST', '/khatm', { days }),
+  // startDate: 'YYYY-MM-DD' to begin later (the 1st of Ramadan), else today.
+  startKhatm: (days, startDate) => sendOrError('POST', '/khatm', startDate ? { days, start_date: startDate } : { days }),
   markKhatmDay: (day, done = true) => sendOrError(done ? 'POST' : 'DELETE', `/khatm/days/${day}`),
   abandonKhatm: () => sendOrError('DELETE', '/khatm'),
 

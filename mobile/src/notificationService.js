@@ -41,18 +41,30 @@ const ADHAN_COPY = {
     before: (p) => [`${p.en} in ${p.minutes} min`, 'Get ready for the prayer.'],
     jumuah: () => ["Jumu'ah today 🕌", 'In an hour. Ghusl, perfume, and go early.'],
     kahf: () => ['Surat Al-Kahf 📖', "It's Friday: a light between the two Fridays. Tap to read it."],
+    suhoor: (p) => [`Suhoor ends in ${p.minutes} min 🌙`, 'Eat and drink before Fajr: there is blessing in the suhoor.'],
+    iftar: (p) => [`Iftar time 🌙 · Ramadan ${p.ramadanDay}`, p.oddNight
+      ? `Break your fast. Tonight is night ${p.oddNight}: seek Laylat al-Qadr.`
+      : 'Break your fast, may Allah accept it. Tap for the dua.'],
   },
   fr: {
     adhan: (p) => [`Heure de ${p.en} (${p.ar})`, `C'est l'heure de la prière de ${p.en}. Appuyez pour ouvrir Rahla.`],
     before: (p) => [`${p.en} dans ${p.minutes} min`, 'Préparez-vous pour la prière.'],
     jumuah: () => ["Jumu'a aujourd'hui 🕌", 'Dans une heure. Ghusl, parfum, et partez tôt.'],
     kahf: () => ['Sourate Al-Kahf 📖', "C'est vendredi : une lumière entre les deux vendredis. Touchez pour la lire."],
+    suhoor: (p) => [`Fin du suhoor dans ${p.minutes} min 🌙`, 'Mangez et buvez avant Fajr : il y a une bénédiction dans le suhoor.'],
+    iftar: (p) => [`C'est l'heure de l'iftar 🌙 · ${p.ramadanDay}e jour`, p.oddNight
+      ? `Rompez votre jeûne. Cette nuit est la ${p.oddNight}e : recherchez Laylat al-Qadr.`
+      : "Rompez votre jeûne, qu'Allah l'accepte. Touchez pour l'invocation."],
   },
   ar: {
     adhan: (p) => [`حان وقت صلاة ${p.ar}`, `أقم الصلاة، حان وقت صلاة ${p.ar}.`],
     before: (p) => [`صلاة ${p.ar} بعد ${p.minutes} دقيقة`, 'استعدّ للصلاة.'],
     jumuah: () => ['الجمعة اليوم 🕌', 'بعد ساعة. اغتسل وتطيّب وبكّر.'],
     kahf: () => ['سورة الكهف 📖', 'إنها الجمعة: نورٌ ما بين الجمعتين. اضغط لقراءتها.'],
+    suhoor: (p) => [`ينتهي السحور بعد ${p.minutes} دقيقة 🌙`, 'تسحّروا فإنّ في السحور بركة.'],
+    iftar: (p) => [`حان وقت الإفطار 🌙 · ${p.ramadanDay} رمضان`, p.oddNight
+      ? `أفطر على بركة الله. الليلة ليلة ${p.oddNight}: تحرَّ ليلة القدر.`
+      : 'أفطر على بركة الله، تقبّل الله صيامك. اضغط لقراءة الدعاء.'],
   },
 };
 
@@ -150,7 +162,7 @@ export const NotificationService = {
   schedulePrayerNotifications: async (place, settings, lang = 'en') => {
     await NotificationService.cancelPrayerNotifications();
     const prefs = await getReminderPrefs();
-    if (!place || !(prefs.adhan || prefs.jumuah || prefs.kahf)) return;
+    if (!place || !(prefs.adhan || prefs.jumuah || prefs.kahf || prefs.ramadan)) return;
     if (!(await Notifications.getPermissionsAsync()).granted) return;
     // Permission may date from before the adhan channel existed.
     await ensurePrayerChannels();
@@ -160,10 +172,12 @@ export const NotificationService = {
     const prayers = prefs.adhan ? prefs.prayers : Object.fromEntries(OBLIGATORY.map((k) => [k, false]));
     const plan = prayerSchedule(place, settings, new Date(), undefined, {
       prayers, before: prefs.adhan ? prefs.before : 0, jumuah: prefs.jumuah, kahf: prefs.kahf,
+      ramadan: prefs.ramadan, suhoorBefore: prefs.suhoorBefore,
     });
     for (const p of plan) {
       const [title, body] = copy[p.kind](p);
-      const { sound, channelId } = reminderSound(p.kind, prefs.sound, Platform.OS);
+      // Iftar plays the adhan of Maghrib, unless the user silenced that prayer.
+      const { sound, channelId } = reminderSound(p.quiet ? 'before' : p.kind, prefs.sound, Platform.OS);
       await Notifications.scheduleNotificationAsync({
         identifier: p.id,
         content: {

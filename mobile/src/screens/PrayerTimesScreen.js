@@ -20,6 +20,9 @@ import { useFocusRefresh } from '../utils/hooks';
 import PrayerAdjustSheet, { MAX_ADJUST } from '../components/PrayerAdjustSheet';
 import { playAdhan } from '../prayer/adhanPlayer';
 import { adhanIsFresh } from '../prayer/sound';
+import { hasDeed, toggleDeed, prayerStreak, lastWeek } from '../prayer/deeds';
+import { getDeeds, saveDeeds } from '../prayer/deedsStore';
+import { getSeasonCalendar, refreshSeasonCalendar } from '../prayer/seasonStore';
 
 const SHEET_MAX = Dimensions.get('window').height * 0.75;
 
@@ -38,6 +41,16 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
     const id = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(id);
   }, []);
+  // The prayers the user marked as prayed (kept on the phone, prayer/deeds.js).
+  const [deeds, setDeeds] = useState({});
+  const toggleDeedNow = (key) => {
+    Haptics.selectionAsync().catch(() => {});
+    setDeeds((log) => {
+      const next = toggleDeed(log, new Date(), key);
+      saveDeeds(next).catch(() => {});
+      return next;
+    });
+  };
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [sound, setSound] = useState('adhan'); // what plays at prayer time: 'adhan' | 'default'
   useEffect(() => {
@@ -121,6 +134,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
       setPlace(where);
       setSettings(s);
       recompute(where, s);
+      setDeeds(await getDeeds());
     } catch (e) {
       console.log('Error computing prayer times:', e);
     } finally {
@@ -133,7 +147,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
   // Saves what the user chose; the method/madhab left on "auto" follow the place's country.
   const updateSettings = async (patch) => {
     const saved = { ...settings, ...patch };
-    const next = resolveSettings(saved, place, DEFAULT_SETTINGS);
+    const next = resolveSettings(saved, place, DEFAULT_SETTINGS, await getSeasonCalendar());
     setSettings(next);
     await savePrayerSettings(saved);
     if (place) recompute(place, next);
@@ -157,8 +171,8 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
         return;
       }
       setPlace(where);
-      // A new country may mean another default method.
-      const next = resolveSettings(settings, where, DEFAULT_SETTINGS);
+      // A new country may mean another default method, and another calendar.
+      const next = resolveSettings(settings, where, DEFAULT_SETTINGS, await refreshSeasonCalendar(api, where).catch(() => null));
       setSettings(next);
       recompute(where, next);
       updatePrayerWidget(lang);
@@ -317,12 +331,59 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
                   )}
                 </View>
                 <Text style={[styles.timeText, { color: isPast && !isNext ? T.muted : T.ink }, isNext && { fontWeight: '700' }]}>{p.t}</Text>
-                {isPast && !isNext && <Ionicons name="checkmark" size={16} color={T.muted} style={{ marginLeft: 6 }} />}
+                {!p.nonFard && (() => {
+                  const prayed = hasDeed(deeds, now, p.key);
+                  const excused = hasDeed(deeds, now, 'excused');
+                  if (!isPast || excused) return <View style={styles.prayedBtn} />;
+                  return (
+                    <Touchable
+                      onPress={() => toggleDeedNow(p.key)}
+                      hitSlop={8}
+                      style={[styles.prayedBtn, { borderColor: prayed ? T.accent : T.hairlineStrong, backgroundColor: prayed ? T.accent : 'transparent' }]}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: prayed }}
+                      accessibilityLabel={t('prayed_a11y', { p: prayerName(p) })}
+                    >
+                      <Ionicons name="checkmark" size={16} color={prayed ? '#fff' : T.subtle} />
+                    </Touchable>
+                  );
+                })()}
               </View>
             </Reveal>
           );
         })}
       </View>
+
+      {/* The week of prayers (what the user ticked above) */}
+      {(() => {
+        const week = lastWeek(deeds, now);
+        const streak = prayerStreak(deeds, now);
+        const excused = hasDeed(deeds, now, 'excused');
+        const localeOf = lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr-FR' : 'en-US';
+        return (
+          <View style={[styles.weekCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+            <View style={styles.adhanRow}>
+              <Ionicons name="checkmark-done-outline" size={20} color={T.accentDeep} />
+              <Text style={[styles.adhanTitle, { color: T.ink }]}>{t('prayer_tracker')}</Text>
+              {streak > 0 && <Text style={{ color: T.accentDeep, fontWeight: '800' }}>{t('prayer_streak', { n: streak })}</Text>}
+            </View>
+            <View style={styles.weekRow}>
+              {week.map((d) => (
+                <View key={d.date.toDateString()} style={styles.weekDay} accessible accessibilityLabel={`${d.date.toLocaleDateString(localeOf, { weekday: 'long' })}: ${d.excused ? t('prayer_excused') : `${d.prayed}/5`}`}>
+                  <View style={[styles.weekBarTrack, { backgroundColor: T.hairline }]}>
+                    <View style={[styles.weekBar, { height: `${(d.excused ? 100 : d.prayed * 20)}%`, backgroundColor: d.excused ? T.hairlineStrong : T.accent }]} />
+                  </View>
+                  <Text style={{ color: T.muted, fontSize: 11, marginTop: 4 }}>{d.date.toLocaleDateString(localeOf, { weekday: 'narrow' })}</Text>
+                </View>
+              ))}
+            </View>
+            <Touchable onPress={() => toggleDeedNow('excused')} style={styles.excusedRow} accessibilityRole="switch" accessibilityState={{ checked: excused }}>
+              <Ionicons name={excused ? 'pause-circle' : 'pause-circle-outline'} size={18} color={excused ? T.accentDeep : T.muted} />
+              <Text style={{ color: excused ? T.accentDeep : T.muted, fontSize: 13, fontWeight: '600', flex: 1 }}>{excused ? t('prayer_excused_on') : t('prayer_excused_off')}</Text>
+            </Touchable>
+          </View>
+        );
+      })()}
 
       {remindersEnabled && !exactAlarms && (
         <View style={[styles.exactBox, { backgroundColor: T.surface, borderColor: T.accent + '55' }]}>
@@ -401,17 +462,24 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
 
               <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('hijri_adjust')}</Text>
               <View style={styles.stepper}>
-                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.max(-2, (settings.hijriAdjust || 0) - 1) })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('remove_a11y')}>
+                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.max(-2, (settings.hijriAdjust || 0) - 1), hijriSource: 'user' })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('remove_a11y')}>
                   <Ionicons name="remove" size={18} color={T.ink} />
                 </Touchable>
                 <Text style={{ color: T.ink, fontWeight: '700', minWidth: 48, textAlign: 'center' }}>
                   {(settings.hijriAdjust || 0) > 0 ? '+' : ''}{settings.hijriAdjust || 0}
                 </Text>
-                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.min(2, (settings.hijriAdjust || 0) + 1) })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('add_a11y')}>
+                <Touchable onPress={() => updateSettings({ hijriAdjust: Math.min(2, (settings.hijriAdjust || 0) + 1), hijriSource: 'user' })} style={[styles.stepBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('add_a11y')}>
                   <Ionicons name="add" size={18} color={T.ink} />
                 </Touchable>
                 <Text style={{ color: T.muted, fontSize: 12, flex: 1, marginLeft: 10 }}>{hijri}</Text>
               </View>
+              <Touchable onPress={() => updateSettings({ hijriSource: 'auto', hijriAdjust: 0 })} style={[styles.methodRow, { borderBottomColor: T.hairline }]} accessibilityRole="radio" accessibilityState={{ checked: settings.hijriSource !== 'user' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: T.ink, fontWeight: '600' }}>{t('hijri_auto')}</Text>
+                  <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{t('hijri_auto_sub')}</Text>
+                </View>
+                {settings.hijriSource !== 'user' && <Ionicons name="checkmark-circle" size={18} color={T.accent} />}
+              </Touchable>
 
               <Text style={[styles.sheetLabel, { color: T.muted }]}>{t('calculation_method')}</Text>
               <View>
@@ -547,6 +615,13 @@ const styles = StyleSheet.create({
   adhanNowTitle: { fontSize: 18, fontWeight: '700' },
   adhanNowBtn: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, marginTop: 10, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 10 },
   adhanCard: { marginHorizontal: 22, marginTop: 18, padding: 16, borderRadius: 16, borderWidth: 1 },
+  prayedBtn: { width: 30, height: 30, borderRadius: 15, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', marginLeft: 8, borderColor: 'transparent' },
+  weekCard: { marginHorizontal: 22, marginTop: 14, marginBottom: 6, padding: 16, borderRadius: 16, borderWidth: 1 },
+  weekRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
+  weekDay: { alignItems: 'center', flex: 1 },
+  weekBarTrack: { width: 10, height: 44, borderRadius: 5, overflow: 'hidden', justifyContent: 'flex-end' },
+  weekBar: { width: '100%', borderRadius: 5 },
+  excusedRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, minHeight: 36 },
   adhanRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   adhanTitle: { flex: 1, fontSize: 16, fontWeight: '700' },
   segmentRow: { flexDirection: 'row', justifyContent: 'center', gap: 8, minHeight: 48 },

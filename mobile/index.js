@@ -11,6 +11,10 @@ if (Platform.OS === 'android') {
   registerWidgetTaskHandler(widgetTaskHandler);
 }
 
+// Season data and announcements in the background (our own push). The task
+// must be defined at load time, before the app renders.
+require('./src/backgroundTask');
+
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);
 // It also ensures that whether you load the app in Expo Go or in a native build,
 // the environment is set up appropriately

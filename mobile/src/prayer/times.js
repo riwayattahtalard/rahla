@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS = {
   // 'auto': follow the country of the place (prayer/methods.js); 'user': chosen by hand.
   methodSource: 'auto',
   madhabSource: 'auto',
-  hijriAdjust: 0,           // -2..+2 days
+  hijriAdjust: 0,           // -2..+2 days (derived from the country's calendar unless hijriSource is 'user')
   // Minutes added to each time, to match the local mosque (-30..+30).
   adjustments: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
 };

@@ -20,10 +20,21 @@ const STYLES = [
 ];
 const FORMATS = { square: 1, story: 16 / 9 };
 
-/** Renders a verse as a shareable image card. Params: { ayah } (text_ar, translation, surah names…). */
+// Greeting cards (not Quran text: set in the Arabic text font, without reference).
+const GREETINGS = {
+  ramadan: { ar: 'رَمَضَانُ مُبَارَك', key: 'greet_ramadan' },
+  ramadan_soon: { ar: 'رَمَضَانُ مُبَارَك', key: 'greet_ramadan_soon' },
+  eid: { ar: 'عِيدٌ مُبَارَك\nتَقَبَّلَ اللَّهُ مِنَّا وَمِنْكُمْ', key: 'greet_eid' },
+};
+
+/**
+ * Renders a verse as a shareable image card. Params: { ayah } (text_ar,
+ * translation, surah names…), or { greeting: 'ramadan' | 'ramadan_soon' | 'eid' }.
+ */
 export default function ShareVerseScreen({ T, navigation, route }) {
   const { t } = useLanguage();
-  const { ayah } = route.params;
+  const greeting = GREETINGS[route.params?.greeting];
+  const ayah = greeting ? { text_ar: greeting.ar, translation: t(greeting.key) } : route.params.ayah;
   const [styleIdx, setStyleIdx] = useState(0);
   const [format, setFormat] = useState('square');
   const [withTranslation, setWithTranslation] = useState(true);
@@ -33,7 +44,7 @@ export default function ShareVerseScreen({ T, navigation, route }) {
   const s = STYLES[styleIdx];
   const width = Dimensions.get('window').width - 44;
   const height = width * FORMATS[format];
-  const ref = `${ayah.surah_name_en || ''} ${ayah.surah_number}:${ayah.number_in_surah}`.trim();
+  const ref = greeting ? '' : `${ayah.surah_name_en || ''} ${ayah.surah_number}:${ayah.number_in_surah}`.trim();
   const translation = ayah.translation || ayah.text_en;
   // Long verses get a smaller size so they still fit the card.
   const len = (ayah.text_ar || '').length;
@@ -45,7 +56,7 @@ export default function ShareVerseScreen({ T, navigation, route }) {
       // 1080px wide whatever the phone: crisp on social networks.
       const uri = await captureRef(cardRef, { format: 'png', quality: 1, width: 1080, height: Math.round(1080 * FORMATS[format]) });
       if (!(await Sharing.isAvailableAsync())) throw new Error('sharing unavailable');
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: ref });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: ref || 'Rahla' });
     } catch (e) {
       Alert.alert(t('error'), t('share_failed'));
     } finally {
@@ -71,11 +82,11 @@ export default function ShareVerseScreen({ T, navigation, route }) {
               <IslamicPattern color={s.accent} opacity={0.08} size={46} />
               <View style={styles.cardInner}>
                 <Ornament color={s.accent} width={90} style={{ alignSelf: 'center', opacity: 0.8 }} />
-                <Text style={[styles.arabic, { color: s.ink, fontSize: arabicSize, lineHeight: arabicSize * 1.9 }]}>{ayah.text_ar}</Text>
+                <Text style={[styles.arabic, greeting && { fontFamily: FONTS.arabic }, { color: s.ink, fontSize: greeting ? 40 : arabicSize, lineHeight: (greeting ? 40 : arabicSize) * 1.9 }]}>{ayah.text_ar}</Text>
                 {withTranslation && !!translation && (
                   <Text style={[styles.translation, { color: s.ink }]} numberOfLines={format === 'story' ? 10 : 6}>{translation}</Text>
                 )}
-                <Text style={[styles.ref, { color: s.accent }]}>— {ref}</Text>
+                {!!ref && <Text style={[styles.ref, { color: s.accent }]}>— {ref}</Text>}
               </View>
               <Text style={[styles.brand, { color: s.ink }]}>Rahla · رحلة</Text>
             </LinearGradient>

@@ -12,9 +12,9 @@ export const PRAYER_CHANNEL = 'prayer-times';
 export const SOUND_CHOICES = ['adhan', 'default'];
 export const ADHAN_FILES = { android: 'adhan.mp3', ios: 'adhan_short.wav' };
 
-/** { sound, channelId } for a reminder of `kind` ('adhan', 'before', 'jumuah', 'kahf'). */
+/** { sound, channelId } for a reminder of `kind` ('adhan', 'iftar' — the Maghrib adhan —, 'before', 'jumuah', 'kahf', 'suhoor'). */
 export function reminderSound(kind, choice, os) {
-  if (kind === 'adhan' && choice !== 'default') {
+  if ((kind === 'adhan' || kind === 'iftar') && choice !== 'default') {
     return { sound: os === 'ios' ? ADHAN_FILES.ios : ADHAN_FILES.android, channelId: ADHAN_CHANNEL };
   }
   return { sound: 'default', channelId: PRAYER_CHANNEL };

@@ -1,6 +1,7 @@
 // Which calculation method and Asr school a place uses by default, from its
 // country. Pure (unit-tested). The user can always pick another method; the
 // automatic choice only applies until they do (settings.methodSource).
+import { monthStartsFor, hijriOffsetOn } from './season.js';
 
 // Countries whose official times use a standard of their own (angles from the
 // authorities' published methods, as also used by Aladhan): built on adhan's
@@ -69,10 +70,16 @@ export const madhabForCountry = (code) => (HANAFI_COUNTRIES.has(code) ? 'hanafi'
  * The settings to compute with: what the user saved, with the method and Asr
  * school following the place's country until the user picks them by hand.
  */
-export function resolveSettings(saved, place, defaults) {
+export function resolveSettings(saved, place, defaults, calendar = null, now = new Date()) {
   const s = { ...defaults, ...(saved || {}) };
   const code = countryCodeOf(place);
   if (s.methodSource !== 'user') s.method = methodForCountry(code);
   if (s.madhabSource !== 'user') s.madhab = madhabForCountry(code);
+  // The Hijri shift: chosen by hand (older versions had only that, so a
+  // non-zero shift without a source is the user's), or the country's
+  // announced month starts (prayer/season.js).
+  if (!s.hijriSource) s.hijriSource = s.hijriAdjust ? 'user' : 'auto';
+  s.hijriStarts = monthStartsFor(calendar?.month_starts, code);
+  if (s.hijriSource !== 'user') s.hijriAdjust = hijriOffsetOn(s, now);
   return s;
 }

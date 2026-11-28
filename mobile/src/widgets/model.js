@@ -2,6 +2,7 @@
 // unit-tested, and shared by the app (to save data) and the widget task handler.
 import { translations } from '../locales.js';
 import { computePrayerTimes, nextPrayer } from '../prayer/times.js';
+import { hijriOn } from '../prayer/season.js';
 
 const tr = (lang, key, vars = {}) => {
   const text = translations[lang]?.[key] ?? translations.en[key] ?? key;
@@ -51,16 +52,35 @@ export function inText(ms, lang = 'en') {
   return tr(lang, 'widget_in_h_m', { h: Math.floor(minutes / 60), m: String(minutes % 60).padStart(2, '0') });
 }
 
-/** Prayer widget: the next prayer, the countdown and today's five prayers. */
+/**
+ * Prayer widget: the next prayer, the countdown and today's five prayers. In
+ * Ramadan (the country's calendar) the big line is the iftar while fasting,
+ * else the end of the suhoor.
+ */
 export function prayerModel(place, settings, lang = 'en', now = new Date()) {
   const next = nextPrayer(place, settings, now);
   const today = computePrayerTimes(place, settings, now).filter((p) => !p.nonFard);
+  const h = hijriOn(now, settings);
+  const fajr = today.find((p) => p.key === 'fajr');
+  const maghrib = today.find((p) => p.key === 'maghrib');
+  let head = { title: tr(lang, 'widget_next_prayer'), name: lang === 'ar' ? next.ar : next.en, time: next.t, at: next.at };
+  if (h.month === 9 && fajr && maghrib && now < maghrib.at) {
+    const fasting = now >= fajr.at;
+    const p = fasting ? maghrib : fajr;
+    head = { title: tr(lang, 'ramadan_day', { n: h.day }), name: tr(lang, fasting ? 'iftar' : 'widget_suhoor_ends'), time: p.t, at: p.at };
+  } else if (h.month === 9 || (h.month === 8 && h.day >= 29)) {
+    // After iftar: tomorrow's suhoor ends at the next Fajr (if tomorrow is a fasting day).
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12);
+    if (hijriOn(tomorrow, settings).month === 9 && next.key === 'fajr') {
+      head = { title: tr(lang, 'widget_next_prayer'), name: tr(lang, 'widget_suhoor_ends'), time: next.t, at: next.at };
+    }
+  }
   return {
-    title: tr(lang, 'widget_next_prayer'),
-    name: lang === 'ar' ? next.ar : next.en,
+    title: head.title,
+    name: head.name,
     nameAr: next.ar,
-    time: next.t,
-    in: inText(next.at - now, lang),
+    time: head.time,
+    in: inText(head.at - now, lang),
     city: place.city || '',
     day: today.map((p) => ({ key: p.key, name: lang === 'ar' ? p.ar : p.en, time: p.t, passed: p.at <= now, next: p.key === next.key && p.at > now })),
   };

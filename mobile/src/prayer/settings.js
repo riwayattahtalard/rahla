@@ -1,9 +1,11 @@
 // Where and how prayer times are computed. Everything stays on the phone:
-// coordinates, chosen method and madhab, hijri adjustment.
+// coordinates, chosen method and madhab, hijri adjustment (the country's
+// announced month starts come from seasonStore.js).
 import * as SecureStore from 'expo-secure-store';
 import * as Location from 'expo-location';
 import { DEFAULT_SETTINGS, DEFAULT_PLACE } from './times';
 import { resolveSettings } from './methods';
+import { getSeasonCalendar } from './seasonStore';
 
 const SETTINGS_KEY = 'prayerSettings';
 const PLACE_KEY = 'prayerPlace';
@@ -21,8 +23,9 @@ async function readJSON(key, fallback) {
 export const getSavedPrayerSettings = () => readJSON(SETTINGS_KEY, DEFAULT_SETTINGS);
 /** The settings to compute with: the method follows the place's country until the user picks one. */
 export const getPrayerSettings = async (place) =>
-  resolveSettings(await getSavedPrayerSettings(), place || await getPlace(), DEFAULT_SETTINGS);
-export const savePrayerSettings = (s) => SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(s));
+  resolveSettings(await getSavedPrayerSettings(), place || await getPlace(), DEFAULT_SETTINGS, await getSeasonCalendar());
+/** Saves the user's choices (not what resolveSettings derives from the country's calendar). */
+export const savePrayerSettings = ({ hijriStarts: _derived, ...s }) => SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(s));
 
 /** Saved place, or Tunis with `isDefault: true` if the user never set one. */
 export const getPlace = () => readJSON(PLACE_KEY, { ...DEFAULT_PLACE, isDefault: true });

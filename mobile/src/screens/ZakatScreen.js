@@ -12,13 +12,35 @@ import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 import { intlLocale } from '../utils/intl';
 import { ASSET_KEYS, NISAB_GRAMS, RATE, computeZakat, parseAmount } from '../content/zakat';
+import { getSeasonCalendar } from '../prayer/seasonStore';
 
 const STORE_KEY = 'zakatInputs';
+const FITR_KEY = 'zakatFitrInputs';
 const EMPTY = { currency: '', basis: 'gold', goldPrice: '', silverPrice: '', debts: '', ...Object.fromEntries(ASSET_KEYS.map((k) => [k, ''])) };
 
-export default function ZakatScreen({ T, navigation }) {
+export default function ZakatScreen({ T, navigation, route }) {
   const { t, lang } = useLanguage();
   const [v, setV] = useState(EMPTY);
+  // Zakat al-Fitr: people in the household × the amount per person (the one
+  // published for the country, with its source, else the one the user types).
+  const [fitr, setFitr] = useState({ people: 1, amount: '', currency: '' });
+  const [official, setOfficial] = useState(null);
+  useEffect(() => {
+    SecureStore.getItemAsync(FITR_KEY).then((s) => { if (s) setFitr((f) => ({ ...f, ...JSON.parse(s) })); }).catch(() => {});
+    getSeasonCalendar().then((c) => setOfficial(c?.zakat_fitr || null));
+  }, []);
+  const setFitrField = (key, value) => setFitr((cur) => {
+    const next = { ...cur, [key]: value };
+    SecureStore.setItemAsync(FITR_KEY, JSON.stringify(next)).catch(() => {});
+    return next;
+  });
+  const fitrAmount = official ? official.amount : parseAmount(fitr.amount);
+  const fitrCurrency = official ? official.currency : fitr.currency;
+  const fitrTotal = fitrAmount * (fitr.people || 0);
+  const fmtFitr = (n) => {
+    const s = new Intl.NumberFormat(intlLocale(lang), { maximumFractionDigits: 2 }).format(n);
+    return fitrCurrency ? `${s} ${fitrCurrency}` : s;
+  };
 
   useEffect(() => {
     SecureStore.getItemAsync(STORE_KEY).then((s) => { if (s) setV({ ...EMPTY, ...JSON.parse(s) }); }).catch(() => {});
@@ -46,6 +68,33 @@ export default function ZakatScreen({ T, navigation }) {
     return v.currency ? `${s} ${v.currency}` : s;
   };
 
+  // A render function, not a component: a component defined here would remount (and drop the keyboard) on every keystroke.
+  const renderFitr = () => (
+    <Section T={T} title={t('zakat_al_fitr')}>
+      <Text style={[styles.hint, { color: T.muted }]}>{t('fitr_intro')}</Text>
+      <View style={styles.field}>
+        <Text style={[styles.fieldLabel, { color: T.ink, flex: 1 }]}>{t('fitr_people')}</Text>
+        <Touchable onPress={() => setFitrField('people', Math.max(1, (fitr.people || 1) - 1))} style={[styles.step, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('remove_a11y')}>
+          <Ionicons name="remove" size={18} color={T.ink} />
+        </Touchable>
+        <Text style={[styles.stepValue, { color: T.ink }]}>{fitr.people || 1}</Text>
+        <Touchable onPress={() => setFitrField('people', Math.min(40, (fitr.people || 1) + 1))} style={[styles.step, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityLabel={t('add_a11y')}>
+          <Ionicons name="add" size={18} color={T.ink} />
+        </Touchable>
+      </View>
+      {official ? (
+        <Text style={[styles.hint, { color: T.ink }]}>{t('fitr_official', { amount: fmtFitr(official.amount), source: official.source })}</Text>
+      ) : (
+        <>
+          <Field T={T} label={t('fitr_amount')} hint={t('fitr_amount_hint')} value={fitr.amount} onChange={(x) => setFitrField('amount', x)} />
+          <Field T={T} label={t('zakat_currency')} value={fitr.currency} onChange={(x) => setFitrField('currency', x.slice(0, 6))} text />
+        </>
+      )}
+      {fitrAmount > 0 && <Row label={t('fitr_total')} value={fmtFitr(fitrTotal)} color={T.ink} />}
+      <Text style={[styles.hint, { color: T.muted }]}>{t('fitr_note')}</Text>
+    </Section>
+  );
+
   return (
     <Page T={T} pad={false} scroll={false}>
       <KeyboardAware>
@@ -59,6 +108,9 @@ export default function ZakatScreen({ T, navigation }) {
               <Text style={[styles.topArabic, { color: T.muted }]}>حاسبة الزكاة</Text>
             </View>
           </View>
+          {/* Zakat al-Fitr, first when opened from the Ramadan screen */}
+          {route?.params?.fitr && renderFitr()}
+
           <Text style={[styles.intro, { color: T.muted }]}>{t('zakat_intro')}</Text>
 
           {/* Nisab */}
@@ -104,6 +156,7 @@ export default function ZakatScreen({ T, navigation }) {
           </View>
 
           <Text style={[styles.note, { color: T.muted }]}>{t('zakat_note')}</Text>
+          {!route?.params?.fitr && renderFitr()}
           <Touchable onPress={reset} style={styles.reset} accessibilityRole="button">
             <Text style={[styles.resetText, { color: T.muted }]}>{t('zakat_reset')}</Text>
           </Touchable>
@@ -177,5 +230,7 @@ const styles = StyleSheet.create({
   due: { color: '#fff', fontSize: 32, fontWeight: '800', textAlign: 'center' },
   note: { marginHorizontal: 22, marginTop: 14, fontSize: 12, lineHeight: 18 },
   reset: { alignSelf: 'center', padding: 12, marginTop: 6 },
+  step: { width: 38, height: 38, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  stepValue: { fontSize: 18, fontWeight: '700', minWidth: 32, textAlign: 'center' },
   resetText: { fontSize: 13, textDecorationLine: 'underline' },
 });

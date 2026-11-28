@@ -127,7 +127,8 @@
           ]
         }
       ],
-      "expo-audio"
+      "expo-audio",
+      "expo-background-task"
     ],
     "newArchEnabled": true
   }

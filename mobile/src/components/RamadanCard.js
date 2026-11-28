@@ -40,7 +40,7 @@ export default function RamadanCard({ T, navigation, times, tomorrowFajr, hijriA
     if (days === null || days > 30) return null;
     return (
       <Reveal index={index} style={styles.wrap}>
-        <Touchable onPress={() => navigation.navigate('Calendar')} style={[styles.soon, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+        <Touchable onPress={() => navigation.navigate('Ramadan')} style={[styles.soon, { backgroundColor: T.surface, borderColor: T.hairline }]}>
           <Ionicons name="moon" size={20} color={T.accent} />
           <Text style={[styles.soonText, { color: T.ink }]}>{t('ramadan_in_days', { n: days })}</Text>
           <Ionicons name="chevron-forward" size={16} color={T.muted} />
@@ -84,9 +84,9 @@ export default function RamadanCard({ T, navigation, times, tomorrowFajr, hijriA
             <Ionicons name={fastedToday ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={fastedToday ? '#0F2A24' : '#fff'} />
             <Text style={[styles.btnText, fastedToday && { color: '#0F2A24' }]}>{t('fasting_today')}</Text>
           </Touchable>
-          <Touchable onPress={() => navigation.navigate('Calendar')} style={styles.btn}>
-            <Ionicons name="calendar-outline" size={16} color="#fff" />
-            <Text style={styles.btnText}>{t('calendar')}</Text>
+          <Touchable onPress={() => navigation.navigate('Ramadan')} style={styles.btn}>
+            <Ionicons name="list-outline" size={16} color="#fff" />
+            <Text style={styles.btnText}>{t('rm_my_ramadan')}</Text>
           </Touchable>
         </View>
       </LinearGradient>

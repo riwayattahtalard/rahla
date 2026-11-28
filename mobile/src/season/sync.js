@@ -1,0 +1,25 @@
+// Keeps the season data fresh: the country's calendar (a new month start
+// shifts the Hijri dates, so the reminders and the prayer widget are rebuilt)
+// and the announcements. Run when the app comes to the foreground and by the
+// background task (backgroundTask.js). Never throws.
+import { getPlace } from '../prayer/settings';
+import { countryCodeOf } from '../prayer/methods';
+import { getSeasonCalendar, refreshSeasonCalendar, calendarChanged } from '../prayer/seasonStore';
+import { NotificationService } from '../notificationService';
+import { updatePrayerWidget } from '../widgets';
+import { checkAnnouncements } from './announcements';
+
+export async function syncSeason(api, lang = 'en', { reschedule = false } = {}) {
+  try {
+    const place = await getPlace();
+    const before = await getSeasonCalendar();
+    const after = await refreshSeasonCalendar(api, place);
+    // In the background, the prayer reminders also move forward (they cover
+    // only the next days): without it they stop if the app isn't opened.
+    if (reschedule || calendarChanged(before, after)) {
+      await NotificationService.refreshPrayerReminders(lang);
+      await updatePrayerWidget(lang);
+    }
+    await checkAnnouncements(api, { country: countryCodeOf(place) || '', lang });
+  } catch (_e) { /* offline or no permission: next time */ }
+}

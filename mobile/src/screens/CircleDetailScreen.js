@@ -8,6 +8,7 @@ import { api } from '../api';
 import { LineChart } from 'react-native-chart-kit';
 import { useLanguage } from '../context/LanguageContext';
 import CircleAssignments from '../components/CircleAssignments';
+import CircleKhatm from '../components/CircleKhatm';
 import ClassProgress from '../components/ClassProgress';
 
 const { width } = Dimensions.get('window');
@@ -230,6 +231,9 @@ export default function CircleDetailScreen({ T, route, navigation }) {
             <Ionicons name="share-outline" size={24} color={T.accent} />
           </Touchable>
         </Reveal>
+
+        {/* The khatm the circle shares, juz by juz */}
+        <CircleKhatm circleId={id} me={me} isOwner={isOwner} T={T} navigation={navigation} />
 
         {/* Teacher mode: lessons assigned to the circle */}
         <CircleAssignments circleId={id} T={T} navigation={navigation} />

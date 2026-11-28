@@ -60,12 +60,15 @@ import MushafScreen from './src/screens/MushafScreen';
 import KhatmScreen from './src/screens/KhatmScreen';
 import ShareVerseScreen from './src/screens/ShareVerseScreen';
 import CalendarScreen from './src/screens/CalendarScreen';
+import RamadanScreen from './src/screens/RamadanScreen';
 import AssignmentReportScreen from './src/screens/AssignmentReportScreen';
 import KidsProfilesScreen from './src/screens/kids/KidsProfilesScreen';
 import KidsHomeScreen from './src/screens/kids/KidsHomeScreen';
 import KidsLessonScreen from './src/screens/kids/KidsLessonScreen';
 import { KidsModeProvider, useKidsMode } from './src/kids/KidsModeContext';
 import { useWidgetSync } from './src/widgets';
+import { syncSeason } from './src/season/sync';
+import { registerSeasonTask } from './src/backgroundTask';
 import { api } from './src/api';
 
 import { AudioProvider } from './src/context/AudioContext';
@@ -225,6 +228,7 @@ const ROOT_SCREENS = [
   ['Mushaf', MushafScreen],
   ['ShareVerse', ShareVerseScreen, { animation: 'slide_from_bottom', gestureDirection: 'vertical' }],
   ['Calendar', CalendarScreen],
+  ['Ramadan', RamadanScreen],
   ['Saved', FavoritesScreen, null, true],
   ['Garden', GardenScreen, null, true],
   ['Compass', CompassScreen, null, true],
@@ -274,6 +278,14 @@ function NavigationRoot() {
   const { activeKid, ready: kidsReady } = useKidsMode();
   const { lang } = useLanguage();
   useWidgetSync(api, lang, isAuthed);
+  // The country's calendar and the announcements: now, on every return to the
+  // foreground, and in the background (registered once).
+  useEffect(() => {
+    registerSeasonTask();
+    syncSeason(api, lang);
+    const sub = AppState.addEventListener('change', (s) => { if (s === 'active') syncSeason(api, lang); });
+    return () => sub.remove();
+  }, [lang]);
   // Signed in: "the app was opened today", once a day (retention stats).
   useEffect(() => {
     if (!isAuthed) return undefined;

@@ -19,6 +19,11 @@ export function routeForNotification(data) {
       return ['Tabs', { screen: 'Path' }];
     case 'khatm':
       return ['Khatm'];
+    case 'suhoor':
+    case 'iftar':
+      return ['Ramadan'];
+    case 'announcement':
+      return ['Tabs', { screen: 'Home' }];
     case 'circle':
       return ['Circles'];
     case 'kids':

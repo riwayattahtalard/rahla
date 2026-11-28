@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Animated, { ZoomIn } from 'react-native-reanimated';
@@ -11,16 +11,37 @@ import { useLanguage } from '../context/LanguageContext';
 import { NotificationService } from '../notificationService';
 import { api } from '../api';
 import { FONTS } from '../fonts';
+import { getPlace, getPrayerSettings } from '../prayer/settings';
+import { hijriOn, ramadanDays, isoDay } from '../prayer/season';
 
 const DURATIONS = [7, 10, 15, 20, 30, 40, 60, 90];
 const TOTAL_PAGES = 604;
 
-export default function KhatmScreen({ T, navigation }) {
+// A khatm over Ramadan: the whole month when it is coming (starting on its
+// 1st, within the 90 days the API accepts), or the days left once it has begun.
+const RAMADAN_LEAD_DAYS = 90;
+async function ramadanPlan() {
+  const settings = await getPrayerSettings(await getPlace());
+  const today = new Date();
+  const days = ramadanDays(settings, today);
+  if (!days.length) return null;
+  if (hijriOn(today, settings).month === 9) {
+    const left = days.filter((d) => d.date >= new Date(today.getFullYear(), today.getMonth(), today.getDate())).length;
+    return left > 0 ? { days: left, start: null } : null;
+  }
+  const inDays = Math.round((days[0].date - today) / 86400000);
+  return inDays <= RAMADAN_LEAD_DAYS ? { days: days.length, start: days[0].date } : null;
+}
+
+export default function KhatmScreen({ T, navigation, route }) {
   const { t, lang } = useLanguage();
   const [status, setStatus] = useState(undefined); // undefined = loading, null = no plan
   const [days, setDays] = useState(30);
   const [busy, setBusy] = useState(false);
   const [burst, setBurst] = useState(0);
+  const [ramadan, setRamadan] = useState(null); // { days, start } or null
+  const [useRamadan, setUseRamadan] = useState(!!route?.params?.ramadan);
+  useEffect(() => { ramadanPlan().then(setRamadan).catch(() => {}); }, []);
 
   const load = useCallback(async () => {
     const res = await api.getKhatm().catch(() => ({ error: true }));
@@ -33,7 +54,8 @@ export default function KhatmScreen({ T, navigation }) {
 
   const start = async () => {
     setBusy(true);
-    const res = await api.startKhatm(days);
+    const r = useRamadan && ramadan;
+    const res = r ? await api.startKhatm(r.days, r.start ? isoDay(r.start) : undefined) : await api.startKhatm(days);
     setBusy(false);
     if (res && !res.error) {
       setStatus(res);
@@ -81,31 +103,50 @@ export default function KhatmScreen({ T, navigation }) {
         </Reveal>
 
         {!status ? (
-          <Setup T={T} t={t} days={days} setDays={setDays} onStart={start} busy={busy} />
+          <Setup T={T} t={t} lang={lang} days={days} setDays={(d) => { setUseRamadan(false); setDays(d); }} onStart={start} busy={busy}
+            ramadan={ramadan} useRamadan={useRamadan && !!ramadan} onRamadan={() => setUseRamadan(true)} />
         ) : (
-          <Active T={T} t={t} status={status} navigation={navigation} onToggle={toggleDay} onAbandon={abandon} burst={burst} />
+          <Active T={T} t={t} lang={lang} status={status} navigation={navigation} onToggle={toggleDay} onAbandon={abandon} burst={burst} />
         )}
       </ScrollView>
     </Page>
   );
 }
 
-function Setup({ T, t, days, setDays, onStart, busy }) {
-  const perDay = Math.ceil(TOTAL_PAGES / days);
+function Setup({ T, t, lang, days, setDays, onStart, busy, ramadan, useRamadan, onRamadan }) {
+  const shown = useRamadan ? ramadan.days : days;
+  const perDay = Math.ceil(TOTAL_PAGES / shown);
+  const locale = lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr-FR' : 'en-US';
   return (
     <>
       <Reveal index={1}>
         <Text style={[styles.intro, { color: T.muted }]}>{t('khatm_intro')}</Text>
       </Reveal>
+      {!!ramadan && (
+        <Reveal index={1}>
+          <Touchable haptic onPress={onRamadan} style={[styles.ramadanOpt, { borderColor: useRamadan ? T.accent : T.hairlineStrong, backgroundColor: useRamadan ? T.accent + '1F' : T.surface }]} accessibilityRole="radio" accessibilityState={{ checked: useRamadan }}>
+            <Ionicons name="moon" size={20} color={T.accentDeep} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: T.ink, fontWeight: '700', fontSize: 15 }}>{t('khatm_ramadan')}</Text>
+              <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>
+                {ramadan.start
+                  ? t('khatm_ramadan_from', { n: ramadan.days, date: ramadan.start.toLocaleDateString(locale, { day: 'numeric', month: 'long' }) })
+                  : t('khatm_ramadan_left', { n: ramadan.days })}
+              </Text>
+            </View>
+            {useRamadan && <Ionicons name="checkmark-circle" size={20} color={T.accent} />}
+          </Touchable>
+        </Reveal>
+      )}
       <Reveal index={2} style={styles.chips}>
         {DURATIONS.map(d => (
           <Touchable
             key={d}
             haptic
             onPress={() => setDays(d)}
-            style={[styles.chip, { borderColor: d === days ? T.accent : T.hairlineStrong, backgroundColor: d === days ? T.accent : T.surface }]}
+            style={[styles.chip, { borderColor: !useRamadan && d === days ? T.accent : T.hairlineStrong, backgroundColor: !useRamadan && d === days ? T.accent : T.surface }]}
           >
-            <Text style={{ color: d === days ? '#fff' : T.ink, fontWeight: '700' }}>{t('n_days', { n: d })}</Text>
+            <Text style={{ color: !useRamadan && d === days ? '#fff' : T.ink, fontWeight: '700' }}>{t('n_days', { n: d })}</Text>
           </Touchable>
         ))}
       </Reveal>
@@ -139,7 +180,13 @@ function Ring({ progress, T, size = 150 }) {
   );
 }
 
-function Active({ T, t, status, navigation, onToggle, onAbandon, burst }) {
+// The plan's start date as the calendar day the server stored (not shifted by time zones).
+const localDay = (iso) => {
+  const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+
+function Active({ T, t, lang, status, navigation, onToggle, onAbandon, burst }) {
   const { plan, portions, done_count: done, behind } = status;
   const completed = !!plan.completed_at;
   const todayIdx = Math.min(status.today_index, plan.days - 1);
@@ -165,7 +212,9 @@ function Active({ T, t, status, navigation, onToggle, onAbandon, burst }) {
       ) : next && (
         <Reveal index={2} style={[styles.card, { backgroundColor: T.surface, borderColor: T.hairline, borderWidth: 1 }]}>
           <Text style={[styles.cardLabel, { color: T.muted }]}>
-            {next.day_index === todayIdx ? t('todays_portion') : t('day_n', { n: next.day_index + 1 })}
+            {status.today_index < 0
+              ? t('khatm_starts_on', { date: localDay(plan.start_date).toLocaleDateString(lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr-FR' : 'en-US', { day: 'numeric', month: 'long' }) })
+              : next.day_index === todayIdx ? t('todays_portion') : t('day_n', { n: next.day_index + 1 })}
           </Text>
           <Text style={[styles.cardPages, { color: T.ink }]}>{t('pages_range', { a: next.from_page, b: next.to_page })}</Text>
           {next.start && next.end && (
@@ -224,6 +273,7 @@ function Active({ T, t, status, navigation, onToggle, onAbandon, burst }) {
 }
 
 const styles = StyleSheet.create({
+  ramadanOpt: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1.5, borderRadius: 16, padding: 14, marginTop: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   body: { padding: 22, paddingBottom: 60 },
   iconBtn: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
