@@ -207,7 +207,7 @@ export default function HomeScreen({ T, navigation }) {
     { label: t('learn_title'), icon: 'mic', color: '#00897B', route: 'Path' },
     { label: t('stories_short'), icon: 'library', color: '#B5651D', route: 'Stories' },
     { label: t('kids_space'), icon: 'happy', color: '#FF8A3D', route: 'KidsProfiles' },
-    { label: t('ramadan'), icon: 'moon', color: '#1F4D40', route: 'Ramadan' },
+    { label: t('ramadan'), icon: 'moon', color: '#2E9E83', route: 'Ramadan' },
     { label: t('khatm'), icon: 'calendar', color: '#8D6E63', route: 'Khatm' },
     { label: t('mushaf'), icon: 'book-outline', color: '#5C6BC0', route: 'Mushaf' },
     { label: t('names_short'), icon: 'sparkles', color: '#C9A227', route: 'Names' },
