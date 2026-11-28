@@ -2,8 +2,10 @@ package http
 
 import (
 	"strconv"
+	"time"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 	"github.com/gofiber/fiber/v2"
 )
@@ -39,19 +41,28 @@ func (h *KhatmHandler) Status(c *fiber.Ctx) error {
 	return c.JSON(st)
 }
 
-// POST /api/khatm {"days": 30}
+// POST /api/khatm {"days": 30, "start_date": "2027-02-08"}
 func (h *KhatmHandler) Start(c *fiber.Ctx) error {
 	userID, err := GetUserID(c)
 	if err != nil {
 		return apperror.Unauthorized("unauthorized")
 	}
 	var req struct {
-		Days int `json:"days"`
+		Days      int    `json:"days"`
+		StartDate string `json:"start_date"` // YYYY-MM-DD, optional (default today)
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return apperror.BadRequest("invalid request body")
 	}
-	st, err := h.service.Start(userID, req.Days)
+	var startOn *time.Time
+	if req.StartDate != "" {
+		on, ok := domain.ParseDay(req.StartDate)
+		if !ok {
+			return apperror.BadRequest("start_date must be YYYY-MM-DD")
+		}
+		startOn = &on
+	}
+	st, err := h.service.Start(userID, req.Days, startOn)
 	if err != nil {
 		return err
 	}

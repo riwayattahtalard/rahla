@@ -62,11 +62,23 @@ func (s *khatmService) Status(userID string) (*domain.KhatmStatus, error) {
 	return s.build(p)
 }
 
-func (s *khatmService) Start(userID string, days int) (*domain.KhatmStatus, error) {
+// A plan may start later, but not too far ahead (a Ramadan khatm set up in Sha'ban).
+const maxKhatmStartAhead = 90
+
+func (s *khatmService) Start(userID string, days int, startOn *time.Time) (*domain.KhatmStatus, error) {
 	if days < 1 || days > 365 {
 		return nil, apperror.Validation("days must be between 1 and 365")
 	}
-	p, err := s.repo.Create(userID, days, dayStart(s.now()))
+	start := dayStart(s.now())
+	if startOn != nil {
+		y, m, d := startOn.Date()
+		on := time.Date(y, m, d, 0, 0, 0, 0, start.Location())
+		if on.Before(start) || on.After(start.AddDate(0, 0, maxKhatmStartAhead)) {
+			return nil, apperror.Validation("start_date must be between today and 90 days from now")
+		}
+		start = on
+	}
+	p, err := s.repo.Create(userID, days, start)
 	if err != nil {
 		return nil, err
 	}

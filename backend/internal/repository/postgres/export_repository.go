@@ -50,6 +50,8 @@ var exportQueries = map[string]string{
 	"learn_challenges":     `SELECT * FROM learn_section_challenges WHERE user_id = $1`,
 	"khatm_plans":          `SELECT * FROM khatm_plans WHERE user_id = $1`,
 	"khatm_days":           `SELECT d.* FROM khatm_days d JOIN khatm_plans p ON p.id = d.plan_id WHERE p.user_id = $1`,
+	"circle_khatms":        `SELECT * FROM circle_khatms WHERE created_by = $1`,
+	"circle_khatm_parts":   `SELECT * FROM circle_khatm_parts WHERE user_id = $1`,
 	"progress":             `SELECT * FROM user_progress WHERE user_id = $1`,
 	"xp_daily":             `SELECT * FROM xp_daily WHERE user_id = $1 ORDER BY day`,
 	"daily_counters":       `SELECT * FROM daily_counters WHERE user_id = $1 ORDER BY day`,

@@ -160,6 +160,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewSearchHandler(public, c.Search)
 	apphttp.NewTranscendencePublicHandler(public, c.Transcendence)
 	apphttp.NewStoryHandler(public, c.Story)
+	apphttp.NewSeasonHandler(public, c.Season)
 
 	// Authenticated users
 	protected := api.Group("/", apphttp.JWTMiddleware(secret), perUserPerMinute(180))
@@ -175,6 +176,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewLearnHandler(protected, c.Learn)
 	apphttp.NewKhatmHandler(protected, c.Khatm)
 	apphttp.NewAssignmentHandler(protected, c.Assignment)
+	apphttp.NewCircleKhatmHandler(protected, c.CircleKhatm)
 	apphttp.NewKidsHandler(protected, c.Kids)
 	apphttp.NewProgressHandler(protected, c.Progress)
 	apphttp.NewAccountHandler(protected, c.Export, perMinute(3))              // heavy: a few exports per minute
@@ -189,4 +191,5 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewModerationAdminHandler(admin, c.Moderation)
 	apphttp.NewInsightsAdminHandler(admin, c.Insights)
 	apphttp.NewStoryAdminHandler(admin, c.Story)
+	apphttp.NewSeasonAdminHandler(admin, c.Season)
 }

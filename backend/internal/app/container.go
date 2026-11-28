@@ -40,6 +40,8 @@ type Container struct {
 	Learn         service.LearnService
 	Khatm         service.KhatmService
 	Assignment    service.AssignmentService
+	Season        service.SeasonService
+	CircleKhatm   service.CircleKhatmService
 	Kids          service.KidsService
 	Progress      service.ProgressService
 	Insights      service.InsightsService
@@ -81,6 +83,8 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 	c.Learn = impl.NewLearnService(postgres.NewLearnRepository(db), c.Analytics, azkarRepo, c.Innovation)
 	c.Khatm = impl.NewKhatmService(postgres.NewKhatmRepository(db), azkarRepo, c.Innovation)
 	c.Assignment = impl.NewAssignmentService(postgres.NewAssignmentRepository(db), circleRepo)
+	c.CircleKhatm = impl.NewCircleKhatmService(postgres.NewCircleKhatmRepository(db), circleRepo)
+	c.Season = impl.NewSeasonService(postgres.NewSeasonRepository(db))
 	c.Kids = impl.NewKidsService(postgres.NewKidsRepository(db))
 	c.Insights = impl.NewInsightsService(postgres.NewInsightsRepository(db))
 	c.Export = impl.NewExportService(postgres.NewExportRepository(db))

@@ -41,7 +41,7 @@ func TestKhatmBehindAndCompletion(t *testing.T) {
 	start := time.Date(2026, 9, 1, 9, 0, 0, 0, time.UTC)
 	svc.now = func() time.Time { return start }
 
-	st, err := svc.Start("u", 3)
+	st, err := svc.Start("u", 3, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,14 +71,35 @@ func TestKhatmBehindAndCompletion(t *testing.T) {
 
 func TestKhatmValidation(t *testing.T) {
 	svc := NewKhatmService(&fakeKhatmRepo{}, nil, nil)
-	if _, err := svc.Start("u", 0); status(err) != 400 {
+	if _, err := svc.Start("u", 0, nil); status(err) != 400 {
 		t.Fatalf("0 days should be rejected, got %v", err)
 	}
 	if _, err := svc.MarkDay("u", 0, true); status(err) != 404 {
 		t.Fatalf("no plan should be 404, got %v", err)
 	}
-	_, _ = svc.Start("u", 30)
+	_, _ = svc.Start("u", 30, nil)
 	if _, err := svc.MarkDay("u", 30, true); status(err) != 400 {
 		t.Fatalf("day 30 of a 30-day plan should be rejected, got %v", err)
+	}
+}
+
+func TestKhatmStartsOnALaterDay(t *testing.T) {
+	svc := NewKhatmService(&fakeKhatmRepo{}, nil, nil).(*khatmService)
+	today := time.Date(2027, 1, 20, 9, 0, 0, 0, time.UTC)
+	svc.now = func() time.Time { return today }
+
+	ramadan := time.Date(2027, 2, 8, 0, 0, 0, 0, time.UTC)
+	st, err := svc.Start("u", 30, &ramadan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Plan.StartDate.Equal(ramadan) || st.TodayIdx >= 0 || st.Behind != 0 {
+		t.Fatalf("a plan starting later is not due yet: start=%v today=%d behind=%d", st.Plan.StartDate, st.TodayIdx, st.Behind)
+	}
+
+	for _, bad := range []time.Time{today.AddDate(0, 0, -1), today.AddDate(0, 0, 91)} {
+		if _, err := svc.Start("u", 30, &bad); status(err) != 400 {
+			t.Fatalf("start %v should be refused, got %v", bad, err)
+		}
 	}
 }
