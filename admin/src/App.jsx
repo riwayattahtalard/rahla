@@ -6,6 +6,7 @@ import AlphabetAdmin from './views/AlphabetAdmin';
 import LearnAdmin from './views/LearnAdmin';
 import StoriesAdmin from './views/StoriesAdmin';
 import CrashesAdmin from './views/CrashesAdmin';
+import RamadanAdmin from './views/RamadanAdmin';
 import ReportsAdmin from './views/ReportsAdmin';
 import Insights from './views/Insights';
 import Ecosystem from './views/Ecosystem';
@@ -52,6 +53,7 @@ export default function App() {
       {activeTab === 'learn' && <LearnAdmin />}
       {activeTab === 'stories' && <StoriesAdmin />}
       {activeTab === 'insights' && <Insights />}
+      {activeTab === 'ramadan' && <RamadanAdmin />}
       {activeTab === 'crashes' && <CrashesAdmin />}
       {activeTab === 'reports' && <ReportsAdmin />}
       
