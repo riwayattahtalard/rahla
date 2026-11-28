@@ -2,7 +2,7 @@
 
 Tout ce qui pouvait être fait dans le code est fait. Ce qui reste demande un
 compte, un achat, une décision ou un contenu sous licence. Pour chaque point,
-ce qu'il faut faire et où mettre le résultat. État au 2026-10-08.
+ce qu’il faut faire et où mettre le résultat. État au 2026-10-08, section R ajoutée le 2026-11-28.
 
 ## A. Indispensable pour sortir sur Android
 
@@ -69,3 +69,28 @@ la récitation avec une vraie voix, la boussole de la Qibla, l'audio écran verr
 pendant une longue sourate, l'autorisation « Alarmes et rappels » (écran Prière),
 la voix du mode enfants, et la fenêtre d'avis Play Store (elle n'apparaît que pour
 une app installée depuis le Play Store).
+
+## R. Ramadan 1448 (début attendu le 8 ou le 9 février 2027)
+
+Le code est en place et déployé sur le Pi. Ce qui suit se fait dans le
+panneau admin, onglet **Ramadan** (`cd admin && VITE_API_URL=https://rahlaapp.tail015a17.ts.net/api npm run dev`).
+
+| Quand | Quoi | Pourquoi |
+|---|---|---|
+| Avant le test fermé | **Faire relire les trois invocations** de `mobile/src/content/ramadanDuas.js` (texte arabe, voyelles, références, traductions) par un enseignant | texte religieux : ne pas publier sans relecture |
+| Dès qu'elle est connue | **Zakat al-Fitr par pays** (montant par personne + source : CFCM, ministère des Affaires religieuses…) | l'app n'affiche jamais un montant inventé ; sans valeur, l'utilisateur tape celui de sa mosquée |
+| Le soir du 7 février 2027 | **Début du Ramadan** : ligne `*` (tous les pays) + une ligne par pays qui diffère (FR, TN, MA, DZ…), mois 9, année 1448 | l'app décale son calendrier dans l'heure ; une date à plus de 3 jours du calcul est refusée |
+| Le même soir | **Annonce** « Le Ramadan commence demain », une par langue | arrive sous forme de notification (15 min à quelques heures) et en bandeau sur l'accueil |
+| Le soir du 29 Ramadan | **Début de Chawwal** (mois 10) par pays, puis l'annonce de l'Aïd | arrête les rappels de suhoor le jour de l'Aïd |
+| Du 15 janvier au 15 mars | **Fiche Play Store « saison Ramadan »** (titre, description courte, bloc en tête) | textes prêts dans `store/android/listing.md` |
+
+Sur le Pi, encore à lancer à la main (refusé depuis ma session) :
+
+```bash
+scp deploy/install-pi-backup.sh rahlaapp@192.168.1.237:/tmp/
+ssh -t rahlaapp@192.168.1.237 'sudo bash /tmp/install-pi-backup.sh'
+```
+
+Il installe la sauvegarde quotidienne de 3 h 30 (`/var/backups/rahla`, 14 jours). Une
+sauvegarde manuelle a été faite avant le déploiement du 28 novembre :
+`~/backups/pre-ramadan-2026-11-28-1032.sql.gz`.

@@ -8,6 +8,56 @@ invérifiable (on ne corrige pas le tajwid : on vérifie les mots).
 
 ---
 
+## Saison Ramadan (du 15 janvier au 15 mars environ)
+
+Pendant le Ramadan, les recherches portent sur « Ramadan » : remplacer le titre et la
+description courte ci-dessous, ajouter le bloc RAMADAN en tête de la description longue,
+puis revenir à la fiche normale après l'Aïd. Pas d'année dans le titre (Google refuse
+les titres qui changent trop souvent ou bourrés de mots-clés).
+
+| Langue | Titre | Description courte |
+|---|---|---|
+| fr-FR | Rahla : Coran & Ramadan (23) | Suhoor, iftar, khatm, suivi des prières et du jeûne. Le Coran, sans publicité. (78) |
+| en-US | Rahla: Quran & Ramadan (22) | Suhoor & iftar times, khatm, prayer and fasting tracker. The Quran, ad-free. (76) |
+| ar | رحلة: القرآن ورمضان (19) | إمساكية السحور والإفطار، الختمة، متابعة الصلاة والصيام. القرآن بلا إعلانات. (75) |
+
+**Bloc à placer en tête de la description longue**
+
+FR :
+
+    TON RAMADAN AVEC RAHLA
+    • Rappel avant la fin du suhoor et à l'iftar, avec l'adhan
+    • Le calendrier du mois pour ta ville, à partager
+    • Les dates suivent le début du Ramadan annoncé dans ton pays
+    • Ta journée : jeûne, cinq prières, tarawih, Coran, dhikr, sadaqa
+    • Khatm du Ramadan, seul ou en cercle : chaque membre prend un juz
+    • Les dix dernières nuits, les invocations, la zakat al-fitr
+    • Les jours manqués et ceux à rattraper, gardés sur ton téléphone
+
+EN :
+
+    YOUR RAMADAN WITH RAHLA
+    • A reminder before suhoor ends and at iftar, with the adhan
+    • The month's timetable for your city, to share
+    • Dates follow the start of Ramadan announced in your country
+    • Your day: fast, five prayers, tarawih, Quran, dhikr, sadaqa
+    • Ramadan khatm, alone or in a circle: each member takes a juz
+    • The last ten nights, the invocations, zakat al-fitr
+    • Missed fasts and those to make up, kept on your phone
+
+AR :
+
+    رمضانك مع رحلة
+    • تذكير قبل نهاية السحور وعند الإفطار، مع الأذان
+    • إمساكية الشهر لمدينتك، قابلة للمشاركة
+    • التواريخ تتبع بداية رمضان المعلنة في بلدك
+    • يومك: الصيام، الصلوات الخمس، التراويح، القرآن، الذكر، الصدقة
+    • ختمة رمضان، وحدك أو في حلقة: يأخذ كل عضو جزءًا
+    • العشر الأواخر، الأدعية، زكاة الفطر
+    • الأيام التي فاتتك والأيام التي قضيتها، محفوظة على هاتفك
+
+---
+
 ## Français (fr-FR) — par défaut
 
 **Titre** (26)
@@ -40,7 +90,8 @@ TOUT LE RESTE
 • Les grands récitateurs, verset par verset, avec répétition
 • Horaires de prière calculés sur ton téléphone, adhan, qibla
 • Azkar du matin et du soir avec compteur
-• Plan de khatm : finis le Coran en N jours
+• Plan de khatm : finis le Coran en N jours, seul ou en cercle
+• Suivi des prières et du jeûne, avec les jours à rattraper
 • Cercles : étudie en groupe, l'enseignant assigne des sourates et suit la classe
 • Widgets : série, prochaine prière, verset du jour
 • Hors ligne : télécharge sourates et récitations
@@ -85,7 +136,8 @@ EVERYTHING ELSE
 • Great reciters, verse by verse, with repeat
 • Prayer times calculated on your phone, adhan, qibla
 • Morning and evening azkar with a counter
-• Khatm plan: finish the Quran in N days
+• Khatm plan: finish the Quran in N days, alone or in a circle
+• Prayer and fasting tracker, with the fasts to make up
 • Circles: study in a group; teachers assign surahs and follow the class
 • Widgets: streak, next prayer, verse of the day
 • Offline: download surahs and recitations
