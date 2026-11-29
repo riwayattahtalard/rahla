@@ -84,13 +84,9 @@ panneau admin, onglet **Ramadan** (`cd admin && VITE_API_URL=https://rahlaapp.ta
 | Le soir du 29 Ramadan | **Début de Chawwal** (mois 10) par pays, puis l'annonce de l'Aïd | arrête les rappels de suhoor le jour de l'Aïd |
 | Du 15 janvier au 15 mars | **Fiche Play Store « saison Ramadan »** (titre, description courte, bloc en tête) | textes prêts dans `store/android/listing.md` |
 
-Sur le Pi, encore à lancer à la main (refusé depuis ma session) :
-
-```bash
-scp deploy/install-pi-backup.sh rahlaapp@192.168.1.237:/tmp/
-ssh -t rahlaapp@192.168.1.237 'sudo bash /tmp/install-pi-backup.sh'
-```
-
-Il installe la sauvegarde quotidienne de 3 h 30 (`/var/backups/rahla`, 14 jours). Une
-sauvegarde manuelle a été faite avant le déploiement du 28 novembre :
-`~/backups/pre-ramadan-2026-11-28-1032.sql.gz`.
+Sauvegardes du Pi : installées le 29 novembre (chaque nuit à 3 h 30, 14 jours dans
+`/var/backups/rahla`, base + uploads). Restent à faire : une **copie hors du Pi**
+(`sudo apt install rclone && rclone config`, puis `OFFSITE_REMOTE` dans
+`/etc/rahla-backup.conf`) — sans elle, une carte SD morte emporte aussi les
+sauvegardes — et un **test de restauration** (procédure en tête de
+`deploy/install-pi-backup.sh`).
