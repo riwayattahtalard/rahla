@@ -19,6 +19,9 @@ type Config struct {
 	// Optional self-hosted Quran speech recognition service (asr/).
 	ASRURL         string
 	SkipMigrations bool
+	// The web build of the app (mobile/ `npm run build:web`), served on the
+	// API's origin. Empty: no web app.
+	WebDir string
 
 	MailtrapToken       string
 	MailtrapSenderEmail string
@@ -47,6 +50,7 @@ func LoadConfig() (Config, error) {
 		ProxyHeader:         os.Getenv("PROXY_HEADER"),
 		ASRURL:              os.Getenv("ASR_URL"),
 		SkipMigrations:      os.Getenv("SKIP_MIGRATIONS") == "true",
+		WebDir:              os.Getenv("WEB_DIR"),
 		MailtrapToken:       os.Getenv("MAILTRAP_TOKEN"),
 		MailtrapSenderEmail: os.Getenv("MAILTRAP_SENDER_EMAIL"),
 		MailtrapSenderName:  os.Getenv("MAILTRAP_SENDER_NAME"),

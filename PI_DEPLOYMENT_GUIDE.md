@@ -242,7 +242,35 @@ unzip -p ~/Downloads/Rahla-test-*.apk assets/index.android.bundle | LC_ALL=C gre
 
 Dernier APK : `~/Downloads/Rahla-test-2026-11-03.apk`. Il pointe sur l'URL Funnel et ne fonctionnera qu'une fois la section 9 faite.
 
-## 12. Commandes utiles
+## 12. Version web (même adresse que l'API)
+
+La version web est l'app mobile compilée pour le navigateur (`mobile/`, react-native-web) : mêmes écrans, mêmes comptes, mêmes données. Le backend la sert lui-même quand `WEB_DIR` est défini, sur la même adresse que l'API (`https://rahlaapp.tail015a17.ts.net/`) : pas de CORS à configurer, rien à ajouter à Funnel. Sans `WEB_DIR`, rien ne change.
+
+Ce qui n'existe que dans l'app Android : rappels et adhan (un navigateur ne peut pas programmer de notification), widgets, Qibla en réalité augmentée, téléchargement de l'audio hors ligne. La version web affiche « Disponible dans l'application Rahla pour Android » à leur place.
+
+Compiler sur le Mac (l'URL de l'API vient de `mobile/.env`, donc l'adresse Funnel) :
+
+```bash
+cd "/Users/safraououssema/Downloads/Quarn 2/mobile"
+npm run build:web          # résultat dans mobile/dist (environ 4 Mo de JS, 1 Mo compressé)
+rsync -a --delete dist/ rahlaapp@rahlaapp.tail015a17.ts.net:~/rahla-web/
+```
+
+Toujours passer par `npm run build:web` : il vide le cache de Metro, sinon un changement de `EXPO_PUBLIC_BACKEND_URL` n'est pas pris en compte.
+
+Une seule fois sur le Pi, après avoir déployé un backend qui contient `internal/app/webapp.go` (section 8) :
+
+```bash
+echo "WEB_DIR=/home/rahlaapp/rahla-web" >> ~/Quarn-2-backup/backend/.env
+sudo systemctl restart rahla-api
+sudo journalctl -u rahla-api -n 20 --no-pager | grep "web app"    # "serving the web app"
+```
+
+Ensuite, une nouvelle version web = `npm run build:web` + le `rsync`, sans redémarrer le service : `index.html` n'est jamais mis en cache, les fichiers JS ont un nom qui change à chaque version.
+
+Vérifier : `https://rahlaapp.tail015a17.ts.net/` ouvre l'app, `https://rahlaapp.tail015a17.ts.net/quran/surah/2` aussi (une page rechargée reste sur la même page), et `/health` répond toujours en JSON.
+
+## 13. Commandes utiles
 
 ```bash
 sudo systemctl status rahla-api          # état du service

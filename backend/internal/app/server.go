@@ -138,6 +138,10 @@ func NewServer(cfg Config, c *Container) *fiber.App {
 	})
 
 	registerRoutes(app.Group("/api"), cfg, c)
+	// Last: the web app answers only what no route above did.
+	if cfg.WebDir != "" {
+		serveWebApp(app, cfg.WebDir)
+	}
 	return app
 }
 
