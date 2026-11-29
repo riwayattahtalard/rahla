@@ -13,7 +13,7 @@ const { width } = Dimensions.get('window');
 
 export default function MonthlyRecapScreen({ T, route, navigation }) {
   const { t } = useLanguage();
-  const { month } = route.params || { month: new Date().toISOString().slice(0, 7) };
+  const month = route.params?.month || new Date().toISOString().slice(0, 7);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
 

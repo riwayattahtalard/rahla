@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AppState, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
-import { NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, useNavigationContainerRef } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -76,6 +76,8 @@ import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import AudioPlayerBar from './src/components/AudioPlayerBar'; // sets RTL behaviour before the first render
 import AccountGate from './src/components/AccountGate';
+import { webLinking } from './src/web/linking';
+import { RAIL, WEB_COLUMN, isWeb, useWideWeb } from './src/web/layout';
 
 // Installed at module load so even startup errors are reported.
 initCrashReporting();
@@ -90,9 +92,15 @@ const stackOptions = (T, extra = {}) => ({
   animation: 'slide_from_right',
   gestureEnabled: true,
   fullScreenGestureEnabled: true,
-  contentStyle: { backgroundColor: T.page },
+  contentStyle: { backgroundColor: T.page, ...WEB_COLUMN },
   ...extra,
 });
+
+// The browser tab shows the app's name; screens have no titles of their own.
+const DOCUMENT_TITLE = { formatter: () => 'Rahla — رحلة' };
+// Around the centred column the window shows the page colour, not React
+// Navigation's default light grey.
+const navTheme = (T) => (isWeb ? { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: T.page } } : undefined);
 
 // Tab icon that springs up when its tab becomes active.
 function TabIcon({ name, focused, color, size }) {
@@ -172,6 +180,7 @@ function MainTabs({ T, themeKey, setThemeKey }) {
   // Room for the system navigation bar (gesture bar or 3 buttons), which
   // Android draws over the app since edge-to-edge.
   const insets = useSafeAreaInsets();
+  const wide = useWideWeb();
 
   return (
     <Tab.Navigator
@@ -181,16 +190,23 @@ function MainTabs({ T, themeKey, setThemeKey }) {
           <TabIcon name={TAB_ICONS[route.name][focused ? 0 : 1]} focused={focused} color={color} size={size} />
         ),
         animation: 'fade',
-        sceneStyle: { backgroundColor: T.page },
+        sceneStyle: { backgroundColor: T.page, ...WEB_COLUMN },
         tabBarActiveTintColor: T.accent,
         tabBarInactiveTintColor: T.muted,
-        tabBarStyle: {
-          backgroundColor: T.page,
-          borderTopColor: T.hairline,
-          height: 62 + insets.bottom,
-          paddingBottom: Math.max(insets.bottom, 8),
-          paddingTop: 8,
-        },
+        ...(wide ? {
+          tabBarPosition: 'left',
+          tabBarVariant: 'material',
+          tabBarLabelPosition: 'below-icon',
+          tabBarStyle: { backgroundColor: T.page, borderRightColor: T.hairline, width: RAIL, paddingTop: 24 },
+        } : {
+          tabBarStyle: {
+            backgroundColor: T.page,
+            borderTopColor: T.hairline,
+            height: (isWeb ? 70 : 62) + insets.bottom, // web text sits lower: room for the labels
+            paddingBottom: Math.max(insets.bottom, 8),
+            paddingTop: 8,
+          },
+        }),
         headerShown: false,
       })}
     >
@@ -309,7 +325,7 @@ function NavigationRoot() {
   // the app. Leaving goes through the parent gate on the kids home screen.
   if (isAuthed && activeKid) {
     return (
-      <NavigationContainer key="kids">
+      <NavigationContainer key="kids" documentTitle={DOCUMENT_TITLE} theme={navTheme(T)}>
         <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade_from_bottom' }}>
           <Stack.Screen name="KidsHome" component={KidsHomeScreen} options={{ gestureEnabled: false }} />
           <Stack.Screen name="KidsLesson" component={KidsLessonScreen} options={{ gestureEnabled: false, animation: 'slide_from_bottom' }} />
@@ -319,7 +335,8 @@ function NavigationRoot() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef} key={isAuthed || isGuest ? 'main' : `auth-${authStart}`}>
+    <NavigationContainer ref={navigationRef} key={isAuthed || isGuest ? 'main' : `auth-${authStart}`}
+      linking={isWeb ? webLinking : undefined} documentTitle={DOCUMENT_TITLE} theme={navTheme(T)}>
       <Stack.Navigator screenOptions={stackOptions(T, { animation: 'fade' })} initialRouteName={isAuthed || isGuest ? 'MainApp' : authStart}>
         {!isAuthed && !isGuest ? (
           <>
@@ -337,11 +354,11 @@ function NavigationRoot() {
             </Stack.Screen>
           </>
         ) : (
-          <Stack.Screen name="MainApp">
+          <Stack.Screen name="MainApp" options={{ contentStyle: { backgroundColor: T.page } }}>
             {() => (
               <View style={{ flex: 1 }}>
                 <Stack.Navigator screenOptions={stackOptions(T)}>
-                  <Stack.Screen name="Tabs">
+                  <Stack.Screen name="Tabs" options={{ contentStyle: { backgroundColor: T.page } }}>
                     {(props) => <MainTabs {...props} T={T} themeKey={themeKey} setThemeKey={setThemeKey} />}
                   </Stack.Screen>
                   {ROOT_SCREENS.map(([name, Screen, options, needsAccount]) => (

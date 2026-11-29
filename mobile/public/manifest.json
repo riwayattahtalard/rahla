@@ -1,0 +1,14 @@
+{
+  "name": "Rahla — رحلة",
+  "short_name": "Rahla",
+  "description": "Read, listen to, recite and memorise the Quran.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0A120F",
+  "theme_color": "#0A120F",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

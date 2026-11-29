@@ -1,5 +1,6 @@
 export const translations = {
   en: {
+    web_app_only: "Available in the Rahla app for Android.",
     home: 'Home',
     quran: 'Quran',
     azkar: 'Azkar',
@@ -990,6 +991,7 @@ export const translations = {
     greet_eid: "Eid Mubarak! May Allah accept from us and from you.",
   },
   fr: {
+    web_app_only: "Disponible dans l'application Rahla pour Android.",
     home: 'Accueil',
     quran: 'Coran',
     azkar: 'Azkar',
@@ -1980,6 +1982,7 @@ export const translations = {
     greet_eid: "Aïd Moubarak ! Qu'Allah accepte de nous et de vous.",
   },
   ar: {
+    web_app_only: "متاح في تطبيق رحلة على أندرويد.",
     home: 'الرئيسية',
     quran: 'القرآن',
     azkar: 'الأذكار',

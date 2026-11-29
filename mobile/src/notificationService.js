@@ -11,6 +11,9 @@ import { reminderSound, ADHAN_CHANNEL, PRAYER_CHANNEL, ADHAN_FILES } from './pra
 // Jumu'a and Al-Kahf on Friday, and the sound at prayer time ('adhan' or
 // 'default', see prayer/sound.js).
 const PREFS_KEY = 'reminderPrefs';
+
+/** False on the web (notificationService.web.js), where reminders can't be scheduled. */
+export const remindersAvailable = true;
 const DEFAULT_PREFS = { morning: true, evening: true, adhan: true, sound: 'adhan', ...DEFAULT_PRAYER_PREFS };
 
 export async function getReminderPrefs() {

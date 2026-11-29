@@ -547,7 +547,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
         <Touchable onPress={() => navigation.goBack()} style={styles.iconBtn} accessibilityLabel={t('back')}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
         </Touchable>
-        {!juz && (
+        {!juz && Platform.OS !== 'web' && (
           <Touchable style={styles.iconBtn} onPress={handleDownload} disabled={isDownloading} accessibilityLabel={t('download_offline_a11y')}>
             {isDownloading ? (
               <Text style={{ fontSize: 10, color: T.accent, fontWeight: '700' }}>{Math.round(downloadProgress * 100)}%</Text>

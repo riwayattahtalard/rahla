@@ -5,6 +5,7 @@ import { Touchable } from './motion';
 import { Ionicons } from '@expo/vector-icons';
 import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
+import { COLUMN, RAIL, useWideWeb } from '../web/layout';
 
 /**
  * Reusable Audio Bar that connects to the Global Audio Context.
@@ -13,13 +14,16 @@ import { useLanguage } from '../context/LanguageContext';
 export default function AudioPlayerBar({ T }) {
   const { t } = useLanguage();
   const { isPlaying, isMuted, currentTrack, isLoading, togglePlayback, toggleMute, stopPlayback } = useAudio();
+  const wide = useWideWeb();
+  // The rail is on the right when the page is right-to-left.
+  const railRight = wide && document.documentElement.dir === 'rtl';
 
   // Don't show anything if no track has been interaction with yet
   if (!currentTrack && !isLoading) return null;
 
   return (
-    <Animated.View entering={SlideInDown.springify().damping(18)} exiting={SlideOutDown.duration(220)} style={styles.audioBarWrapper}>
-      <View style={[styles.audioBar, { backgroundColor: T.ink }]}>
+    <Animated.View entering={SlideInDown.springify().damping(18)} exiting={SlideOutDown.duration(220)} style={[styles.audioBarWrapper, wide && styles.wideWrapper, wide && (railRight ? { right: RAIL } : { left: RAIL })]}>
+      <View style={[styles.audioBar, { backgroundColor: T.ink }, wide && styles.wideBar]}>
         <Touchable 
           onPress={togglePlayback} 
           disabled={isLoading}
@@ -99,6 +103,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     zIndex: 9991,
   },
+  // Web, wide window: no tab bar below; under the content column, beside the rail.
+  wideWrapper: { bottom: 24 },
+  wideBar: { width: '100%', maxWidth: COLUMN - 32, alignSelf: 'center' },
   audioBar: {
     borderRadius: 22,
     padding: 12,

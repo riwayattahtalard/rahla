@@ -3,6 +3,9 @@ import { registerRootComponent } from 'expo';
 
 import App from './App';
 
+// Web: browser stand-ins (dialogs) before anything renders.
+if (Platform.OS === 'web') require('./src/web/setup');
+
 // Home-screen widgets (Android): Android wakes this handler to draw them, even
 // when the app isn't open. Registered before the app itself.
 if (Platform.OS === 'android') {

@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { translations } from '../locales';
 import { applyRTL, getRTLPreference } from '../rtl';
@@ -11,6 +12,11 @@ export const LanguageProvider = ({ children }) => {
   useEffect(() => {
     loadLanguage();
   }, []);
+
+  // Web: the page's language, for screen readers and the browser's fonts.
+  useEffect(() => {
+    if (Platform.OS === 'web') document.documentElement.lang = lang;
+  }, [lang]);
 
   const loadLanguage = async () => {
     try {

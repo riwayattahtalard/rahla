@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert, Modal, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TextInput, ActivityIndicator, Alert, Modal, Platform, Switch } from 'react-native';
 import KeyboardAware from '../components/KeyboardAware';
 import LocationPicker, { coordsOf } from '../components/LocationPicker';
-import { NotificationService, getReminderPrefs, saveReminderPrefs } from '../notificationService';
+import { NotificationService, getReminderPrefs, saveReminderPrefs, remindersAvailable } from '../notificationService';
+import AppOnlyNote from '../components/AppOnlyNote';
 import { placeFromCity, savePlace, getPlace } from '../prayer/settings';
 import { OBLIGATORY, BEFORE_CHOICES } from '../prayer/schedule';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +22,7 @@ import { getRTLPreference, setRTLLayout } from '../rtl';
 import { useAudio } from '../context/AudioContext';
 import { downloadQuranText } from '../offlineDownload';
 import { useMount } from '../utils/hooks';
+import { downloadJSON } from '../web/download';
 
 export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, setIsAuthed }) {
   const { lang, changeLanguage, t } = useLanguage();
@@ -162,6 +164,10 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
     setExporting(true);
     try {
       const data = await api.exportMyData();
+      if (Platform.OS === 'web') {
+        downloadJSON(data, `rahla-data-${new Date().toISOString().slice(0, 10)}.json`);
+        return;
+      }
       const uri = `${FileSystem.cacheDirectory}rahla-data-${new Date().toISOString().slice(0, 10)}.json`;
       await FileSystem.writeAsStringAsync(uri, JSON.stringify(data, null, 2));
       if (await Sharing.isAvailableAsync()) {
@@ -347,7 +353,13 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
         )}
 
         {/* Reminders */}
-        {reminders && (
+        {!remindersAvailable && (
+          <Reveal index={3} delay={70} style={styles.section}>
+            <Text style={[styles.label, { color: T.muted }]}>{t('reminders_caps')}</Text>
+            <AppOnlyNote T={T} icon="notifications-outline" />
+          </Reveal>
+        )}
+        {remindersAvailable && reminders && (
           <Reveal index={3} delay={70} style={styles.section}>
             <Text style={[styles.label, { color: T.muted }]}>{t('reminders_caps')}</Text>
             <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline, padding: 0 }]}>

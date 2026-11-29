@@ -37,7 +37,13 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "name": "Rahla — رحلة",
+      "shortName": "Rahla",
+      "themeColor": "#0A120F",
+      "backgroundColor": "#0A120F",
+      "bundler": "metro",
+      "output": "single"
     },
     "plugins": [
       "expo-secure-store",

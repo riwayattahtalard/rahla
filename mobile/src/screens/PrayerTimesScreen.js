@@ -7,7 +7,8 @@ import { Page } from '../theme';
 
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import { NotificationService , getReminderPrefs, saveReminderPrefs } from '../notificationService';
+import { NotificationService, getReminderPrefs, saveReminderPrefs, remindersAvailable } from '../notificationService';
+import AppOnlyNote from '../components/AppOnlyNote';
 import { useLanguage } from '../context/LanguageContext';
 import { computePrayerTimes, METHODS, DEFAULT_SETTINGS } from '../prayer/times';
 import { getPlace, getPrayerSettings, savePrayerSettings, placeFromGPS } from '../prayer/settings';
@@ -385,7 +386,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
         );
       })()}
 
-      {remindersEnabled && !exactAlarms && (
+      {remindersAvailable && remindersEnabled && !exactAlarms && (
         <View style={[styles.exactBox, { backgroundColor: T.surface, borderColor: T.accent + '55' }]}>
           <Ionicons name="alarm-outline" size={18} color={T.accentDeep} />
           <View style={{ flex: 1 }}>
@@ -399,6 +400,9 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
       )}
 
       {/* Adhan at prayer time: on/off, the sound, and a preview */}
+      {!remindersAvailable ? (
+        <AppOnlyNote T={T} title={t('adhan_title')} icon="notifications-outline" style={{ marginHorizontal: 22, marginTop: 18 }} />
+      ) : (
       <View style={[styles.adhanCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>
         <View style={styles.adhanRow}>
           <Ionicons name={remindersEnabled ? 'notifications' : 'notifications-off-outline'} size={20} color={T.accentDeep} />
@@ -440,6 +444,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
           </>
         )}
       </View>
+      )}
       <View style={{ height: 40 }} />
 
       {/* Calculation settings */}
