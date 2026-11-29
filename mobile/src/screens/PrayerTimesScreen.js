@@ -19,6 +19,7 @@ import { updatePrayerWidget } from '../widgets';
 import { canScheduleExactAlarms, openExactAlarmSettings } from '../../modules/exact-alarms';
 import { useFocusRefresh } from '../utils/hooks';
 import PrayerAdjustSheet, { MAX_ADJUST } from '../components/PrayerAdjustSheet';
+import AdhanDua from '../components/AdhanDua';
 import { playAdhan } from '../prayer/adhanPlayer';
 import { adhanIsFresh } from '../prayer/sound';
 import { hasDeed, toggleDeed, prayerStreak, lastWeek } from '../prayer/deeds';
@@ -54,6 +55,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
   };
   const [remindersEnabled, setRemindersEnabled] = useState(true);
   const [sound, setSound] = useState('adhan'); // what plays at prayer time: 'adhan' | 'default'
+  const [showDua, setShowDua] = useState(false);
   useEffect(() => {
     getReminderPrefs().then((p) => { setRemindersEnabled(p.adhan); setSound(p.sound === 'default' ? 'default' : 'adhan'); });
   }, []);
@@ -284,6 +286,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
                 <Ionicons name={adhanPlaying ? 'stop' : 'play'} size={16} color={T.dark ? '#1a1a1a' : '#fff'} />
                 <Text style={{ color: T.dark ? '#1a1a1a' : '#fff', fontWeight: '700' }}>{adhanPlaying ? t('adhan_stop') : t('adhan_play_full')}</Text>
               </Touchable>
+              <AdhanDua T={T} />
             </View>
             <Touchable onPress={dismissAdhanCard} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('adhan_dismiss')}>
               <Ionicons name="close" size={22} color={T.muted} />
@@ -441,6 +444,12 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
                 {Platform.OS === 'ios' && <Text style={[styles.adhanNote, { color: T.muted }]}>{t('adhan_ios_note')}</Text>}
               </>
             )}
+            <Touchable onPress={() => setShowDua((v) => !v)} style={[styles.listenBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button" accessibilityState={{ expanded: showDua }}>
+              <Ionicons name="hand-left-outline" size={18} color={T.accentDeep} />
+              <Text style={{ color: T.ink, fontWeight: '600', fontSize: 14 }}>{t('adhan_dua_title')}</Text>
+              <Ionicons name={showDua ? 'chevron-up' : 'chevron-down'} size={16} color={T.muted} />
+            </Touchable>
+            {showDua && <AdhanDua T={T} />}
           </>
         )}
       </View>

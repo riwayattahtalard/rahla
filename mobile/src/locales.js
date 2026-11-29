@@ -989,6 +989,9 @@ export const translations = {
     greet_ramadan: "Ramadan Mubarak! May this month bring you peace, mercy and light.",
     greet_ramadan_soon: "Ramadan is near: may Allah let us reach it.",
     greet_eid: "Eid Mubarak! May Allah accept from us and from you.",
+    adhan_dua_title: "Invocation after the adhan",
+    adhan_dua_before: "Repeat after the muezzin, then send blessings on the Prophet ﷺ (Muslim 384), and say:",
+    adhan_dua_after: "Then make dua for yourself: between the adhan and the iqamah, supplication is not rejected (Abu Dawud 521).",
   },
   fr: {
     web_app_only: "Disponible dans l'application Rahla pour Android.",
@@ -1980,6 +1983,9 @@ export const translations = {
     greet_ramadan: "Ramadan Moubarak ! Que ce mois vous apporte paix, miséricorde et lumière.",
     greet_ramadan_soon: "Le Ramadan approche : qu'Allah nous permette de l'atteindre.",
     greet_eid: "Aïd Moubarak ! Qu'Allah accepte de nous et de vous.",
+    adhan_dua_title: "Invocation après l'adhan",
+    adhan_dua_before: "Répétez après le muezzin, puis priez sur le Prophète ﷺ (Muslim 384), et dites :",
+    adhan_dua_after: "Puis invoquez pour vous-même : entre l'adhan et l'iqama, l'invocation n'est pas rejetée (Abu Dawud 521).",
   },
   ar: {
     web_app_only: "متاح في تطبيق رحلة على أندرويد.",
@@ -2971,5 +2977,8 @@ export const translations = {
     greet_ramadan: "رمضان مبارك! جعله الله شهر سلام ورحمة ونور.",
     greet_ramadan_soon: "اقترب رمضان: اللهم بلّغنا رمضان.",
     greet_eid: "عيد مبارك! تقبّل الله منّا ومنكم.",
+    adhan_dua_title: "الدعاء بعد الأذان",
+    adhan_dua_before: "ردِّد مع المؤذن، ثم صلِّ على النبي ﷺ (مسلم 384)، وقل:",
+    adhan_dua_after: "ثم ادعُ لنفسك: الدعاء بين الأذان والإقامة لا يُرَدّ (أبو داود 521).",
   }
 };
