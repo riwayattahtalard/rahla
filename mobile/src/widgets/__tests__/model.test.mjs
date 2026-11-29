@@ -54,3 +54,39 @@ test('verse model: saved verse, stale verse, none yet', () => {
   assert.equal(verseModel({ ...v, day: '2026-09-20' }, 'en', now).stale, true);
   assert.equal(verseModel(null, 'fr', now).empty, true);
 });
+
+test('the widgets are redrawn at the next prayer, at midnight, or on a countdown tick', async () => {
+  const { nextWidgetRefresh } = await import('../model.js');
+  const { computePrayerTimes } = await import('../../prayer/times.js');
+  const day = new Date(2026, 10, 29, 12);
+  const rows = computePrayerTimes(tunis, settings, day).filter((p) => !p.nonFard);
+  const dhuhr = rows.find((p) => p.key === 'dhuhr').at;
+
+  // Ten minutes before Dhuhr: redraw just after it (sooner than a tick).
+  let r = nextWidgetRefresh(tunis, settings, new Date(dhuhr.getTime() - 4 * 60000));
+  assert.equal(r.only, 'QuranPrayer');
+  assert.equal(r.at.getTime(), dhuhr.getTime() + 5000);
+
+  // Far from any prayer: a 15-minute tick for the countdown.
+  const afterDhuhr = new Date(dhuhr.getTime() + 60000);
+  r = nextWidgetRefresh(tunis, settings, afterDhuhr);
+  assert.equal(r.at - afterDhuhr, 15 * 60000);
+
+  // Late at night (after Isha): midnight for every widget.
+  r = nextWidgetRefresh(tunis, settings, new Date(2026, 10, 29, 23, 58));
+  assert.equal(r.only, null);
+  assert.equal(r.at.getDate(), 30);
+  assert.equal(r.at.getHours(), 0);
+});
+
+test('stale widget data: a verse of another day, progress older than 30 min or from yesterday', async () => {
+  const { staleParts } = await import('../refresh.js');
+  const now = new Date(2026, 10, 29, 9, 0);
+  const today = dayKey(now);
+  assert.deepEqual(staleParts({ verse: { day: today }, progress: { streak: {} }, progressAt: now - 60000 }, now), { verse: false, progress: false });
+  assert.equal(staleParts({ verse: { day: '2026-11-28' } }, now).verse, true);
+  assert.equal(staleParts({ verse: { day: today }, verseLang: 'en', lang: 'fr' }, now).verse, true, 'language changed');
+  assert.equal(staleParts({ progress: { streak: {} }, progressAt: now - 31 * 60000 }, now).progress, true);
+  assert.equal(staleParts({ progress: { streak: {} }, progressAt: new Date(2026, 10, 28, 23, 50).getTime() }, new Date(2026, 10, 29, 0, 5)).progress, true, 'a new day');
+  assert.equal(staleParts({ progress: null }, now).progress, false, 'signed out: leave it');
+});

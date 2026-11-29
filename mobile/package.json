@@ -9,7 +9,8 @@
     "web": "expo start --web",
     "test": "node --test src/learn/__tests__/*.test.mjs src/prayer/__tests__/*.test.mjs src/kids/__tests__/*.test.mjs src/path/__tests__/*.test.mjs src/__tests__/*.test.mjs src/widgets/__tests__/*.test.mjs src/quran/__tests__/*.test.mjs src/content/__tests__/*.test.mjs src/review/__tests__/*.test.mjs src/stories/__tests__/*.test.mjs",
     "lint": "expo lint --max-warnings 0",
-    "eas-build-pre-install": "node scripts/check-release-env.js"
+    "eas-build-pre-install": "node scripts/check-release-env.js",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@expo-google-fonts/amiri": "^0.4.1",
@@ -60,6 +61,7 @@
     "@types/react": "~19.1.10",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~10.0.0",
+    "patch-package": "^8.0.1",
     "typescript": "~5.9.2"
   }
 }

@@ -7,7 +7,7 @@ import { getPlace } from '../prayer/settings';
 import { countryCodeOf } from '../prayer/methods';
 import { getSeasonCalendar, refreshSeasonCalendar, calendarChanged } from '../prayer/seasonStore';
 import { NotificationService } from '../notificationService';
-import { updatePrayerWidget } from '../widgets';
+import { updatePrayerWidget, redrawAllWidgets } from '../widgets';
 import { checkAnnouncements } from './announcements';
 
 // The background runs move the prayer reminders forward at most this often.
@@ -29,5 +29,8 @@ export async function syncSeason(api, lang = 'en', { reschedule = false } = {}) 
       await SecureStore.setItemAsync(RESCHEDULED_KEY, String(Date.now())).catch(() => {});
     }
     await checkAnnouncements(api, { country: countryCodeOf(place) || '', lang });
+    // In the background: a safety net for the widgets, in case Android delayed
+    // their own refresh alarm (each widget re-fetches what is out of date).
+    if (reschedule) await redrawAllWidgets();
   } catch (_e) { /* offline or no permission: next time */ }
 }

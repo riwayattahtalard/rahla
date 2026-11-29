@@ -3,8 +3,8 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { writeWidgetData } from './store';
-import { verseRefForDay, dayKey } from './model';
 import { WIDGETS, renderWidgetByName } from './taskHandler';
+import { fetchVerseOfDay } from './refresh';
 
 const isAndroid = Platform.OS === 'android';
 
@@ -18,7 +18,7 @@ async function redraw(names) {
 export async function updateStreakWidget(progress, lang) {
   if (!isAndroid || !progress) return;
   try {
-    await writeWidgetData({ progress, lang });
+    await writeWidgetData({ progress, progressAt: Date.now(), lang });
     await redraw([WIDGETS.streak]);
   } catch (_e) { /* widgets are a bonus: never disturb the app */ }
 }
@@ -39,19 +39,18 @@ export async function updatePrayerWidget(lang) {
 export async function updateVerseWidget(api, lang) {
   if (!isAndroid) return;
   try {
-    const { surah, ayah } = verseRefForDay();
-    const [ayahs, surahs] = await Promise.all([api.getAyahs(surah, lang), api.getSurahs()]);
-    const v = ayahs.find((a) => a.number_in_surah === ayah);
-    if (!v) return;
-    const name = surahs.find((x) => x.number === surah)?.name_en || '';
-    await writeWidgetData({
-      lang,
-      verse: {
-        text: v.text_ar, translation: lang === 'ar' ? '' : v.translation || v.text_en || '',
-        ref: `${name ? `${name} ` : ''}${surah}:${ayah}`, day: dayKey(),
-      },
-    });
+    const verse = await fetchVerseOfDay(api, lang);
+    if (!verse) return;
+    await writeWidgetData({ lang, verse, verseLang: lang });
     await redraw([WIDGETS.verse]);
+  } catch (_e) { /* ignore */ }
+}
+
+/** Redraws every widget (each one re-fetches what is out of date): the background task's safety net. */
+export async function redrawAllWidgets() {
+  if (!isAndroid) return;
+  try {
+    await redraw(Object.values(WIDGETS));
   } catch (_e) { /* ignore */ }
 }
 

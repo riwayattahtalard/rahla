@@ -98,3 +98,25 @@ export function verseModel(verse, lang = 'en', now = new Date()) {
     stale: verse.day !== dayKey(now),
   };
 }
+
+// Between two prayers the countdown is redrawn every few minutes (only while
+// the screen is on: the alarm never wakes the phone).
+const TICK_FAR_MS = 15 * 60000;
+const TICK_NEAR_MS = 5 * 60000;
+
+/**
+ * When the widgets must be redrawn next, and which: the next prayer time
+ * (prayer widget), midnight (all: new day, new verse, streak goal reset), or
+ * a countdown tick (prayer widget), whichever comes first.
+ * Returns { at: Date, only: 'QuranPrayer' | null }.
+ */
+export function nextWidgetRefresh(place, settings, now = new Date()) {
+  const next = nextPrayer(place, settings, now);
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
+  const left = next.at - now;
+  const tick = new Date(now.getTime() + (left <= 60 * 60000 ? TICK_NEAR_MS : TICK_FAR_MS));
+  // A few seconds after the prayer time, so it is drawn as passed.
+  const boundary = new Date(next.at.getTime() + 5000);
+  if (midnight <= boundary && midnight <= tick) return { at: midnight, only: null };
+  return { at: boundary < tick ? boundary : tick, only: 'QuranPrayer' };
+}

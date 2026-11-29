@@ -1,0 +1,104 @@
+diff --git a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
+index 867f716..290f77d 100644
+--- a/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
++++ b/node_modules/react-native-android-widget/android/src/main/java/com/reactnativeandroidwidget/oss/HeadlessJsTaskWorker.java
+@@ -24,6 +24,8 @@
+ package com.reactnativeandroidwidget.oss;
+ 
+ import android.content.Context;
++import android.os.Handler;
++import android.os.Looper;
+ 
+ import androidx.annotation.NonNull;
+ import androidx.annotation.Nullable;
+@@ -42,6 +44,8 @@ import com.facebook.react.jstasks.HeadlessJsTaskContext;
+ import com.facebook.react.jstasks.HeadlessJsTaskEventListener;
+ import com.google.common.util.concurrent.ListenableFuture;
+ 
++import java.util.concurrent.atomic.AtomicBoolean;
++
+ public abstract class HeadlessJsTaskWorker extends ListenableWorker implements HeadlessJsTaskEventListener {
+     private int taskId;
+     private CallbackToFutureAdapter.Completer<Result> mCompleter;
+@@ -70,19 +74,56 @@ public abstract class HeadlessJsTaskWorker extends ListenableWorker implements H
+     @Nullable
+     protected abstract HeadlessJsTaskConfig getTaskConfig(Data data);
+ 
++    // Rahla patch: with the new architecture the React instance can exist but
++    // not be active yet (it is starting, e.g. for another widget's worker at
++    // the same time). Starting the task then throws "CatalystInstance not
++    // available" and the widget is never drawn while the app is closed. So we
++    // wait until the instance is active (listener + polling, whichever comes
++    // first), start the task once, and ask WorkManager to retry on failure.
++    private final AtomicBoolean launched = new AtomicBoolean(false);
++    private static final int POLL_MS = 250;
++    private static final int POLL_MAX = 80; // 20 s
++
+     protected void startTask(final HeadlessJsTaskConfig taskConfig) {
+-        ReactHost reactHost = this.getReactHost();
++        final ReactHost reactHost = this.getReactHost();
++        final ReactInstanceEventListener listener = new ReactInstanceEventListener() {
++            public void onReactContextInitialized(ReactContext reactContext) {
++                reactHost.removeReactInstanceEventListener(this);
++                HeadlessJsTaskWorker.this.launchOnce(reactContext, taskConfig);
++            }
++        };
++        reactHost.addReactInstanceEventListener(listener);
+         ReactContext reactContext = reactHost.getCurrentReactContext();
+-
++        if (reactContext != null && reactContext.hasActiveReactInstance()) {
++            reactHost.removeReactInstanceEventListener(listener);
++            this.launchOnce(reactContext, taskConfig);
++            return;
++        }
+         if (reactContext == null) {
+-            reactHost.addReactInstanceEventListener(new ReactInstanceEventListener() {
+-                public void onReactContextInitialized(ReactContext reactContext) {
+-                    HeadlessJsTaskWorker.this.invokeStartTask(reactContext, taskConfig);
+-                    reactHost.removeReactInstanceEventListener(this);
+-                }
+-            });
+             reactHost.start();
+-        } else {
++        }
++        this.pollUntilActive(reactHost, listener, taskConfig, 0);
++    }
++
++    private void pollUntilActive(final ReactHost reactHost, final ReactInstanceEventListener listener,
++                                 final HeadlessJsTaskConfig taskConfig, final int attempt) {
++        new Handler(Looper.getMainLooper()).postDelayed(() -> {
++            if (launched.get()) return;
++            ReactContext reactContext = reactHost.getCurrentReactContext();
++            if (reactContext != null && reactContext.hasActiveReactInstance()) {
++                reactHost.removeReactInstanceEventListener(listener);
++                this.launchOnce(reactContext, taskConfig);
++            } else if (attempt < POLL_MAX) {
++                this.pollUntilActive(reactHost, listener, taskConfig, attempt + 1);
++            } else {
++                reactHost.removeReactInstanceEventListener(listener);
++                if (mCompleter != null) mCompleter.set(Result.retry());
++            }
++        }, POLL_MS);
++    }
++
++    private void launchOnce(ReactContext reactContext, final HeadlessJsTaskConfig taskConfig) {
++        if (launched.compareAndSet(false, true)) {
+             this.invokeStartTask(reactContext, taskConfig);
+         }
+     }
+@@ -90,7 +131,14 @@ public abstract class HeadlessJsTaskWorker extends ListenableWorker implements H
+     private void invokeStartTask(ReactContext reactContext, final HeadlessJsTaskConfig taskConfig) {
+         final HeadlessJsTaskContext headlessJsTaskContext = HeadlessJsTaskContext.getInstance(reactContext);
+         headlessJsTaskContext.addTaskEventListener(this);
+-        UiThreadUtil.runOnUiThread(() -> this.taskId = headlessJsTaskContext.startTask(taskConfig));
++        UiThreadUtil.runOnUiThread(() -> {
++            try {
++                this.taskId = headlessJsTaskContext.startTask(taskConfig);
++            } catch (RuntimeException e) {
++                headlessJsTaskContext.removeTaskEventListener(this);
++                if (mCompleter != null) mCompleter.set(Result.retry());
++            }
++        });
+     }
+ 
+     private void cleanUpTask() {

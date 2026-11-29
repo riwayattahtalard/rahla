@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <!-- Prayer reminders at the exact minute (the user grants it in "Alarms & reminders"). -->
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+  <application>
+    <!-- Redraws the home-screen widgets at the next prayer (see WidgetRefreshReceiver.kt). -->
+    <receiver android:name="expo.modules.exactalarms.WidgetRefreshReceiver" android:exported="false" />
+  </application>
 </manifest>
