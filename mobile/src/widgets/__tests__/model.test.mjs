@@ -44,7 +44,7 @@ test('prayer model: next prayer after noon is Asr (or Dhuhr), with the day liste
 test('after Isha the next prayer is tomorrow\'s Fajr', () => {
   const m = prayerModel(tunis, settings, 'en', new Date(2026, 8, 27, 23, 30));
   assert.equal(m.name, 'Fajr');
-  assert.equal(m.day.filter((d) => d.next).length, 0);
+  assert.deepEqual(m.day.filter((d) => d.next).map((d) => d.key), ['fajr'], 'tomorrow\'s Fajr is highlighted');
 });
 
 test('verse model: saved verse, stale verse, none yet', () => {
