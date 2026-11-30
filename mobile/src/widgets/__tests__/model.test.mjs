@@ -90,3 +90,14 @@ test('stale widget data: a verse of another day, progress older than 30 min or f
   assert.equal(staleParts({ progress: { streak: {} }, progressAt: new Date(2026, 10, 28, 23, 50).getTime() }, new Date(2026, 10, 29, 0, 5)).progress, true, 'a new day');
   assert.equal(staleParts({ progress: null }, now).progress, false, 'signed out: leave it');
 });
+
+test('after Isha, tomorrow\'s Fajr is the highlighted row', async () => {
+  const { prayerModel } = await import('../model.js');
+  const m = prayerModel(tunis, settings, 'en', new Date(2026, 10, 29, 23, 0));
+  const fajr = m.day.find((p) => p.key === 'fajr');
+  assert.equal(fajr.next, true);
+  assert.equal(fajr.passed, false);
+  assert.equal(m.day.filter((p) => p.next).length, 1);
+  const noon = prayerModel(tunis, settings, 'en', new Date(2026, 10, 29, 13, 0));
+  assert.equal(noon.day.find((p) => p.next).key, 'asr');
+});

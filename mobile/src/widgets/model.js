@@ -82,7 +82,17 @@ export function prayerModel(place, settings, lang = 'en', now = new Date()) {
     time: head.time,
     in: inText(head.at - now, lang),
     city: place.city || '',
-    day: today.map((p) => ({ key: p.key, name: lang === 'ar' ? p.ar : p.en, time: p.t, passed: p.at <= now, next: p.key === next.key && p.at > now })),
+    // After Isha the next prayer is tomorrow's Fajr: its row shows tomorrow's
+    // time, highlighted, instead of every row greyed out.
+    day: today.map((p) => {
+      const tomorrowFajr = p.key === 'fajr' && next.key === 'fajr' && next.at > p.at && p.at <= now;
+      return {
+        key: p.key, name: lang === 'ar' ? p.ar : p.en,
+        time: tomorrowFajr ? next.t : p.t,
+        passed: tomorrowFajr ? false : p.at <= now,
+        next: tomorrowFajr || (p.key === next.key && p.at > now),
+      };
+    }),
   };
 }
 
