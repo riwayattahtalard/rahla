@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import { readWidgetData, writeWidgetData } from './store';
-import { DAILY_VERSES, verseRefForDay, verseKey, missingSurahs } from './model';
+import { DAILY_VERSES, dayKey, verseRefForDay, verseKey, missingSurahs } from './model';
 import { WIDGETS, renderWidgetByName, planWidgetRefresh } from './taskHandler';
 
 const isAndroid = Platform.OS === 'android';
@@ -70,7 +70,7 @@ export async function updateVerseWidget(api, lang) {
         if (v) byKey[verseKey({ surah: s, ayah: a })] = toVerse(v, surahs, surah, lang);
       }
       if (surah === today.surah) {
-        await writeWidgetData({ lang, verse: byKey[verseKey(today)], verses: { lang, byKey: { ...byKey } } });
+        await writeWidgetData({ lang, verse: { ...byKey[verseKey(today)], day: dayKey() }, verseLang: lang, verses: { lang, byKey: { ...byKey } } });
         await redraw([WIDGETS.verse]);
       }
     }

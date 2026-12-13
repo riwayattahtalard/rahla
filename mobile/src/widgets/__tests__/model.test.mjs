@@ -1,7 +1,7 @@
 // Run: node --test src/widgets/__tests__/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verseRefForDay, streakModel, prayerModel, verseModel, verseForDay, missingSurahs, refreshTimes, DAILY_VERSES } from '../model.js';
+import { verseRefForDay, streakModel, prayerModel, verseModel, verseForDay, missingSurahs, refreshTimes, dayKey, DAILY_VERSES } from '../model.js';
 
 const tunis = { latitude: 36.8065, longitude: 10.1815, city: 'Tunis' };
 const settings = { method: 'MuslimWorldLeague', madhab: 'shafi' };
@@ -95,30 +95,6 @@ test('the saved rotation gives each day its verse without the app', () => {
   assert.equal(verseForDay({ verse: last }), last);
 });
 
-test('the widgets are redrawn at the next prayer, at midnight, or on a countdown tick', async () => {
-  const { nextWidgetRefresh } = await import('../model.js');
-  const { computePrayerTimes } = await import('../../prayer/times.js');
-  const day = new Date(2026, 10, 29, 12);
-  const rows = computePrayerTimes(tunis, settings, day).filter((p) => !p.nonFard);
-  const dhuhr = rows.find((p) => p.key === 'dhuhr').at;
-
-  // Ten minutes before Dhuhr: redraw just after it (sooner than a tick).
-  let r = nextWidgetRefresh(tunis, settings, new Date(dhuhr.getTime() - 4 * 60000));
-  assert.equal(r.only, 'QuranPrayer');
-  assert.equal(r.at.getTime(), dhuhr.getTime() + 5000);
-
-  // Far from any prayer: a 15-minute tick for the countdown.
-  const afterDhuhr = new Date(dhuhr.getTime() + 60000);
-  r = nextWidgetRefresh(tunis, settings, afterDhuhr);
-  assert.equal(r.at - afterDhuhr, 15 * 60000);
-
-  // Late at night (after Isha): midnight for every widget.
-  r = nextWidgetRefresh(tunis, settings, new Date(2026, 10, 29, 23, 58));
-  assert.equal(r.only, null);
-  assert.equal(r.at.getDate(), 30);
-  assert.equal(r.at.getHours(), 0);
-});
-
 test('stale widget data: a verse of another day, progress older than 30 min or from yesterday', async () => {
   const { staleParts } = await import('../refresh.js');
   const now = new Date(2026, 10, 29, 9, 0);
@@ -129,6 +105,11 @@ test('stale widget data: a verse of another day, progress older than 30 min or f
   assert.equal(staleParts({ progress: { streak: {} }, progressAt: now - 31 * 60000 }, now).progress, true);
   assert.equal(staleParts({ progress: { streak: {} }, progressAt: new Date(2026, 10, 28, 23, 50).getTime() }, new Date(2026, 10, 29, 0, 5)).progress, true, 'a new day');
   assert.equal(staleParts({ progress: null }, now).progress, false, 'signed out: leave it');
+  const { surah, ayah } = verseRefForDay(now);
+  const verses = { lang: 'fr', byKey: { [`${surah}:${ayah}`]: { text: 'x' } } };
+  assert.equal(staleParts({ lang: 'fr', verses }, now).verse, false, 'in the saved rotation');
+  assert.equal(staleParts({ lang: 'ar', verses }, now).verse, true, 'rotation in another language');
+  assert.equal(verseForDay({ lang: 'ar', verses, verse: { text: 'ar' } }, now).text, 'ar');
 });
 
 test('after Isha, tomorrow\'s Fajr is the highlighted row', async () => {

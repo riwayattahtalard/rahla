@@ -7,9 +7,3 @@ const native = Platform.OS === 'android' ? requireOptionalNativeModule('ExactAla
 
 export const canScheduleExactAlarms = () => (native ? native.canScheduleExactAlarms() : true);
 export const openExactAlarmSettings = () => native?.openSettings();
-
-/**
- * Redraws the home-screen widgets at `date` (one pending alarm, replaced at
- * each call; never wakes the phone). `only`: a widget name, or all of them.
- */
-export const scheduleWidgetRefresh = (date, only = null) => native?.scheduleWidgetRefresh?.(date.getTime(), only);

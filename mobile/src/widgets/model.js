@@ -95,23 +95,23 @@ export function prayerModel(place, settings, lang = 'en', now = new Date()) {
   const h = hijriOn(now, settings);
   const fajr = today.find((p) => p.key === 'fajr');
   const maghrib = today.find((p) => p.key === 'maghrib');
-  let head = { title: tr(lang, 'widget_next_prayer'), name: lang === 'ar' ? next.ar : next.en, time: next.t, at: next.at };
+  let head = { title: tr(lang, 'widget_next_prayer'), name: lang === 'ar' ? next.ar : next.en, time: next.t };
   if (h.month === 9 && fajr && maghrib && now < maghrib.at) {
     const fasting = now >= fajr.at;
     const p = fasting ? maghrib : fajr;
-    head = { title: tr(lang, 'ramadan_day', { n: h.day }), name: tr(lang, fasting ? 'iftar' : 'widget_suhoor_ends'), time: p.t, at: p.at };
+    head = { title: tr(lang, 'ramadan_day', { n: h.day }), name: tr(lang, fasting ? 'iftar' : 'widget_suhoor_ends'), time: p.t };
   } else if (h.month === 9 || (h.month === 8 && h.day >= 29)) {
     // After iftar: tomorrow's suhoor ends at the next Fajr (if tomorrow is a fasting day).
     const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12);
     if (hijriOn(tomorrow, settings).month === 9 && next.key === 'fajr') {
-      head = { title: tr(lang, 'widget_next_prayer'), name: tr(lang, 'widget_suhoor_ends'), time: next.t, at: next.at };
+      head = { title: tr(lang, 'widget_next_prayer'), name: tr(lang, 'widget_suhoor_ends'), time: next.t };
     }
   }
   return {
     title: head.title,
     name: head.name,
     nameAr: next.ar,
-    time: next.t,
+    time: head.time,
     city: place.city || '',
     // After Isha the next prayer is tomorrow's Fajr: its row shows tomorrow's
     // time, highlighted, instead of every row greyed out.
@@ -135,7 +135,9 @@ export const verseKey = ({ surah, ayah }) => `${surah}:${ayah}`;
  * network; `data.verse` (the last one fetched) covers the time it's filling.
  */
 export function verseForDay(data, now = new Date()) {
-  return data.verses?.byKey?.[verseKey(verseRefForDay(now))] || data.verse;
+  const { verses, lang } = data;
+  const rotation = !lang || verses?.lang === lang ? verses?.byKey : null;
+  return rotation?.[verseKey(verseRefForDay(now))] || data.verse;
 }
 
 /** The surahs still to fetch to complete the rotation in a language. */
@@ -154,26 +156,4 @@ export function verseModel(verse, lang = 'en') {
     ref: verse.ref,
     translation: verse.translation || '',
   };
-}
-
-// Between two prayers the countdown is redrawn every few minutes (only while
-// the screen is on: the alarm never wakes the phone).
-const TICK_FAR_MS = 15 * 60000;
-const TICK_NEAR_MS = 5 * 60000;
-
-/**
- * When the widgets must be redrawn next, and which: the next prayer time
- * (prayer widget), midnight (all: new day, new verse, streak goal reset), or
- * a countdown tick (prayer widget), whichever comes first.
- * Returns { at: Date, only: 'QuranPrayer' | null }.
- */
-export function nextWidgetRefresh(place, settings, now = new Date()) {
-  const next = nextPrayer(place, settings, now);
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
-  const left = next.at - now;
-  const tick = new Date(now.getTime() + (left <= 60 * 60000 ? TICK_NEAR_MS : TICK_FAR_MS));
-  // A few seconds after the prayer time, so it is drawn as passed.
-  const boundary = new Date(next.at.getTime() + 5000);
-  if (midnight <= boundary && midnight <= tick) return { at: midnight, only: null };
-  return { at: boundary < tick ? boundary : tick, only: 'QuranPrayer' };
 }
