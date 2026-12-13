@@ -2,9 +2,9 @@
 // A no-op on iOS (widgets are Android-only for now) and never throws.
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
-import { writeWidgetData } from './store';
-import { WIDGETS, renderWidgetByName } from './taskHandler';
-import { fetchVerseOfDay } from './refresh';
+import { readWidgetData, writeWidgetData } from './store';
+import { DAILY_VERSES, verseRefForDay, verseKey, missingSurahs } from './model';
+import { WIDGETS, renderWidgetByName, planWidgetRefresh } from './taskHandler';
 
 const isAndroid = Platform.OS === 'android';
 
@@ -29,21 +29,55 @@ export async function updatePrayerWidget(lang) {
   try {
     await writeWidgetData({ lang });
     await redraw([WIDGETS.prayer]);
+    await planWidgetRefresh();
   } catch (_e) { /* ignore */ }
 }
 
+const toVerse = (v, surahs, surah, lang) => {
+  const name = surahs.find((x) => x.number === surah)?.name_en || '';
+  return {
+    text: v.text_ar, translation: lang === 'ar' ? '' : v.translation || v.text_en || '',
+    ref: `${name ? `${name} ` : ''}${surah}:${v.number_in_surah}`,
+  };
+};
+
+// One fill at a time per language: Home and the foreground refresh both ask.
+// A change of language (the saved one loads just after start-up) takes over,
+// and the fill in the old language stops without writing.
+let filling = null;
+
 /**
- * Verse of the day: fetched through the API (so it is also cached offline),
- * saved once per day and language.
+ * Verse of the day: today's verse first, then (once per language) every other
+ * verse of the rotation, so the widget changes each day without the app.
+ * The text always comes from our API.
  */
 export async function updateVerseWidget(api, lang) {
-  if (!isAndroid) return;
+  if (!isAndroid || filling === lang) return;
+  filling = lang;
   try {
-    const verse = await fetchVerseOfDay(api, lang);
-    if (!verse) return;
-    await writeWidgetData({ lang, verse, verseLang: lang });
-    await redraw([WIDGETS.verse]);
-  } catch (_e) { /* ignore */ }
+    const today = verseRefForDay();
+    const { verses } = await readWidgetData();
+    const byKey = verses?.lang === lang ? { ...verses.byKey } : {};
+    const surahs = await api.getSurahs();
+    if (filling !== lang) return;
+    const others = missingSurahs(verses, lang).filter((s) => s !== today.surah);
+    for (const surah of [today.surah, ...others]) {
+      const ayahs = await api.getAyahs(surah, lang);
+      if (filling !== lang) return;
+      if (!ayahs.length) break; // offline: the rest next time
+      for (const [s, a] of DAILY_VERSES) {
+        const v = s === surah && ayahs.find((x) => x.number_in_surah === a);
+        if (v) byKey[verseKey({ surah: s, ayah: a })] = toVerse(v, surahs, surah, lang);
+      }
+      if (surah === today.surah) {
+        await writeWidgetData({ lang, verse: byKey[verseKey(today)], verses: { lang, byKey: { ...byKey } } });
+        await redraw([WIDGETS.verse]);
+      }
+    }
+    if (others.length) await writeWidgetData({ verses: { lang, byKey } });
+  } catch (_e) { /* ignore */ } finally {
+    if (filling === lang) filling = null;
+  }
 }
 
 /** Redraws every widget (each one re-fetches what is out of date): the background task's safety net. */
@@ -63,11 +97,9 @@ export function useWidgetSync(api, lang, isAuthed) {
     if (!isAndroid) return undefined;
     if (!isAuthed) {
       writeWidgetData({ progress: null }).then(() => redraw([WIDGETS.streak])).catch(() => {});
-      return undefined;
     }
     const refresh = async () => {
-      const progress = await api.getProgress();
-      await updateStreakWidget(progress, lang);
+      if (isAuthed) await updateStreakWidget(await api.getProgress(), lang);
       await updatePrayerWidget(lang);
       await updateVerseWidget(api, lang);
     };

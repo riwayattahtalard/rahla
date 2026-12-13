@@ -51,7 +51,7 @@ export function PrayerWidget({ model }) {
           <TextWidget text={model.name} style={{ fontSize: 20, color: '#FFFFFF', fontWeight: 'bold' }} maxLines={1} />
           <TextWidget text={model.time} style={{ fontSize: 30, color: '#F4C24F', fontWeight: 'bold' }} />
         </FlexWidget>
-        <TextWidget text={`${model.in}${model.city ? ` · ${model.city}` : ''}`} style={{ fontSize: 11, color: '#FFFFFFCC' }} maxLines={1} />
+        <TextWidget text={model.city || ' '} style={{ fontSize: 11, color: '#FFFFFFCC' }} maxLines={1} />
       </FlexWidget>
       <FlexWidget style={{ height: 'match_parent', justifyContent: 'space-between', marginLeft: 12 }}>
         {model.day.map((p) => (
