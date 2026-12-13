@@ -1,7 +1,7 @@
 // Run: node --test src/widgets/__tests__/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verseRefForDay, streakModel, prayerModel, verseModel, inText, dayKey, DAILY_VERSES } from '../model.js';
+import { verseRefForDay, streakModel, prayerModel, verseModel, verseForDay, missingSurahs, refreshTimes, DAILY_VERSES } from '../model.js';
 
 const tunis = { latitude: 36.8065, longitude: 10.1815, city: 'Tunis' };
 const settings = { method: 'MuslimWorldLeague', madhab: 'shafi' };
@@ -24,10 +24,40 @@ test('streak model: goal left, goal met, signed out', () => {
   assert.equal(streakModel(null, 'en').empty, true);
 });
 
-test('countdown text', () => {
-  assert.equal(inText(45 * 60000, 'fr'), 'dans 45 min');
-  assert.equal(inText(80 * 60000, 'en'), 'in 1 h 20');
-  assert.equal(inText(-5000, 'en'), 'in 0 min');
+// A week as the API gives it (Monday → Sunday), goal met on the given days.
+const week = (...met) => ['07', '08', '09', '10', '11', '12', '13'].map((d) => ({ day: `2026-12-${d}`, met: met.includes(d) }));
+const saved = (o) => ({ today: '2026-12-10', today_xp: 30, daily_goal: 20, streak: { current: 4, freezes: 0, week: week('08', '09', '10') }, ...o });
+
+test('streak widget the next day, app not opened: goal back to zero, streak kept', () => {
+  assert.ok(streakModel(saved(), 'en', new Date(2026, 11, 10, 22)).met);
+  const next = streakModel(saved(), 'en', new Date(2026, 11, 11, 7));
+  assert.equal(next.met, false);
+  assert.equal(next.progress, 0);
+  assert.equal(next.goalLabel, '20 XP to go');
+  assert.equal(next.streak, 4);
+});
+
+test('streak widget after missed days: broken, unless freezes cover them', () => {
+  const twoDaysLater = new Date(2026, 11, 12, 7); // the 11th was missed
+  assert.equal(streakModel(saved(), 'en', twoDaysLater).streak, 0);
+  const frozen = saved({ streak: { current: 4, freezes: 1, week: week('08', '09', '10') } });
+  assert.equal(streakModel(frozen, 'en', twoDaysLater).streak, 4);
+  // Goal not met on the saved day: the last goal day is the 9th.
+  const unmet = saved({ today_xp: 5, streak: { current: 3, freezes: 0, week: week('08', '09') } });
+  assert.equal(streakModel(unmet, 'en', new Date(2026, 11, 10, 22)).streak, 3);
+  assert.equal(streakModel(unmet, 'en', new Date(2026, 11, 11, 7)).streak, 0);
+});
+
+test('refresh times: each prayer and midnight, in order, all ahead', () => {
+  const now = new Date(2026, 8, 27, 13, 0);
+  const times = refreshTimes(tunis, settings, now, 2);
+  assert.ok(times.every((at, i) => at > now && (!i || at > times[i - 1])));
+  assert.ok(times.some((at) => at.getTime() === new Date(2026, 8, 28, 0, 0, 1).getTime()), 'midnight');
+  // At each of them the widget shows another prayer, or another day.
+  for (const at of times.filter((x) => x.getHours() !== 0)) {
+    const before = prayerModel(tunis, settings, 'en', new Date(at.getTime() - 2000));
+    assert.notEqual(prayerModel(tunis, settings, 'en', at).name, before.name);
+  }
 });
 
 test('prayer model: next prayer after noon is Asr (or Dhuhr), with the day listed', () => {
@@ -47,10 +77,20 @@ test('after Isha the next prayer is tomorrow\'s Fajr', () => {
   assert.equal(m.day.filter((d) => d.next).length, 0);
 });
 
-test('verse model: saved verse, stale verse, none yet', () => {
-  const now = new Date(2026, 8, 27, 9);
-  const v = { text: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا', ref: 'Ash-Sharh 94:5', translation: 'With hardship comes ease.', day: dayKey(now) };
-  assert.equal(verseModel(v, 'en', now).stale, false);
-  assert.equal(verseModel({ ...v, day: '2026-09-20' }, 'en', now).stale, true);
-  assert.equal(verseModel(null, 'fr', now).empty, true);
+test('verse model: saved verse, none yet', () => {
+  assert.equal(verseModel({ text: 'x', ref: '94:5', translation: 'y' }, 'en').empty, false);
+  assert.equal(verseModel(null, 'fr').empty, true);
+});
+
+test('the saved rotation gives each day its verse without the app', () => {
+  const byKey = Object.fromEntries(DAILY_VERSES.map(([s, a]) => [`${s}:${a}`, { text: `${s}:${a}` }]));
+  for (let d = 0; d < 60; d++) {
+    const day = new Date(2026, 11, 13 + d, 0, 0, 1);
+    const { surah, ayah } = verseRefForDay(day);
+    assert.equal(verseForDay({ verses: { lang: 'en', byKey } }, day).text, `${surah}:${ayah}`);
+  }
+  assert.deepEqual(missingSurahs({ lang: 'en', byKey }, 'en'), []);
+  assert.ok(missingSurahs({ lang: 'en', byKey }, 'fr').length > 20, 'another language: fetched again');
+  const last = { text: 'last' };
+  assert.equal(verseForDay({ verse: last }), last);
 });

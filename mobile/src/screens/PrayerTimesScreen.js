@@ -15,6 +15,7 @@ import { resolveSettings, methodForCountry, countryCodeOf } from '../prayer/meth
 import { toHijri, formatHijri } from '../prayer/hijri';
 import { FONTS } from '../fonts';
 import { updatePrayerWidget } from '../widgets';
+import BackgroundWorkCard from '../components/BackgroundWorkCard';
 import { canScheduleExactAlarms, openExactAlarmSettings } from '../../modules/exact-alarms';
 import { useFocusRefresh } from '../utils/hooks';
 import PrayerAdjustSheet, { MAX_ADJUST } from '../components/PrayerAdjustSheet';
@@ -336,6 +337,8 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
           </Touchable>
         </View>
       )}
+
+      <BackgroundWorkCard T={T} t={t} />
 
       {/* Adhan at prayer time: on/off, the sound, and a preview */}
       <View style={[styles.adhanCard, { backgroundColor: T.surface, borderColor: T.hairline }]}>

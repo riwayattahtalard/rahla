@@ -34,7 +34,18 @@ else
   export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 fi
 cd android
+# Neither Gradle nor Metro sees that EXPO_PUBLIC_* changed: without this, the
+# APK could keep the previous backend address.
+rm -rf app/build/generated/assets/createBundleReleaseJsAndAssets "${TMPDIR:-/tmp}"/metro-cache
 ./gradlew app:assembleRelease -PreactNativeArchitectures="${ABIS:-arm64-v8a}" --no-daemon
+
+# The APK must hold the backend address of mobile/.env (or of the environment).
+URL="${EXPO_PUBLIC_BACKEND_URL:-$(sed -n 's/^EXPO_PUBLIC_BACKEND_URL=//p' "$SRC/.env" 2>/dev/null | tail -1)}"
+if [ -n "$URL" ]; then
+  FOUND="$(unzip -p app/build/outputs/apk/release/app-release.apk assets/index.android.bundle | grep -acF "$URL" || true)"
+  [ "$FOUND" -gt 0 ] || { echo "The APK doesn't contain $URL: stale bundle" >&2; exit 1; }
+  echo "Backend: $URL"
+fi
 
 # 5. Copy it out
 cp app/build/outputs/apk/release/app-release.apk "$OUT"
