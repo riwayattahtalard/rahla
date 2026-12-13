@@ -2,6 +2,7 @@
 # Builds a standalone test APK (release, debug-signed, arm64, plain HTTP allowed)
 # from a throwaway copy of mobile/, so mobile/android and app.json are never touched.
 # Usage: mobile/scripts/build-test-apk.sh [output.apk]
+# Emulator on a PC: ABIS=arm64-v8a,x86_64 mobile/scripts/build-test-apk.sh
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
@@ -25,10 +26,15 @@ require("fs").writeFileSync(f,JSON.stringify(j,null,2));'
 # 3. Generate the native Android project
 CI=1 npx expo prebuild --platform android --no-install
 
-# 4. Build the release APK with Android Studio's JDK
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+# 4. Build the release APK: Android Studio's JDK on macOS, JDK 17 on Linux
+if [ "$(uname)" = Darwin ]; then
+  export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+else
+  export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}"
+  export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+fi
 cd android
-./gradlew app:assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+./gradlew app:assembleRelease -PreactNativeArchitectures="${ABIS:-arm64-v8a}" --no-daemon
 
 # 5. Copy it out
 cp app/build/outputs/apk/release/app-release.apk "$OUT"
