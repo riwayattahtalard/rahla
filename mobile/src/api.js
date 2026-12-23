@@ -1,12 +1,13 @@
 import * as SecureStore from 'expo-secure-store';
 import { BASE_URL, BACKEND_BASE } from './config';
-import { readThrough, cacheKey, tafsirFromSurah } from './offline';
+import { readThrough, cacheKey, tafsirFromSurah, isPersonal, storageKey } from './offline';
 import { offlineStore } from './offlineStore';
 import { deviceTimezone } from './utils/intl';
 import { devLog } from './utils/devLog';
 import { deviceName } from './utils/deviceName';
 import { noteServer, isOffline } from './offline/status';
 import { createOutbox, verdictFor, isUnreachable, newRequestId } from './offline/outbox';
+import { withPending } from './offline/overlay';
 import { readLocal, writeLocal } from './localStore';
 
 // No request waits forever on a bad network: a call that hasn't answered in
@@ -157,7 +158,10 @@ const request = async (method, path, body, extraHeaders) => {
 const get = async (path, fallback = null) => {
   try {
     // Read-only content is served from the offline copy when the network is down.
-    const { data } = await readThrough(path, () => request('GET', path), offlineStore);
+    const owner = isPersonal(path) ? await currentUserId() : null;
+    let { data } = await readThrough(path, () => request('GET', path), offlineStore, owner);
+    // What waits in the outbox, the server doesn't know yet: shown anyway.
+    if (owner) data = withPending(path, data, (await outbox())?.pending());
     // A list endpoint must give a list: never hand a screen an error object to .map().
     if (Array.isArray(fallback) && !Array.isArray(data)) return fallback;
     return data ?? fallback;
@@ -188,7 +192,7 @@ export const requestJSON = (path) => request('GET', path);
 
 export async function fetchAndKeep(path) {
   const data = await request('GET', path);
-  await offlineStore.write(cacheKey(path), data);
+  await offlineStore.write(await keyFor(path), data);
   return { data, size: JSON.stringify(data ?? null).length };
 }
 
@@ -198,8 +202,11 @@ export async function fetchAndKeep(path) {
 // (Idempotency-Key) and dated when it was done (X-Occurred-At). One queue
 // per account: another account signing in on the phone never sends it.
 
+/** Where the offline copy of path is kept (under the account for its own state). */
+export const keyFor = async (path) => storageKey(path, isPersonal(path) ? await currentUserId() : null);
+
 /** The signed-in account's id, read from the access token; null for none. */
-async function currentUserId() {
+export async function currentUserId() {
   const token = await SecureStore.getItemAsync('userToken').catch(() => null);
   try {
     const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');

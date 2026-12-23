@@ -1,6 +1,6 @@
 import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { api, saveTokens, clearTokens, setOnSessionExpired, setGuestMode, flushOutbox, clearOutbox } from '../api';
+import { api, saveTokens, clearTokens, setOnSessionExpired, setGuestMode, flushOutbox, clearOutbox, currentUserId } from '../api';
 import { clearAccountData } from '../accountData';
 import { googleSignOut } from '../auth/google';
 import { devLog } from '../utils/devLog';
@@ -58,12 +58,13 @@ export const AuthProvider = ({ children }) => {
   // Signing out removes what belongs to the account from the phone too: the
   // offline copy of personal data, its reminders and widgets.
   const logout = async () => {
+    const owner = await currentUserId(); // read before the tokens go
     // Last chance for what was done offline, then this account's queue goes.
     await Promise.race([flushOutbox().catch(() => {}), new Promise((r) => setTimeout(r, 5000))]);
     await clearOutbox().catch(() => {});
     await api.logout(); // this device's session ends on the server too
     await clearTokens();
-    await clearAccountData();
+    await clearAccountData(owner);
     await googleSignOut(); // the next Google sign-in asks which account
     setAuthStart('Login');
     setIsAuthed(false);

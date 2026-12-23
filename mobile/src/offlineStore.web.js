@@ -25,5 +25,6 @@ export const offlineStore = {
   read: (key) => run('readonly', (s) => s.get(key)).catch(() => undefined),
   write: (key, value) => run('readwrite', (s) => s.put(value, key)),
   remove: (key) => run('readwrite', (s) => s.delete(key)),
+  removePrefix: (prefix) => run('readwrite', (s) => s.delete(IDBKeyRange.bound(prefix, `${prefix}\uffff`))),
   clear: () => run('readwrite', (s) => s.clear()),
 };

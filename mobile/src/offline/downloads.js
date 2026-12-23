@@ -1,8 +1,7 @@
 // Downloads and deletes the offline packs (packs.js), and remembers what is
 // on the phone: offline/packs.json → { [pack key]: { id, at, bytes, paths, media, failed } }.
 import { Platform } from 'react-native';
-import { fetchAndKeep, requestJSON } from '../api';
-import { cacheKey } from '../offline';
+import { fetchAndKeep, requestJSON, keyFor } from '../api';
 import { offlineStore } from '../offlineStore';
 import { CacheManager } from '../utils/CacheManager';
 import { readLocal, writeLocal } from '../localStore';
@@ -79,7 +78,7 @@ async function runPack(pack, ctx, onProgress) {
     const data = await requestJSON(b.path);
     for (const [n, value] of Object.entries(data || {})) {
       const child = b.child(n);
-      await offlineStore.write(cacheKey(child), value);
+      await offlineStore.write(await keyFor(child), value);
       paths.push(child);
       bytes += JSON.stringify(value).length;
     }
@@ -105,7 +104,7 @@ export async function deletePack(key) {
   const others = Object.values(manifest);
   const usedPaths = new Set(others.flatMap((e) => e.paths || []));
   const usedMedia = new Set(others.flatMap((e) => e.media || []));
-  for (const p of entry.paths || []) if (!usedPaths.has(p)) await offlineStore.remove(cacheKey(p)).catch(() => {});
+  for (const p of entry.paths || []) if (!usedPaths.has(p)) await offlineStore.remove(await keyFor(p)).catch(() => {});
   for (const u of entry.media || []) if (!usedMedia.has(u)) await CacheManager.remove(u).catch(() => {});
   await writeLocal(MANIFEST, manifest);
 }

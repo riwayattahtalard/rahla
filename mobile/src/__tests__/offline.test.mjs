@@ -10,11 +10,11 @@ const memory = () => {
 const offline = () => { throw new TypeError('Network request failed'); };
 const httpError = (status) => () => { const e = new Error('x'); e.status = status; throw e; };
 
-test('only read-only, shareable data is cacheable', () => {
+test('read-only answers are cacheable; social and live ones are not', () => {
   for (const p of ['/quran/surahs', '/quran/surahs/2?lang=fr&reciter_id=1', '/azkar', '/learn/path', '/kids/curriculum', '/quran/words/1/2', '/stories?lang=fr', '/stories/yusuf?lang=en&reciter_id=1']) {
     assert.ok(isCacheable(p), p);
   }
-  for (const p of ['/progress', '/goals', '/kids', '/kids/3/progress', '/learn/review', '/analytics/journey']) {
+  for (const p of ['/circles/3/reflections', '/circles/3/activities', '/blocks', '/search?q=x', '/hadiths/search?q=x', '/announcements?country=FR']) {
     assert.ok(!isCacheable(p), p);
   }
 });
@@ -45,12 +45,12 @@ test('a real answer from the server (4xx) is not hidden by the cache', async () 
   await assert.rejects(readThrough('/quran/surahs/1', httpError(404), store), (e) => e.status === 404);
 });
 
-test('offline with no copy: the error surfaces; personal data is never cached', async () => {
+test('offline with no copy: the error surfaces; what is not cacheable is never kept', async () => {
   const store = memory();
   await assert.rejects(readThrough('/quran/surahs/9', offline, store));
-  await readThrough('/progress', async () => ({ xp: 5 }), store);
+  await readThrough('/blocks', async () => ['x'], store);
   assert.equal(store.size(), 0);
-  await assert.rejects(readThrough('/progress', offline, store));
+  await assert.rejects(readThrough('/blocks', offline, store));
 });
 
 test('a failing store never breaks a live answer', async () => {
@@ -70,5 +70,30 @@ test('a downloaded surah gives each ayah its commentary, grouped ayahs the group
   for (const p of ['/quran/tafsir/2?lang=en', '/quran/tajweed/2', '/quran/words/2', '/learn/courses', '/hadiths/collections']) {
     assert.ok(isCacheable(p), p);
   }
-  assert.ok(!isCacheable('/progress'));
+  assert.ok(!isCacheable('/blocks'));
+});
+
+test('the account’s own answers are kept under it; content is shared', async () => {
+  const { isPersonal, isCacheable, storageKey, personalPrefix, cacheKey: key } = await import('../offline.js');
+  for (const p of ['/progress', '/learn/path', '/learn/review?limit=20', '/azkar', '/quran/bookmarks', '/khatm', '/kids/3/progress', '/circles/7']) {
+    assert.ok(isPersonal(p) && isCacheable(p), p);
+  }
+  for (const p of ['/quran/surahs/2?lang=fr&reciter_id=1', '/stories?lang=fr', '/kids/curriculum', '/season/calendar?country=FR']) {
+    assert.ok(!isPersonal(p) && isCacheable(p), p);
+  }
+  assert.ok(!isCacheable('/circles/7/reflections') && !isCacheable('/search?q=x'));
+  assert.equal(storageKey('/progress', 'ab-12'), `u-ab-12-${key('/progress')}`);
+  assert.equal(storageKey('/progress', null), `u-guest-${key('/progress')}`);
+  assert.equal(storageKey('/stories?lang=fr', 'ab-12'), key('/stories?lang=fr'));
+  assert.equal(personalPrefix('a/b'), 'u-ab-');
+});
+
+test('readThrough keeps personal answers apart per account', async () => {
+  const { readThrough } = await import('../offline.js');
+  const files = new Map();
+  const store = { read: async (k) => files.get(k), write: async (k, v) => { files.set(k, v); } };
+  await readThrough('/progress', async () => ({ xp: 5 }), store, 'alice');
+  const down = async () => { throw Object.assign(new Error('down'), {}); };
+  assert.deepEqual((await readThrough('/progress', down, store, 'alice')).data, { xp: 5 });
+  await assert.rejects(readThrough('/progress', down, store, 'bob'));
 });

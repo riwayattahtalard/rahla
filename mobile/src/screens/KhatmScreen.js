@@ -13,6 +13,7 @@ import { api } from '../api';
 import { FONTS } from '../fonts';
 import { getPlace, getPrayerSettings } from '../prayer/settings';
 import { hijriOn, ramadanDays, isoDay } from '../prayer/season';
+import { tickKhatmDay } from '../offline/overlay';
 
 const DURATIONS = [7, 10, 15, 20, 30, 40, 60, 90];
 const TOTAL_PAGES = 604;
@@ -31,19 +32,6 @@ async function ramadanPlan() {
   }
   const inDays = Math.round((days[0].date - today) / 86400000);
   return inDays <= RAMADAN_LEAD_DAYS ? { days: days.length, start: days[0].date } : null;
-}
-
-// A day ticked offline: the plan as the server will see it once the outbox
-// sends it (portions, done count, how far behind).
-function tickLocally(status, dayIndex, done) {
-  if (!status) return status;
-  const portions = status.portions.map((x) => (x.day_index === dayIndex ? { ...x, done } : x));
-  return {
-    ...status,
-    portions,
-    done_count: portions.filter((x) => x.done).length,
-    behind: portions.filter((x) => !x.done && x.day_index <= status.today_index).length,
-  };
 }
 
 export default function KhatmScreen({ T, navigation, route }) {
@@ -80,7 +68,7 @@ export default function KhatmScreen({ T, navigation, route }) {
 
   const toggleDay = async (p) => {
     const res = await api.markKhatmDay(p.day_index, !p.done);
-    if (res?.queued) { setStatus((s) => tickLocally(s, p.day_index, !p.done)); return; } // sent when back online
+    if (res?.queued) { setStatus((s) => tickKhatmDay(s, p.day_index, !p.done)); return; } // sent when back online
     if (res && !res.error) {
       if (res.plan.completed_at && !status?.plan?.completed_at) setBurst(b => b + 1);
       setStatus(res);

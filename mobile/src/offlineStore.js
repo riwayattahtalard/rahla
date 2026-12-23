@@ -20,6 +20,12 @@ export const offlineStore = {
   remove: async (key) => {
     await FileSystem.deleteAsync(`${DIR}${key}.json`, { idempotent: true });
   },
+  /** Removes every copy whose key starts with prefix (an account's own answers). */
+  removePrefix: async (prefix) => {
+    const files = await FileSystem.readDirectoryAsync(DIR).catch(() => []);
+    await Promise.all(files.filter((f) => f.startsWith(prefix))
+      .map((f) => FileSystem.deleteAsync(`${DIR}${f}`, { idempotent: true }).catch(() => {})));
+  },
   clear: async () => {
     await FileSystem.deleteAsync(DIR, { idempotent: true });
     ready = null;

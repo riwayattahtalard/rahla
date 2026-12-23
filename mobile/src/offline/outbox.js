@@ -42,6 +42,8 @@ export function createOutbox({ store, send, now = () => new Date() }) {
   return {
     load,
     size: () => (items ? items.length : 0),
+    /** What waits, oldest first (a copy). */
+    pending: () => (items ? [...items] : []),
     /**
      * Queues a request; resolves to the queued item. coalesce: a key for
      * writes where only the last value counts (a reading position): a
