@@ -22,7 +22,10 @@ func NewExportRepository(db *sqlx.DB) domain.ExportRepository {
 var exportQueries = map[string]string{
 	"profile": `SELECT id, email, email_verified_at, full_name, avatar_url, provider, city, country, journey_public, created_at, updated_at
 		FROM users WHERE id = $1`,
-	"activity":             `SELECT * FROM user_activity_logs WHERE user_id = $1 ORDER BY created_at`,
+	"activity": `SELECT * FROM user_activity_logs WHERE user_id = $1 ORDER BY created_at`,
+	// Signed-in devices, without the token hashes.
+	"devices": `SELECT device_name, created_at, last_used_at, expires_at, revoked_at
+		FROM auth_sessions WHERE user_id = $1 ORDER BY created_at`,
 	"badges":               `SELECT * FROM user_badges WHERE user_id = $1`,
 	"bookmarks":            `SELECT * FROM user_bookmarks WHERE user_id = $1`,
 	"ayah_notes":           `SELECT * FROM ayah_notes WHERE user_id = $1`,

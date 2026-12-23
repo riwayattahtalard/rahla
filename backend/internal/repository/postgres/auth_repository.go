@@ -115,7 +115,10 @@ func (r *authRepository) CompletePasswordReset(ctx context.Context, id uuid.UUID
 		return false, fmt.Errorf("complete password reset: %w", err)
 	}
 	n, err := res.RowsAffected()
-	return n == 1, err
+	if err != nil || n != 1 {
+		return false, err
+	}
+	return true, r.closeAllSessions(ctx, id)
 }
 
 func (r *authRepository) SetVerifyCode(ctx context.Context, id uuid.UUID, codeHash string, ttl, cooldown time.Duration) (bool, error) {
@@ -160,20 +163,113 @@ func (r *authRepository) CompleteEmailVerification(ctx context.Context, id uuid.
 }
 
 func (r *authRepository) ClaimUnverifiedAccount(ctx context.Context, id uuid.UUID) error {
-	if _, err := r.db.ExecContext(ctx, `
+	res, err := r.db.ExecContext(ctx, `
 		UPDATE users SET password_hash = '', email_verified_at = now(), token_version = token_version + 1,
 		       verify_code = NULL, verify_expiry = NULL, reset_token = NULL, reset_expiry = NULL, updated_at = now()
-		WHERE id = $1 AND email_verified_at IS NULL`, id); err != nil {
+		WHERE id = $1 AND email_verified_at IS NULL`, id)
+	if err != nil {
 		return fmt.Errorf("claim unverified account: %w", err)
 	}
-	return nil
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return err // a verified account: its sessions stay
+	}
+	return r.closeAllSessions(ctx, id)
 }
 
 func (r *authRepository) RevokeSessions(ctx context.Context, id uuid.UUID) error {
 	if _, err := r.db.ExecContext(ctx, `UPDATE users SET token_version = token_version + 1 WHERE id = $1`, id); err != nil {
 		return fmt.Errorf("revoke sessions: %w", err)
 	}
+	return r.closeAllSessions(ctx, id)
+}
+
+// closeAllSessions follows a token_version bump: the version already stops
+// every token; this keeps the list of devices truthful.
+func (r *authRepository) closeAllSessions(ctx context.Context, userID uuid.UUID) error {
+	if _, err := r.db.ExecContext(ctx,
+		`UPDATE auth_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, userID); err != nil {
+		return fmt.Errorf("close sessions: %w", err)
+	}
 	return nil
+}
+
+const sessionColumns = `id, user_id, device_name, token_hash, previous_hash, rotated_at,
+	created_at, last_used_at, expires_at, revoked_at`
+
+func (r *authRepository) CreateSession(ctx context.Context, s *domain.Session) error {
+	if _, err := r.db.ExecContext(ctx, `
+		DELETE FROM auth_sessions
+		WHERE user_id = $1 AND (expires_at < now() - interval '30 days' OR revoked_at < now() - interval '30 days')`,
+		s.UserID); err != nil {
+		return fmt.Errorf("prune sessions: %w", err)
+	}
+	if _, err := r.db.ExecContext(ctx, `
+		INSERT INTO auth_sessions (id, user_id, device_name, token_hash, expires_at)
+		VALUES ($1, $2, $3, $4, $5)`, s.ID, s.UserID, s.DeviceName, s.TokenHash, s.ExpiresAt); err != nil {
+		return fmt.Errorf("create session: %w", err)
+	}
+	return nil
+}
+
+func (r *authRepository) GetSession(ctx context.Context, id uuid.UUID) (*domain.Session, error) {
+	var s domain.Session
+	err := r.db.GetContext(ctx, &s, `SELECT `+sessionColumns+` FROM auth_sessions WHERE id = $1`, id)
+	if err == sql.ErrNoRows {
+		return nil, apperror.NotFound("session not found")
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get session: %w", err)
+	}
+	return &s, nil
+}
+
+func (r *authRepository) RotateSession(ctx context.Context, userID, id uuid.UUID, oldHash, newHash string, expires time.Time) (bool, error) {
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE auth_sessions
+		SET previous_hash = token_hash, token_hash = $4, rotated_at = now(), last_used_at = now(), expires_at = $5
+		WHERE id = $1 AND user_id = $2 AND token_hash = $3 AND revoked_at IS NULL AND expires_at > now()`,
+		id, userID, oldHash, newHash, expires)
+	if err != nil {
+		return false, fmt.Errorf("rotate session: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+func (r *authRepository) RotateSessionAgain(ctx context.Context, userID, id uuid.UUID, previousHash, newHash string, expires, since time.Time) (bool, error) {
+	// rotated_at stays: the grace period counts from the first renewal.
+	res, err := r.db.ExecContext(ctx, `
+		UPDATE auth_sessions
+		SET token_hash = $4, last_used_at = now(), expires_at = $5
+		WHERE id = $1 AND user_id = $2 AND previous_hash = $3 AND rotated_at > $6
+		  AND revoked_at IS NULL AND expires_at > now()`,
+		id, userID, previousHash, newHash, expires, since)
+	if err != nil {
+		return false, fmt.Errorf("rotate session again: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+func (r *authRepository) RevokeSession(ctx context.Context, userID, id uuid.UUID) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL`, id, userID)
+	if err != nil {
+		return false, fmt.Errorf("revoke session: %w", err)
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
+func (r *authRepository) ListSessions(ctx context.Context, userID uuid.UUID) ([]domain.Session, error) {
+	sessions := []domain.Session{}
+	if err := r.db.SelectContext(ctx, &sessions, `
+		SELECT `+sessionColumns+` FROM auth_sessions
+		WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > now()
+		ORDER BY last_used_at DESC`, userID); err != nil {
+		return nil, fmt.Errorf("list sessions: %w", err)
+	}
+	return sessions, nil
 }
 
 func (r *authRepository) Delete(ctx context.Context, id uuid.UUID) error {

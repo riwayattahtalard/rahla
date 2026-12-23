@@ -7,6 +7,23 @@ import (
 	"github.com/google/uuid"
 )
 
+// Session is one signed-in device. Only a hash of its current refresh token
+// is kept.
+type Session struct {
+	ID           uuid.UUID  `json:"id" db:"id"`
+	UserID       uuid.UUID  `json:"-" db:"user_id"`
+	DeviceName   string     `json:"device_name" db:"device_name"`
+	TokenHash    string     `json:"-" db:"token_hash"`
+	PreviousHash *string    `json:"-" db:"previous_hash"`
+	RotatedAt    time.Time  `json:"-" db:"rotated_at"`
+	CreatedAt    time.Time  `json:"created_at" db:"created_at"`
+	LastUsedAt   time.Time  `json:"last_used_at" db:"last_used_at"`
+	ExpiresAt    time.Time  `json:"-" db:"expires_at"`
+	RevokedAt    *time.Time `json:"-" db:"revoked_at"`
+	// Current: the session of the request that lists them.
+	Current bool `json:"current" db:"-"`
+}
+
 // User represents the core user entity.
 type User struct {
 	ID         uuid.UUID `json:"id" db:"id"`
@@ -71,7 +88,24 @@ type AuthRepository interface {
 	// verified. No-op for a verified account.
 	ClaimUnverifiedAccount(ctx context.Context, id uuid.UUID) error
 	// RevokeSessions raises token_version: every issued token stops working.
+	// Every session of the user is closed too.
 	RevokeSessions(ctx context.Context, id uuid.UUID) error
+
+	// Signed-in devices (auth_sessions). CreateSession also forgets the
+	// user's sessions that ended more than a month ago.
+	CreateSession(ctx context.Context, s *Session) error
+	// GetSession: NotFound when it doesn't exist.
+	GetSession(ctx context.Context, id uuid.UUID) (*Session, error)
+	// RotateSession swaps the refresh token of an open session, if oldHash is
+	// its current one. Reports whether it applied.
+	RotateSession(ctx context.Context, userID, id uuid.UUID, oldHash, newHash string, expires time.Time) (bool, error)
+	// RotateSessionAgain accepts the session's previous refresh token once
+	// more if it was replaced after since (the client lost the answer).
+	RotateSessionAgain(ctx context.Context, userID, id uuid.UUID, previousHash, newHash string, expires, since time.Time) (bool, error)
+	// RevokeSession closes one session of the user. Reports whether it was open.
+	RevokeSession(ctx context.Context, userID, id uuid.UUID) (bool, error)
+	// ListSessions: the user's open sessions, most recently used first.
+	ListSessions(ctx context.Context, userID uuid.UUID) ([]Session, error)
 	// Delete removes the user and everything they own. Circles they own pass
 	// to their longest-standing member, or are deleted when they have none.
 	Delete(ctx context.Context, id uuid.UUID) error

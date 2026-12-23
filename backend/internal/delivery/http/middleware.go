@@ -73,6 +73,7 @@ func JWTMiddleware(secret string) fiber.Handler {
 
 		c.Locals("userID", claims.UserID.String())
 		c.Locals("tokenVersion", claims.Version)
+		c.Locals("sessionID", claims.Session())
 		return c.Next()
 	}
 }

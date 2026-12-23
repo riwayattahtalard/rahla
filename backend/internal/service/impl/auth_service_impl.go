@@ -98,10 +98,26 @@ func newCode() (string, error) {
 	return fmt.Sprintf("%06d", n.Int64()), nil
 }
 
-func (a *authService) tokensFor(user *domain.User) (*domain.TokenResponse, error) {
-	access, refresh, err := authutil.GenerateTokens(user.ID, user.TokenVersion, a.jwtConfig)
+// refreshGrace: after a renewal, the previous refresh token still works this
+// long. A phone whose answer was lost on the network retries with it; past
+// that, a used token is treated as stolen and its session closed.
+const refreshGrace = 5 * time.Minute
+
+// tokensFor signs the user in on a new device: a session and its first tokens.
+func (a *authService) tokensFor(ctx context.Context, user *domain.User) (*domain.TokenResponse, error) {
+	sessionID := uuid.New()
+	access, refresh, err := authutil.GenerateTokens(user.ID, user.TokenVersion, sessionID, a.jwtConfig)
 	if err != nil {
 		return nil, apperror.Internal("failed to generate tokens")
+	}
+	if err := a.repo.CreateSession(ctx, &domain.Session{
+		ID:         sessionID,
+		UserID:     user.ID,
+		DeviceName: service.DeviceName(ctx),
+		TokenHash:  authutil.HashToken(refresh),
+		ExpiresAt:  time.Now().Add(a.jwtConfig.RefreshExpiry),
+	}); err != nil {
+		return nil, err
 	}
 	return &domain.TokenResponse{AccessToken: access, RefreshToken: refresh}, nil
 }
@@ -142,7 +158,7 @@ func (a *authService) Register(ctx context.Context, email, password, fullName st
 			logger.Error().Err(err).Msg("register: verification email not sent")
 		}
 	})
-	return a.tokensFor(user)
+	return a.tokensFor(ctx, user)
 }
 
 func (a *authService) SendEmailVerification(ctx context.Context, userID uuid.UUID) error {
@@ -204,7 +220,7 @@ func (a *authService) Login(ctx context.Context, email, password string) (*domai
 	if !authutil.CheckPasswordHash(password, user.Password) {
 		return nil, apperror.Unauthorized("invalid credentials")
 	}
-	return a.tokensFor(user)
+	return a.tokensFor(ctx, user)
 }
 
 // SocialAuth signs in with a Google ID token: the Google account already
@@ -223,7 +239,7 @@ func (a *authService) SocialAuth(ctx context.Context, provider, idToken string) 
 		return nil, apperror.Unauthorized("this Google account has no verified email")
 	}
 	if user, err := a.repo.GetByProvider(ctx, "google", id.Subject); err == nil {
-		return a.tokensFor(user)
+		return a.tokensFor(ctx, user)
 	}
 	email := NormalizeEmail(id.Email)
 	if user, err := a.repo.GetByEmail(ctx, email); err == nil {
@@ -237,7 +253,7 @@ func (a *authService) SocialAuth(ctx context.Context, provider, idToken string) 
 				return nil, apperror.Internal("failed to sign in")
 			}
 		}
-		return a.tokensFor(user)
+		return a.tokensFor(ctx, user)
 	}
 	name := strings.TrimSpace(id.Name)
 	if name == "" {
@@ -254,7 +270,7 @@ func (a *authService) SocialAuth(ctx context.Context, provider, idToken string) 
 		logger.Error().Err(err).Msg("google sign-in: failed to create user")
 		return nil, apperror.Internal("failed to create account")
 	}
-	return a.tokensFor(user)
+	return a.tokensFor(ctx, user)
 }
 
 func (a *authService) RequestPasswordReset(ctx context.Context, email string) error {
@@ -363,7 +379,66 @@ func (a *authService) Refresh(ctx context.Context, refreshToken string) (*domain
 	if claims.Version != user.TokenVersion {
 		return nil, apperror.Unauthorized("session revoked")
 	}
-	return a.tokensFor(user)
+	sessionID := claims.Session()
+	if sessionID == uuid.Nil {
+		// Issued before sessions existed (7 days at most): the device gets one.
+		return a.tokensFor(ctx, user)
+	}
+
+	access, refresh, err := authutil.GenerateTokens(user.ID, user.TokenVersion, sessionID, a.jwtConfig)
+	if err != nil {
+		return nil, apperror.Internal("failed to generate tokens")
+	}
+	presented, next := authutil.HashToken(refreshToken), authutil.HashToken(refresh)
+	expires := time.Now().Add(a.jwtConfig.RefreshExpiry)
+	ok, err := a.repo.RotateSession(ctx, user.ID, sessionID, presented, next, expires)
+	if err == nil && !ok {
+		ok, err = a.repo.RotateSessionAgain(ctx, user.ID, sessionID, presented, next, expires, time.Now().Add(-refreshGrace))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		// Closed, expired, or an old token used again: someone else may hold a
+		// copy of it. The session ends for both.
+		if closed, rerr := a.repo.RevokeSession(ctx, user.ID, sessionID); rerr == nil && closed {
+			logger.Warn().Str("user_id", user.ID.String()).Str("session_id", sessionID.String()).
+				Msg("refresh token reused: session closed")
+		}
+		return nil, apperror.Unauthorized("session revoked")
+	}
+	return &domain.TokenResponse{AccessToken: access, RefreshToken: refresh}, nil
+}
+
+func (a *authService) Logout(ctx context.Context, refreshToken string) error {
+	claims, err := authutil.VerifyToken(refreshToken, a.jwtConfig.Secret)
+	if err != nil || !claims.IsRefresh() || claims.Session() == uuid.Nil {
+		return nil
+	}
+	_, err = a.repo.RevokeSession(ctx, claims.UserID, claims.Session())
+	return err
+}
+
+func (a *authService) ListSessions(ctx context.Context, userID, current uuid.UUID) ([]domain.Session, error) {
+	sessions, err := a.repo.ListSessions(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for i := range sessions {
+		sessions[i].Current = sessions[i].ID == current
+	}
+	return sessions, nil
+}
+
+func (a *authService) RevokeSession(ctx context.Context, userID, sessionID uuid.UUID) error {
+	closed, err := a.repo.RevokeSession(ctx, userID, sessionID)
+	if err != nil {
+		return err
+	}
+	if !closed {
+		return apperror.NotFound("session not found")
+	}
+	return nil
 }
 
 // RevokeSessions signs the user out on every device (their current tokens

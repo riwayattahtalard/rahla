@@ -427,6 +427,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               { label: t('zakat_title'), icon: 'calculator-outline', to: 'Zakat' },
               { label: t('saved_items'), icon: 'bookmark-outline', to: 'Saved' },
               { label: t('blocked_users'), icon: 'person-remove-outline', to: 'BlockedUsers' },
+              ...(isGuest ? [] : [{ label: t('devices_title'), icon: 'phone-portrait-outline', to: 'Devices' }]),
               { label: t('privacy_policy'), icon: 'shield-checkmark-outline', to: 'Privacy' },
             ].map((it, i) => (
               <Touchable key={i} onPress={() => it.to && navigation.navigate(it.to)} style={[styles.rowItem, i > 0 && { borderTopWidth: 1, borderTopColor: T.hairline }]}>

@@ -997,4 +997,12 @@ export default {
   crash_title: "حدث خطأ ما",
   crash_body: "تم الإبلاغ عن الخطأ. حاول مرة أخرى.",
   crash_retry: "حاول مرة أخرى",
+  devices_title: "الأجهزة المتصلة",
+  devices_intro: "الهواتف والمتصفحات المتصلة بحسابك. افصل الجهاز الذي لم تعد تستخدمه: سيحتاج إلى كلمة المرور من جديد.",
+  devices_this_one: "هذا الجهاز",
+  devices_last_used: "آخر استخدام {date}",
+  devices_unknown: "جهاز غير معروف",
+  devices_sign_out: "فصل",
+  devices_sign_out_title: "فصل هذا الجهاز؟",
+  devices_sign_out_body: "سيحتاج {name} إلى كلمة المرور لتسجيل الدخول من جديد. قد يبقى متصلاً لمدة تصل إلى ساعة.",
 };

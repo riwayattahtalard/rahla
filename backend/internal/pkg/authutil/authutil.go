@@ -1,6 +1,8 @@
 package authutil
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"time"
 
@@ -30,20 +32,31 @@ type Claims struct {
 	// it in the database revokes every session (password reset, "sign out
 	// everywhere"). Tokens issued before versions existed carry 0.
 	Version int `json:"ver,omitempty"`
+	// SessionID is the signed-in device (auth_sessions) the token belongs
+	// to. Tokens issued before sessions existed carry none.
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
 // IsRefresh reports whether the token may only be used to obtain new tokens.
 func (c *Claims) IsRefresh() bool { return c.Type == TokenTypeRefresh }
 
-// GenerateTokens creates both access and refresh tokens.
-func GenerateTokens(userID uuid.UUID, version int, config JWTConfig) (string, string, error) {
+// GenerateTokens creates both access and refresh tokens for a session. Each
+// token gets a random id (jti): two renewals in the same second never produce
+// the same refresh token.
+func GenerateTokens(userID uuid.UUID, version int, sessionID uuid.UUID, config JWTConfig) (string, string, error) {
+	sid := ""
+	if sessionID != uuid.Nil {
+		sid = sessionID.String()
+	}
 	// Access Token
 	accessClaims := &Claims{
-		UserID:  userID,
-		Type:    TokenTypeAccess,
-		Version: version,
+		UserID:    userID,
+		Type:      TokenTypeAccess,
+		Version:   version,
+		SessionID: sid,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        uuid.NewString(),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(config.AccessExpiry)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
@@ -56,10 +69,12 @@ func GenerateTokens(userID uuid.UUID, version int, config JWTConfig) (string, st
 
 	// Refresh Token
 	refreshClaims := &Claims{
-		UserID:  userID,
-		Type:    TokenTypeRefresh,
-		Version: version,
+		UserID:    userID,
+		Type:      TokenTypeRefresh,
+		Version:   version,
+		SessionID: sid,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        uuid.NewString(),
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(config.RefreshExpiry)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
 		},
@@ -71,6 +86,22 @@ func GenerateTokens(userID uuid.UUID, version int, config JWTConfig) (string, st
 	}
 
 	return signedAccess, signedRefresh, nil
+}
+
+// HashToken is what the database keeps of a refresh token (auth_sessions):
+// its SHA-256, enough to recognise it, useless to sign in with.
+func HashToken(token string) string {
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:])
+}
+
+// Session parses the token's session id: uuid.Nil when it has none.
+func (c *Claims) Session() uuid.UUID {
+	id, err := uuid.Parse(c.SessionID)
+	if err != nil {
+		return uuid.Nil
+	}
+	return id
 }
 
 // HashPassword creates a bcrypt hash.

@@ -17,7 +17,7 @@ export default function Login({ onLoginSuccess }) {
     setStatus({ type: '', message: '' });
 
     try {
-      const res = await api.post('/auth/login', { email, password });
+      const res = await api.post('/auth/login', { email, password, device_name: 'Admin panel · Web' });
       const { access_token, refresh_token } = res.data;
       
       if (access_token) {

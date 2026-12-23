@@ -31,12 +31,15 @@ func NewAuthHandler(router fiber.Router, service service.AuthService, jwtSecret 
 	auth.Post("/reset-password", perMinute(10), handler.ResetPassword)
 	auth.Post("/refresh", perMinute(30), handler.Refresh)
 	auth.Post("/social", perMinute(10), handler.SocialAuth)
+	auth.Post("/logout", perMinute(30), handler.Logout)
 
 	protected := auth.Group("/", JWTMiddleware(jwtSecret))
 	protected.Get("/profile", handler.GetProfile)
 	protected.Post("/location", handler.UpdateLocation)
 	protected.Delete("/account", perMinute(10), handler.DeleteAccount)
 	protected.Post("/sessions/revoke", perMinute(10), handler.RevokeSessions)
+	protected.Get("/sessions", handler.ListSessions)
+	protected.Delete("/sessions/:id", perMinute(30), handler.RevokeSession)
 	protected.Post("/email/send-code", perMinute(5), handler.SendEmailVerification)
 	protected.Post("/email/verify", perMinute(10), handler.VerifyEmail)
 }
@@ -88,6 +91,8 @@ type registerRequest struct {
 	Email    string `json:"email"     validate:"required,email"`
 	Password string `json:"password"  validate:"required,min=8"`
 	FullName string `json:"full_name" validate:"required,min=2"`
+	// DeviceName names the session this sign-in opens ("Pixel 7 · Android").
+	DeviceName string `json:"device_name"`
 }
 
 func (h *AuthHandler) Register(c *fiber.Ctx) error {
@@ -103,7 +108,7 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	res, err := h.service.Register(ctx, req.Email, req.Password, req.FullName)
+	res, err := h.service.Register(service.WithDeviceName(ctx, req.DeviceName), req.Email, req.Password, req.FullName)
 	if err != nil {
 		return err
 	}
@@ -111,8 +116,9 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 }
 
 type loginRequest struct {
-	Email    string `json:"email"    validate:"required,email"`
-	Password string `json:"password" validate:"required"`
+	Email      string `json:"email"    validate:"required,email"`
+	Password   string `json:"password" validate:"required"`
+	DeviceName string `json:"device_name"`
 }
 
 func (h *AuthHandler) Login(c *fiber.Ctx) error {
@@ -128,7 +134,7 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	res, err := h.service.Login(ctx, req.Email, req.Password)
+	res, err := h.service.Login(service.WithDeviceName(ctx, req.DeviceName), req.Email, req.Password)
 	if err != nil {
 		return err
 	}
@@ -136,8 +142,9 @@ func (h *AuthHandler) Login(c *fiber.Ctx) error {
 }
 
 type socialRequest struct {
-	Provider string `json:"provider" validate:"required"`
-	IDToken  string `json:"id_token" validate:"required"`
+	Provider   string `json:"provider" validate:"required"`
+	IDToken    string `json:"id_token" validate:"required"`
+	DeviceName string `json:"device_name"`
 }
 
 func (h *AuthHandler) SocialAuth(c *fiber.Ctx) error {
@@ -152,7 +159,7 @@ func (h *AuthHandler) SocialAuth(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	res, err := h.service.SocialAuth(ctx, req.Provider, req.IDToken)
+	res, err := h.service.SocialAuth(service.WithDeviceName(ctx, req.DeviceName), req.Provider, req.IDToken)
 	if err != nil {
 		return err
 	}
@@ -314,6 +321,58 @@ func (h *AuthHandler) RevokeSessions(c *fiber.Ctx) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := h.service.RevokeSessions(ctx, userID); err != nil {
+		return err
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// POST /api/auth/logout  { "refresh_token": "..." } — signs this device out.
+// Always 204: an unknown or expired token has no session left to close.
+func (h *AuthHandler) Logout(c *fiber.Ctx) error {
+	var req struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := c.BodyParser(&req); err != nil || req.RefreshToken == "" {
+		return apperror.BadRequest("refresh_token is required")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := h.service.Logout(ctx, req.RefreshToken); err != nil {
+		return err
+	}
+	return c.SendStatus(fiber.StatusNoContent)
+}
+
+// GET /api/auth/sessions — the signed-in devices, this one marked "current".
+func (h *AuthHandler) ListSessions(c *fiber.Ctx) error {
+	userID, err := currentUserUUID(c)
+	if err != nil {
+		return err
+	}
+	current, _ := c.Locals("sessionID").(uuid.UUID)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	sessions, err := h.service.ListSessions(ctx, userID, current)
+	if err != nil {
+		return err
+	}
+	return c.JSON(sessions)
+}
+
+// DELETE /api/auth/sessions/:id — signs one device out. Its access token
+// still works until it expires (an hour at most); renewing it fails.
+func (h *AuthHandler) RevokeSession(c *fiber.Ctx) error {
+	userID, err := currentUserUUID(c)
+	if err != nil {
+		return err
+	}
+	sessionID, err := uuid.Parse(c.Params("id"))
+	if err != nil {
+		return apperror.BadRequest("invalid session id")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := h.service.RevokeSession(ctx, userID, sessionID); err != nil {
 		return err
 	}
 	return c.SendStatus(fiber.StatusNoContent)

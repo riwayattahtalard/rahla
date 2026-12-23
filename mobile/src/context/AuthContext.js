@@ -56,6 +56,7 @@ export const AuthProvider = ({ children }) => {
   // Signing out removes what belongs to the account from the phone too: the
   // offline copy of personal data, its reminders and widgets.
   const logout = async () => {
+    await api.logout(); // this device's session ends on the server too
     await clearTokens();
     await clearAccountData();
     await googleSignOut(); // the next Google sign-in asks which account

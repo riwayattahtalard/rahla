@@ -997,4 +997,12 @@ export default {
   crash_title: "Something went wrong",
   crash_body: "The error was reported. Please try again.",
   crash_retry: "Try again",
+  devices_title: "Signed-in devices",
+  devices_intro: "Phones and browsers signed in to your account. Sign out one you no longer use: it will need your password again.",
+  devices_this_one: "This device",
+  devices_last_used: "Last used {date}",
+  devices_unknown: "Unknown device",
+  devices_sign_out: "Sign out",
+  devices_sign_out_title: "Sign out this device?",
+  devices_sign_out_body: "{name} will need your password to sign in again. It may stay signed in for up to an hour.",
 };

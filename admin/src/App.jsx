@@ -34,6 +34,9 @@ export default function App() {
   }, []);
 
   const handleLogout = () => {
+    const refreshToken = session.refreshToken();
+    // Close the session on the server too; signing out here doesn't wait for it.
+    if (refreshToken) api.post('/auth/logout', { refresh_token: refreshToken }).catch(() => {});
     session.clear();
     setIsAuthenticated(false);
   };

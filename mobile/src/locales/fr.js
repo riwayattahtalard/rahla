@@ -997,4 +997,12 @@ export default {
   crash_title: "Un problème est survenu",
   crash_body: "L’erreur a été signalée. Réessayez.",
   crash_retry: "Réessayer",
+  devices_title: "Appareils connectés",
+  devices_intro: "Les téléphones et navigateurs connectés à votre compte. Déconnectez celui que vous n’utilisez plus : il lui faudra de nouveau votre mot de passe.",
+  devices_this_one: "Cet appareil",
+  devices_last_used: "Dernière utilisation le {date}",
+  devices_unknown: "Appareil inconnu",
+  devices_sign_out: "Déconnecter",
+  devices_sign_out_title: "Déconnecter cet appareil ?",
+  devices_sign_out_body: "{name} devra saisir votre mot de passe pour se reconnecter. Il peut rester connecté jusqu’à une heure.",
 };

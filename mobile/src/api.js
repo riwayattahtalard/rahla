@@ -4,6 +4,7 @@ import { readThrough } from './offline';
 import { offlineStore } from './offlineStore';
 import { deviceTimezone } from './utils/intl';
 import { devLog } from './utils/devLog';
+import { deviceName } from './utils/deviceName';
 
 // No request waits forever on a bad network: a call that hasn't answered in
 // REQUEST_TIMEOUT_MS fails like an offline one (uploads get longer).
@@ -58,11 +59,19 @@ const refreshSession = () => {
     refreshing = (async () => {
       const refreshToken = await SecureStore.getItemAsync('refreshToken');
       if (!refreshToken) return SESSION_OVER;
-      const res = await timedFetch(`${BASE_URL}/auth/refresh`, {
+      const renew = (token) => timedFetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: refreshToken }),
+        body: JSON.stringify({ refresh_token: token }),
       });
+      let res = await renew(refreshToken);
+      if (res.status === 401) {
+        // The refresh token changes at each renewal. If another part of the
+        // app (a widget, a background task) renewed meanwhile, ours is stale:
+        // try theirs before ending the session.
+        const latest = await SecureStore.getItemAsync('refreshToken');
+        if (latest && latest !== refreshToken) res = await renew(latest);
+      }
       if (res.status === 401 || res.status === 403) return SESSION_OVER;
       if (!res.ok) throw new Error(`refresh failed (${res.status})`);
       const data = await res.json();
@@ -74,7 +83,7 @@ const refreshSession = () => {
 };
 
 // Public auth calls answer 401 for a wrong password: that is not an expired session.
-const PUBLIC_AUTH = /\/auth\/(login|register|refresh|forgot-password|reset-password)$/;
+const PUBLIC_AUTH = /\/auth\/(login|register|refresh|logout|forgot-password|reset-password)$/;
 
 const apiFetch = async (url, options = {}) => {
   const response = await timedFetch(url, options);
@@ -224,9 +233,24 @@ export const api = {
   getReciters: () => get('/audio/reciters', []),
 
   // ── Auth ── (these throw: the forms display the server message)
-  login: (email, password) => send('POST', '/auth/login', { email: email.trim(), password }),
-  register: (email, password, fullName) => send('POST', '/auth/register', { email: email.trim(), password, full_name: fullName }),
-  socialAuth: (provider, idToken) => send('POST', '/auth/social', { provider, id_token: idToken }),
+  login: (email, password) => send('POST', '/auth/login', { email: email.trim(), password, device_name: deviceName() }),
+  register: (email, password, fullName) =>
+    send('POST', '/auth/register', { email: email.trim(), password, full_name: fullName, device_name: deviceName() }),
+  socialAuth: (provider, idToken) => send('POST', '/auth/social', { provider, id_token: idToken, device_name: deviceName() }),
+  // Closes this device's session on the server. Never throws: signing out
+  // on the phone doesn't wait for the network.
+  logout: async () => {
+    const refreshToken = await SecureStore.getItemAsync('refreshToken').catch(() => null);
+    if (!refreshToken) return;
+    await timedFetch(`${BASE_URL}/auth/logout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    }, 5000).catch(() => {});
+  },
+  // Signed-in devices: [{ id, device_name, created_at, last_used_at, current }].
+  getSessions: () => send('GET', '/auth/sessions'),
+  revokeSession: (id) => send('DELETE', `/auth/sessions/${id}`),
   forgotPassword: (email) => send('POST', '/auth/forgot-password', { email: email.trim() }).then(() => true),
   resetPassword: (email, token, newPassword) =>
     send('POST', '/auth/reset-password', { email: email.trim(), token: token.trim(), new_password: newPassword }),

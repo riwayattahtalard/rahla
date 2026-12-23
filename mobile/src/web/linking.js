@@ -47,6 +47,7 @@ export const webLinking = {
                   SettingsMain: '',
                   Privacy: 'privacy',
                   BlockedUsers: 'blocked',
+                  Devices: 'devices',
                 },
               },
             },

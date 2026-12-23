@@ -16,9 +16,10 @@ import (
 
 type fakeAuthRepo struct {
 	domain.AuthRepository
-	users   map[uuid.UUID]*domain.User
-	deleted []uuid.UUID
-	verify  map[uuid.UUID]*fakeVerify
+	users    map[uuid.UUID]*domain.User
+	deleted  []uuid.UUID
+	verify   map[uuid.UUID]*fakeVerify
+	sessions map[uuid.UUID]*domain.Session
 }
 
 // fakeVerify is the pending email verification code of a user.
@@ -109,6 +110,7 @@ func (f *fakeAuthRepo) CompletePasswordReset(_ context.Context, id uuid.UUID, ha
 
 func (f *fakeAuthRepo) RevokeSessions(_ context.Context, id uuid.UUID) error {
 	f.users[id].TokenVersion++
+	f.closeAll(id)
 	return nil
 }
 
@@ -153,7 +155,7 @@ func status(err error) int {
 func TestRefreshRotatesTokens(t *testing.T) {
 	repo, id := newAuthFixture(t)
 	svc := NewAuthService(repo, testJWT, nil)
-	access, refresh, _ := authutil.GenerateTokens(id, 0, testJWT)
+	access, refresh, _ := authutil.GenerateTokens(id, 0, uuid.Nil, testJWT)
 
 	res, err := svc.Refresh(context.Background(), refresh)
 	if err != nil {
@@ -173,7 +175,7 @@ func TestRefreshRotatesTokens(t *testing.T) {
 func TestRefreshFailsForDeletedUser(t *testing.T) {
 	repo, id := newAuthFixture(t)
 	svc := NewAuthService(repo, testJWT, nil)
-	_, refresh, _ := authutil.GenerateTokens(id, 0, testJWT)
+	_, refresh, _ := authutil.GenerateTokens(id, 0, uuid.Nil, testJWT)
 	delete(repo.users, id)
 	if _, err := svc.Refresh(context.Background(), refresh); status(err) != 401 {
 		t.Fatalf("deleted user must not refresh, got %v", err)
@@ -214,7 +216,7 @@ func TestPasswordResetFlow(t *testing.T) {
 	mail := &fakeMailer{}
 	svc := NewAuthService(repo, testJWT, mail)
 	ctx := context.Background()
-	_, oldRefresh, _ := authutil.GenerateTokens(id, 0, testJWT)
+	_, oldRefresh, _ := authutil.GenerateTokens(id, 0, uuid.Nil, testJWT)
 
 	if err := svc.RequestPasswordReset(ctx, "AMINA@example.com"); err != nil || mail.code == "" {
 		t.Fatalf("request: %v (code %q)", err, mail.code)
@@ -283,7 +285,7 @@ func TestPasswordResetCooldownKeepsTheCode(t *testing.T) {
 func TestRevokeSessions(t *testing.T) {
 	repo, id := newAuthFixture(t)
 	svc := NewAuthService(repo, testJWT, nil)
-	_, refresh, _ := authutil.GenerateTokens(id, 0, testJWT)
+	_, refresh, _ := authutil.GenerateTokens(id, 0, uuid.Nil, testJWT)
 	if err := svc.RevokeSessions(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
@@ -453,7 +455,7 @@ func TestGoogleSignInOnAnExistingAccount(t *testing.T) {
 	// Never confirmed: perhaps opened in the owner's name by someone else, who
 	// must lose access (password and sessions).
 	repo, id = newAuthFixture(t)
-	_, oldRefresh, _ := authutil.GenerateTokens(id, 0, testJWT)
+	_, oldRefresh, _ := authutil.GenerateTokens(id, 0, uuid.Nil, testJWT)
 	svc = NewAuthService(repo, testJWT, nil, WithGoogleSignIn(google))
 	tokens, err := svc.SocialAuth(ctx, "google", "amina")
 	if err != nil {

@@ -39,7 +39,7 @@ func newAdminApp(repo domain.AuthRepository) *fiber.App {
 
 func tokenFor(t *testing.T, id uuid.UUID, secret string) string {
 	t.Helper()
-	access, _, err := authutil.GenerateTokens(id, 0, authutil.JWTConfig{
+	access, _, err := authutil.GenerateTokens(id, 0, uuid.Nil, authutil.JWTConfig{
 		Secret: secret, AccessExpiry: time.Hour, RefreshExpiry: time.Hour,
 	})
 	if err != nil {
@@ -50,7 +50,7 @@ func tokenFor(t *testing.T, id uuid.UUID, secret string) string {
 
 func refreshFor(t *testing.T, id uuid.UUID) string {
 	t.Helper()
-	_, refresh, err := authutil.GenerateTokens(id, 0, authutil.JWTConfig{
+	_, refresh, err := authutil.GenerateTokens(id, 0, uuid.Nil, authutil.JWTConfig{
 		Secret: testSecret, AccessExpiry: time.Hour, RefreshExpiry: time.Hour,
 	})
 	if err != nil {
