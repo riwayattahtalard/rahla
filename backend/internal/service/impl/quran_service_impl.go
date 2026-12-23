@@ -1,20 +1,30 @@
 package impl
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/common/logger"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/tafsir"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 )
 
 type quranService struct {
-	repo domain.QuranRepository
+	repo   domain.QuranRepository
+	tafsir surahTafsirFetcher
 }
 
-func NewQuranService(repo domain.QuranRepository) service.QuranService {
-	return &quranService{repo: repo}
+// surahTafsirFetcher is pkg/tafsir's Client (a fake in tests).
+type surahTafsirFetcher interface {
+	FetchSurah(ctx context.Context, surah, ayahCount int, lang string) (*tafsir.Surah, error)
+}
+
+func NewQuranService(repo domain.QuranRepository, t surahTafsirFetcher) service.QuranService {
+	return &quranService{repo: repo, tafsir: t}
 }
 
 func (u *quranService) GetAllSurahs() ([]domain.Surah, error) {
@@ -26,6 +36,32 @@ func (u *quranService) GetWords(surah, ayah int) ([]domain.QuranWord, error) {
 		return nil, apperror.BadRequest("invalid ayah reference")
 	}
 	return u.repo.GetWords(surah, ayah)
+}
+
+func (u *quranService) GetSurahWords(surah int) ([][]domain.QuranWord, error) {
+	if surah < 1 || surah > domain.TotalSurahs {
+		return nil, apperror.BadRequest("invalid surah")
+	}
+	return u.repo.GetSurahWords(surah)
+}
+
+func (u *quranService) GetSurahTafsir(ctx context.Context, surah int, lang string) (*tafsir.Surah, error) {
+	if surah < 1 || surah > domain.TotalSurahs {
+		return nil, apperror.BadRequest("invalid surah")
+	}
+	count, err := u.repo.AyahCount(surah)
+	if err != nil {
+		return nil, err
+	}
+	if count == 0 {
+		return nil, apperror.NotFound("surah not found")
+	}
+	s, err := u.tafsir.FetchSurah(ctx, surah, count, lang)
+	if err != nil {
+		logger.Warn().Err(err).Int("surah", surah).Msg("surah tafsir fetch failed")
+		return nil, apperror.New(http.StatusBadGateway, "TAFSIR_UNAVAILABLE", "tafsir is temporarily unavailable")
+	}
+	return s, nil
 }
 
 func (u *quranService) GetTajweed(surah int) (map[int]json.RawMessage, error) {

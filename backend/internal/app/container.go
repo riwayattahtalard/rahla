@@ -70,12 +70,14 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 		authOpts = append(authOpts, impl.WithGoogleSignIn(google))
 	}
 	c.Auth = impl.NewAuthService(authRepo, jwt, email.NewMailService(cfg.MailtrapToken, cfg.MailtrapSenderEmail, cfg.MailtrapSenderName), authOpts...)
-	c.Quran = impl.NewQuranService(quranRepo)
+	// One tafsir client: its cache serves the reader and the offline downloads.
+	tafsirClient := tafsir.NewClient()
+	c.Quran = impl.NewQuranService(quranRepo, tafsirClient)
 	c.Audio = impl.NewAudioService(audioRepo)
 	c.Alphabet = impl.NewAlphabetService(postgres.NewAlphabetRepository(db))
 	c.Circle = impl.NewCircleService(circleRepo, analyticsRepo)
 	c.Goal = impl.NewGoalService(goalRepo, analyticsRepo)
-	c.Transcendence = impl.NewTranscendenceService(postgres.NewTranscendenceRepository(db), tafsir.NewClient())
+	c.Transcendence = impl.NewTranscendenceService(postgres.NewTranscendenceRepository(db), tafsirClient)
 	c.Progress = impl.NewProgressService(postgres.NewProgressRepository(db))
 	c.Analytics = impl.NewAnalyticsService(analyticsRepo, c.Circle, c.Goal, c.Transcendence, c.Progress)
 	c.Azkar = impl.NewAzkarService(azkarRepo, c.Analytics)

@@ -116,6 +116,10 @@ type QuranRepository interface {
 	GetAyahsByJuz(juzNumber int, lang string, reciterID int) ([]Ayah, error)
 	GetAyahsByPage(page int, lang string, reciterID int) ([]Ayah, error)
 	GetWords(surah, ayah int) ([]QuranWord, error)
+	// GetSurahWords: every ayah's words (index 0 = ayah 1), to keep offline.
+	GetSurahWords(surah int) ([][]QuranWord, error)
+	// AyahCount: the number of ayahs of a surah in the text (0 when unknown).
+	AyahCount(surah int) (int, error)
 	// GetTajweed: verse number -> its tajweed spans, for the verses of the
 	// surah whose text is still the one the spans were computed on.
 	GetTajweed(surah int) (map[int]json.RawMessage, error)

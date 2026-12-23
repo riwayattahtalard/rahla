@@ -1,6 +1,8 @@
 package http
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
@@ -21,6 +23,9 @@ func NewQuranContentHandler(public fiber.Router, service service.QuranService) {
 	public.Get("/quran/pages/:page", handler.GetPageContent)
 	public.Get("/quran/words/:surah/:ayah", handler.GetWords)
 	public.Get("/quran/tajweed/:surah", handler.GetTajweed)
+	public.Get("/quran/words/:surah", handler.GetSurahWords)
+	public.Get("/quran/tafsir/:surah", handler.GetSurahTafsir)
+	public.Get("/quran/bundle/:kind", handler.GetBundle)
 	public.Get("/quran/juz", handler.GetJuzList)
 	public.Get("/quran/juz/:number", handler.GetJuzContent)
 }
@@ -89,6 +94,83 @@ func (h *QuranHandler) GetWords(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(words)
+}
+
+// GET /api/quran/words/:surah — [[words of ayah 1], [ayah 2]…]: the
+// word-by-word of a whole surah, for the app to keep offline.
+func (h *QuranHandler) GetSurahWords(c *fiber.Ctx) error {
+	surah, err := c.ParamsInt("surah")
+	if err != nil {
+		return apperror.BadRequest("invalid surah")
+	}
+	words, err := h.service.GetSurahWords(surah)
+	if err != nil {
+		return err
+	}
+	c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
+	return c.JSON(words)
+}
+
+// GET /api/quran/tafsir/:surah?lang=fr — { source, lang, ayahs: [...] }: the
+// commentary of a whole surah, for the app to keep offline. An empty ayah
+// belongs to the group commented with the ayah before it.
+func (h *QuranHandler) GetSurahTafsir(c *fiber.Ctx) error {
+	surah, err := c.ParamsInt("surah")
+	if err != nil {
+		return apperror.BadRequest("invalid surah")
+	}
+	t, err := h.service.GetSurahTafsir(c.UserContext(), surah, c.Query("lang", "en"))
+	if err != nil {
+		return err
+	}
+	c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
+	return c.JSON(t)
+}
+
+// bundleLimits: the widest range one bundle may cover, per kind.
+var bundleLimits = map[string]struct{ max, span int }{
+	"text":    {domain.TotalSurahs, 20},  // surahs
+	"pages":   {604, 50},                 // mushaf pages
+	"words":   {domain.TotalSurahs, 20},  // surahs
+	"tajweed": {domain.TotalSurahs, 114}, // surahs
+}
+
+// GET /api/quran/bundle/:kind?from=1&to=20&lang=fr&reciter_id=1 — several
+// surahs (text, words, tajweed) or mushaf pages in one answer, keyed by
+// number: { "1": <what /quran/surahs/1, /quran/pages/1… return>, ... }.
+// For offline downloads: a whole pack in a few requests, within the rate limit.
+func (h *QuranHandler) GetBundle(c *fiber.Ctx) error {
+	kind := c.Params("kind")
+	limit, ok := bundleLimits[kind]
+	if !ok {
+		return apperror.BadRequest("unknown bundle")
+	}
+	from, to := c.QueryInt("from", 1), c.QueryInt("to", 0)
+	if from < 1 || to < from || to > limit.max || to-from+1 > limit.span {
+		return apperror.BadRequest(fmt.Sprintf("range must be within 1-%d, %d at most", limit.max, limit.span))
+	}
+	lang, reciterID := c.Query("lang", "en"), c.QueryInt("reciter_id", 1)
+	out := make(map[string]any, to-from+1)
+	for n := from; n <= to; n++ {
+		var item any
+		var err error
+		switch kind {
+		case "text":
+			item, err = h.service.GetSurahContent(n, lang, reciterID)
+		case "pages":
+			item, err = h.service.GetPageContent(n, lang, reciterID)
+		case "words":
+			item, err = h.service.GetSurahWords(n)
+		case "tajweed":
+			item, err = h.service.GetTajweed(n)
+		}
+		if err != nil {
+			return err
+		}
+		out[strconv.Itoa(n)] = item
+	}
+	c.Set(fiber.HeaderCacheControl, "public, max-age=3600")
+	return c.JSON(out)
 }
 
 // GET /api/quran/tajweed/:surah — { "<verse>": [[rule, start, end], ...] }:

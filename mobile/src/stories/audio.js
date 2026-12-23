@@ -7,9 +7,12 @@ import * as Speech from 'expo-speech';
 import { playClip, setPlaybackMode, whenLoaded } from '../audio/player';
 import { BACKEND_BASE } from '../config';
 import { speechLanguage, hasVoiceFor, readingWasReal } from './speech';
+import { CacheManager } from '../utils/CacheManager';
 
-/** A media path from the API as a full URL (uploads are relative). */
-export const mediaUrl = (u) => (!u ? null : u.startsWith('/') ? `${BACKEND_BASE}${u}` : u);
+/** The server URL of an uploaded file (relative paths are on our API). */
+export const remoteMediaUrl = (u) => (!u ? null : u.startsWith('/') ? `${BACKEND_BASE}${u}` : u);
+/** What to load: the downloaded copy when there is one (offline packs), else the server URL. */
+export const mediaUrl = (u) => CacheManager.resolve(remoteMediaUrl(u));
 
 // The phone has no voice for a language: asked once per language and run.
 const voiceChecks = {};
@@ -94,7 +97,7 @@ export async function recitePassage({ url, timeline, onPosition, onEnd, loadTime
   await setPlaybackMode();
   const startMs = timeline[0].start;
   const endMs = timeline[timeline.length - 1].end;
-  const player = createAudioPlayer({ uri: url }, { updateInterval: 200 });
+  const player = createAudioPlayer({ uri: CacheManager.resolve(url) }, { updateInterval: 200 });
   let done = false;
   let playing = false;
   const finish = (ok) => {

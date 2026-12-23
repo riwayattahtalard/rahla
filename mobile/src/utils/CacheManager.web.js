@@ -1,9 +1,12 @@
-// Web twin of CacheManager.js: no audio downloads in the browser (its own
+// Web twin of CacheManager.js: no media downloads in the browser (its own
 // HTTP cache keeps recently played recitations). Every URL streams.
 export const CacheManager = {
   init: async () => {},
   getLocalPath: (url) => url,
+  resolve: (url) => url,
   isCached: async () => false,
-  download: async () => { throw new Error('Offline audio is not available on the web'); },
+  download: async () => null,
+  remove: async () => {},
+  sizeOf: async () => 0,
   clearCache: async () => {},
 };

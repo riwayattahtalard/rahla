@@ -221,7 +221,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     setIsDownloading(true);
     try {
       const url = await resolveSurahAudioUrl(n, selectedReciter);
-      await CacheManager.download(url, (p) => setDownloadProgress(p));
+      if (!(await CacheManager.download(url, (p) => setDownloadProgress(p)))) throw new Error('download failed');
       setIsOfflineReady(true);
       Alert.alert(t('success'), t('surah_downloaded'));
     } catch (e) {

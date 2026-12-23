@@ -58,3 +58,17 @@ test('a failing store never breaks a live answer', async () => {
   assert.deepEqual(await readThrough('/azkar', async () => 1, broken), { data: 1, fromCache: false });
   await assert.rejects(readThrough('/azkar', offline, broken));
 });
+
+test('a downloaded surah gives each ayah its commentary, grouped ayahs the group’s', async () => {
+  const { tafsirFromSurah, isCacheable } = await import('../offline.js');
+  const surah = { source: 'Ibn Kathir', lang: 'en', ayahs: ['one', 'eight and nine', '', 'ten'] };
+  assert.equal(tafsirFromSurah(surah, 1).insight, 'one');
+  assert.equal(tafsirFromSurah(surah, 3).insight, 'eight and nine');
+  assert.equal(tafsirFromSurah(surah, 3).source, 'Ibn Kathir');
+  assert.equal(tafsirFromSurah(surah, 5), null);
+  assert.equal(tafsirFromSurah(null, 1), null);
+  for (const p of ['/quran/tafsir/2?lang=en', '/quran/tajweed/2', '/quran/words/2', '/learn/courses', '/hadiths/collections']) {
+    assert.ok(isCacheable(p), p);
+  }
+  assert.ok(!isCacheable('/progress'));
+});

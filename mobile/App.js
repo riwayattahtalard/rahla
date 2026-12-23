@@ -59,6 +59,8 @@ import RecitationScreen from './src/screens/learn/RecitationScreen';
 import PrivacyScreen from './src/screens/PrivacyScreen';
 import BlockedUsersScreen from './src/screens/BlockedUsersScreen';
 import DevicesScreen from './src/screens/DevicesScreen';
+import OfflineScreen from './src/screens/OfflineScreen';
+import OfflineBanner from './src/components/OfflineBanner';
 import MushafScreen from './src/screens/MushafScreen';
 import KhatmScreen from './src/screens/KhatmScreen';
 import ShareVerseScreen from './src/screens/ShareVerseScreen';
@@ -81,6 +83,10 @@ import AudioPlayerBar from './src/components/AudioPlayerBar'; // sets RTL behavi
 import AccountGate from './src/components/AccountGate';
 import { linking } from './src/navigation/deepLinks';
 import { RAIL, WEB_COLUMN, isWeb, useWideWeb } from './src/web/layout';
+import { CacheManager } from './src/utils/CacheManager';
+
+// What is downloaded for offline use, known before the first sound plays.
+CacheManager.init();
 
 // Installed at module load so even startup errors are reported.
 initCrashReporting();
@@ -241,6 +247,7 @@ const ROOT_SCREENS = [
   ['Names', NamesScreen],
   ['Stories', StoriesScreen],
   ['Hadiths', HadithsScreen],
+  ['Offline', OfflineScreen],
   ['HadithCollection', HadithCollectionScreen],
   ['Story', StoryScreen],
   ['StoryChapter', StoryChapterScreen],
@@ -375,6 +382,7 @@ function NavigationRoot() {
                   ))}
                 </Stack.Navigator>
                 <AudioPlayerBar T={T} />
+                <OfflineBanner T={T} />
               </View>
             )}
           </Stack.Screen>

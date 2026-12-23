@@ -1,10 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 import { BASE_URL, BACKEND_BASE } from './config';
-import { readThrough } from './offline';
+import { readThrough, cacheKey, tafsirFromSurah } from './offline';
 import { offlineStore } from './offlineStore';
 import { deviceTimezone } from './utils/intl';
 import { devLog } from './utils/devLog';
 import { deviceName } from './utils/deviceName';
+import { noteServer } from './offline/status';
 
 // No request waits forever on a bad network: a call that hasn't answered in
 // REQUEST_TIMEOUT_MS fails like an offline one (uploads get longer).
@@ -85,8 +86,20 @@ const refreshSession = () => {
 // Public auth calls answer 401 for a wrong password: that is not an expired session.
 const PUBLIC_AUTH = /\/auth\/(login|register|refresh|logout|forgot-password|reset-password)$/;
 
+// Every call tells the offline banner whether our server answered.
+const reach = async (url, options) => {
+  try {
+    const response = await timedFetch(url, options);
+    noteServer(response.status < 500);
+    return response;
+  } catch (e) {
+    noteServer(false);
+    throw e;
+  }
+};
+
 const apiFetch = async (url, options = {}) => {
-  const response = await timedFetch(url, options);
+  const response = await reach(url, options);
   if (response.status !== 401 || PUBLIC_AUTH.test(url)) return response;
 
   let token;
@@ -100,7 +113,7 @@ const apiFetch = async (url, options = {}) => {
     onSessionExpired?.();
     return response;
   }
-  return timedFetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+  return reach(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
 };
 
 // ── Guest mode ───────────────────────────────────────────────────────────────
@@ -165,6 +178,17 @@ const fire = async (method, path, body) => {
     devLog(`${method} ${path} failed:`, error.message);
   }
 };
+
+// Fetches a read-only answer and keeps it for offline use (Settings →
+// Offline). Throws when the server can't be reached. Resolves to { data, size }.
+/** A GET answer as is (no offline copy): throws with .status on failure. */
+export const requestJSON = (path) => request('GET', path);
+
+export async function fetchAndKeep(path) {
+  const data = await request('GET', path);
+  await offlineStore.write(cacheKey(path), data);
+  return { data, size: JSON.stringify(data ?? null).length };
+}
 
 export const api = {
   // ── Azkar ──
@@ -316,8 +340,14 @@ export const api = {
   getHabits: () => get('/transcendence/habits', []),
   addHabit: (habit) => send('POST', '/transcendence/habits', habit),
   logHabit: (habitId, value = 1) => fire('POST', '/transcendence/habits/log', { habit_id: habitId, value }),
-  getTafsir: async (surah, ayah, lang = 'en') =>
-    (await get(`/transcendence/tafsir/${surah}/${ayah}?lang=${lang}`)) || { error: true },
+  getTafsir: async (surah, ayah, lang = 'en') => {
+    const one = await get(`/transcendence/tafsir/${surah}/${ayah}?lang=${lang}`);
+    if (one) return one;
+    // Offline: the surah downloaded in Settings → Offline.
+    const whole = await offlineStore.read(cacheKey(`/quran/tafsir/${surah}?lang=${lang}`));
+    const fromPack = tafsirFromSurah(whole, ayah);
+    return fromPack ? { ...fromPack, surah_number: surah } : { error: true };
+  },
   getPulseStats: async () => (await get('/transcendence/pulse')) || {},
 
   // ── Alphabet ──
@@ -334,7 +364,13 @@ export const api = {
     return sendOrError('POST', '/recitation/transcribe', form);
   },
 
-  getWords: (surah, ayah) => get(`/quran/words/${surah}/${ayah}`, []),
+  getWords: async (surah, ayah) => {
+    const words = await get(`/quran/words/${surah}/${ayah}`, []);
+    if (words.length) return words;
+    // Offline: the surah downloaded in Settings → Offline.
+    const whole = await offlineStore.read(cacheKey(`/quran/words/${surah}`));
+    return (Array.isArray(whole) && whole[ayah - 1]) || [];
+  },
 
   // ── Circle assignments (teacher mode) ───────────────────────────
   getAssignments: (circleId) => get(`/circles/${circleId}/assignments`),

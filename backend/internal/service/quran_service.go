@@ -1,8 +1,11 @@
 package service
 
 import (
+	"context"
 	"encoding/json"
+
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
+	"github.com/SafraouOussema/quarn-backend/internal/pkg/tafsir"
 )
 
 type QuranService interface {
@@ -10,6 +13,10 @@ type QuranService interface {
 	GetSurahContent(number int, lang string, reciterID int) ([]domain.Ayah, error)
 	GetPageContent(page int, lang string, reciterID int) ([]domain.Ayah, error)
 	GetWords(surah, ayah int) ([]domain.QuranWord, error)
+	// GetSurahWords: the word-by-word of a whole surah (offline download).
+	GetSurahWords(surah int) ([][]domain.QuranWord, error)
+	// GetSurahTafsir: the commentary of a whole surah (offline download).
+	GetSurahTafsir(ctx context.Context, surah int, lang string) (*tafsir.Surah, error)
 	// GetTajweed: verse number -> [[rule, start, end], ...] for one surah.
 	GetTajweed(surah int) (map[int]json.RawMessage, error)
 	GetJuzContent(number int, lang string, reciterID int) ([]domain.Ayah, error)

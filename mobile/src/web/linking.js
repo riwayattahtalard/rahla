@@ -59,6 +59,7 @@ export const webLinking = {
           Names: root('names'),
           Stories: root('stories'),
           Hadiths: root('hadiths'),
+          Offline: root('offline'),
           HadithCollection: root('hadiths/:slug', { stringify: { title: omit } }),
           Story: root('stories/:slug', { stringify: { name: omit } }),
           StoryChapter: root('stories/:slug/:index'),

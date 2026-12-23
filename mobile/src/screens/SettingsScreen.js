@@ -9,51 +9,26 @@ import { OBLIGATORY, BEFORE_CHOICES } from '../prayer/schedule';
 import { useAuth } from '../context/AuthContext';
 import { GuestInvite } from '../components/AccountGate';
 import Animated, { SlideInDown } from 'react-native-reanimated';
-import { Touchable, Reveal, ProgressBar } from '../components/motion';
+import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
-import * as SecureStore from 'expo-secure-store';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 import { getRTLPreference, setRTLLayout } from '../rtl';
-import { useAudio } from '../context/AudioContext';
-import { downloadQuranText } from '../offlineDownload';
 import { useMount } from '../utils/hooks';
 import { downloadJSON } from '../web/download';
 import { appVersion } from '../utils/appVersion';
 
 export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, setIsAuthed }) {
   const { lang, changeLanguage, t } = useLanguage();
-  const { selectedReciter } = useAudio();
   const { isGuest } = useAuth();
   // The Hadiths entry appears once a collection is published.
   const [hasHadiths, setHasHadiths] = useState(false);
   useEffect(() => { api.getHadithCollections().then((l) => setHasHadiths(l.length > 0)); }, []);
 
-  // Offline reading: the whole Quran text, in the current language.
-  const offlineKey = `offlineQuran-${lang}`;
-  const [offline, setOffline] = useState({ state: 'idle', progress: 0 }); // idle | busy | done
-  useEffect(() => {
-    SecureStore.getItemAsync(offlineKey).then((v) => setOffline({ state: v ? 'done' : 'idle', progress: v ? 1 : 0 })).catch(() => {});
-  }, [offlineKey]);
-  const downloadOffline = async () => {
-    setOffline({ state: 'busy', progress: 0 });
-    try {
-      const saved = await downloadQuranText({
-        lang, reciterId: selectedReciter?.id || 1,
-        onProgress: (p) => setOffline({ state: 'busy', progress: p }),
-      });
-      if (saved < 114) throw new Error(`${saved}/114`);
-      await SecureStore.setItemAsync(offlineKey, new Date().toISOString());
-      setOffline({ state: 'done', progress: 1 });
-    } catch (_e) {
-      setOffline({ state: 'idle', progress: 0 });
-      Alert.alert(t('error'), t('offline_failed'));
-    }
-  };
   const [city, setCity] = useState('');
   const [country, setCountry] = useState('');
   const [pickedCoords, setPickedCoords] = useState(null);
@@ -443,30 +418,19 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
           </View>
         </Reveal>
 
-        {/* Offline reading */}
+        {/* Offline: what is kept on the phone */}
         <Reveal index={3} delay={70} style={styles.section}>
           <Text style={[styles.label, { color: T.muted }]}>{t('offline_caps')}</Text>
-          <View style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]}>
+          <Touchable onPress={() => navigation.navigate('Offline')} style={[styles.box, { backgroundColor: T.surface, borderColor: T.hairline }]} accessibilityRole="button">
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <Ionicons name={offline.state === 'done' ? 'cloud-done-outline' : 'cloud-download-outline'} size={22} color={T.accentDeep} />
+              <Ionicons name="cloud-download-outline" size={22} color={T.accentDeep} />
               <View style={{ flex: 1 }}>
-                <Text style={[styles.rowLabel, { color: T.ink, marginLeft: 0 }]}>{t('offline_title')}</Text>
-                <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>
-                  {offline.state === 'done' ? t('offline_done') : t('offline_desc')}
-                </Text>
+                <Text style={[styles.rowLabel, { color: T.ink, marginLeft: 0 }]}>{t('offline_screen_title')}</Text>
+                <Text style={{ color: T.muted, fontSize: 12, marginTop: 2 }}>{t('offline_row_desc')}</Text>
               </View>
-              {offline.state === 'busy' ? (
-                <Text style={{ color: T.accent, fontWeight: '800' }}>{Math.round(offline.progress * 100)}%</Text>
-              ) : (
-                <Touchable haptic onPress={downloadOffline} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 12, backgroundColor: T.accent }}>
-                  <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>{offline.state === 'done' ? t('offline_update') : t('offline_download')}</Text>
-                </Touchable>
-              )}
+              <Ionicons name="chevron-forward" size={16} color={T.muted} />
             </View>
-            {offline.state === 'busy' && (
-              <ProgressBar progress={offline.progress} color={T.accent} track={T.hairline} height={6} style={{ marginTop: 12 }} />
-            )}
-          </View>
+          </Touchable>
         </Reveal>
 
         {!isGuest && (

@@ -61,6 +61,32 @@ func (r *quranRepository) GetWords(surah, ayah int) ([]domain.QuranWord, error) 
 	return words, err
 }
 
+// GetSurahWords returns the words of every ayah of a surah, grouped by ayah.
+func (r *quranRepository) GetSurahWords(surah int) ([][]domain.QuranWord, error) {
+	rows := []struct {
+		Ayah int `db:"ayah_number"`
+		domain.QuranWord
+	}{}
+	if err := r.db.Select(&rows, `SELECT ayah_number, position, text_uthmani, translation_en, transliteration
+		FROM quran_words WHERE surah_number = $1 ORDER BY ayah_number, position`, surah); err != nil {
+		return nil, err
+	}
+	out := [][]domain.QuranWord{}
+	for _, row := range rows {
+		for len(out) < row.Ayah {
+			out = append(out, []domain.QuranWord{})
+		}
+		out[row.Ayah-1] = append(out[row.Ayah-1], row.QuranWord)
+	}
+	return out, nil
+}
+
+func (r *quranRepository) AyahCount(surah int) (int, error) {
+	var n int
+	err := r.db.Get(&n, `SELECT count(*) FROM ayahs WHERE surah_number = $1`, surah)
+	return n, err
+}
+
 // GetTajweed returns the tajweed spans of a surah's verses. A verse whose
 // text changed since the spans were generated (md5) gets none: an uncoloured
 // verse rather than colours on the wrong letters.

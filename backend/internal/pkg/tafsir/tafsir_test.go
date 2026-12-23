@@ -2,6 +2,7 @@ package tafsir
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -62,5 +63,34 @@ func TestFetchErrors(t *testing.T) {
 	}
 	if _, err := c.Fetch(context.Background(), 2, 2, "en"); err == nil {
 		t.Fatal("HTTP 404 should be an error")
+	}
+}
+
+func TestFetchSurahPagesAndGroups(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.URL.Path != "/tafsirs/169/by_chapter/2" {
+			t.Errorf("path %s", r.URL.Path)
+		}
+		if r.URL.Query().Get("page") == "1" {
+			fmt.Fprint(w, `{"tafsirs":[{"verse_key":"2:1","text":"<p>One</p>"},{"verse_key":"2:2","text":"Two and three"}],"pagination":{"next_page":2}}`)
+			return
+		}
+		fmt.Fprint(w, `{"tafsirs":[{"verse_key":"2:3","text":""}],"pagination":{"next_page":null}}`)
+	}))
+	defer srv.Close()
+	c := NewClient()
+	c.BaseURL = srv.URL
+
+	s, err := c.FetchSurah(context.Background(), 2, 3, "fr")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Lang != "en" || s.Source == "" || len(s.Ayahs) != 3 || s.Ayahs[0] != "One" || s.Ayahs[1] != "Two and three" || s.Ayahs[2] != "" {
+		t.Fatalf("got %+v", s)
+	}
+	if _, err := c.FetchSurah(context.Background(), 2, 3, "en"); err != nil || calls != 2 {
+		t.Fatalf("second call served from cache: %d calls, %v", calls, err)
 	}
 }

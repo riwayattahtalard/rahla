@@ -6,7 +6,11 @@
 // Only data that is safe to show slightly stale. Personal counters (XP,
 // progress, goals) are never served from cache.
 const CACHEABLE = [
-  /^\/quran\/(surahs|juz|pages|words)/,
+  /^\/quran\/(surahs|juz|pages|words|tajweed|tafsir)/,
+  /^\/audio\/surah\//,
+  /^\/learn\/courses/,
+  /^\/alphabet\/lessons/,
+  /^\/hadiths\/(collections|today)/,
   /^\/azkar(\/|\?|$)/,
   /^\/learn\/path$/,
   /^\/kids\/curriculum$/,
@@ -16,6 +20,19 @@ const CACHEABLE = [
 ];
 
 export const isCacheable = (path) => CACHEABLE.some((re) => re.test(path));
+
+/**
+ * The commentary of one ayah from a downloaded surah ({ source, lang, ayahs }),
+ * or null. An empty ayah belongs to the group commented with the one before.
+ */
+export function tafsirFromSurah(surahTafsir, ayah) {
+  const list = surahTafsir?.ayahs;
+  if (!Array.isArray(list) || ayah < 1 || ayah > list.length) return null;
+  for (let i = ayah - 1; i >= 0; i--) {
+    if (list[i]) return { insight: list[i], source: surahTafsir.source, lang: surahTafsir.lang, ayah_number: ayah };
+  }
+  return null;
+}
 
 /** A file-name-safe key for a path (djb2 hash + a readable prefix). */
 export function cacheKey(path) {

@@ -4,6 +4,7 @@
 // context/AudioContext.js.
 import { Platform } from 'react-native';
 import { AudioModule, RecordingPresets, createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { CacheManager } from '../utils/CacheManager';
 
 // Recitation keeps playing with the screen off, and pauses other apps' audio.
 export const PLAYBACK_MODE = {
@@ -38,7 +39,8 @@ export function whenLoaded(player, onLoaded, onStatus) {
  * reports no load error, hence the timeout). Returns { stop() }.
  */
 export function playClip(uri, { startMs = 0, endMs = null, onEnd, loadTimeoutMs = 15000 } = {}) {
-  const player = createAudioPlayer({ uri }, { updateInterval: endMs ? 50 : 250 });
+  // The downloaded copy when there is one (offline packs).
+  const player = createAudioPlayer({ uri: CacheManager.resolve(uri) }, { updateInterval: endMs ? 50 : 250 });
   let done = false;
   let playing = false;
   const finish = (ok) => {
