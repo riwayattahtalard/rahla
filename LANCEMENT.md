@@ -51,13 +51,19 @@ la fenêtre s'ouvre, l'annulation et l'absence de compte sont gérées.
 Sur iPhone, plus tard : ce module n'existe que pour Android, il faudra son
 équivalent iOS, et Apple impose « Se connecter avec Apple » dès qu'on propose Google.
 
+### Liens qui ouvrent l'app (Android App Links)
+Les invitations de cercle partagées contiennent maintenant un lien `https://<serveur>/circles?join=CODE`.
+Sans réglage, il ouvre la version web. Pour qu'il ouvre l'app : mettre dans le `.env` du serveur
+`ANDROID_CERT_SHA256=<empreinte EAS>,<empreinte Google Play>` (section 6 de `PI_DEPLOYMENT_GUIDE.md`).
+À refaire au passage sur le domaine : l'app déclare l'hôte de `EXPO_PUBLIC_BACKEND_URL` au build.
+
 ## C. Il me faut un contenu ou une décision de ta part
 
 | Sujet | Ce qu'il faut | Ce que je ferai ensuite |
 |---|---|---|
-| **Son de l'adhan** | un enregistrement dont tu as **les droits écrits** (muezzin qui donne son accord, ou achat sous licence), en `.wav` ou `.mp3` ; 30 s maximum si on veut le même son sur iPhone | l'intégrer comme son de notification, avec un choix « adhan / son du téléphone » dans les réglages |
-| **Tajwid en couleurs** | ton accord sur la source. Candidat : [cpfair/quran-tajweed](https://github.com/cpfair/quran-tajweed), annotations sous licence CC BY 4.0 (citer l'auteur), sur le texte uthmani de Tanzil (conditions de Tanzil : texte inchangé, source citée) ; 14 règles (ghunna, idgham, ikhfa, iqlab, madd, qalqala…). À faire relire par un enseignant de tajwid avant publication. | colorer le texte du lecteur et des leçons |
-| **Hadiths** | choisir la source et accepter ses conditions. [sunnah.com](https://sunnah.com/developers) : clé d'API à demander sur leur GitHub, données encore partielles | une section hadiths (hadith du jour, recherche) |
+| **Adhan du Fajr** (fait le 23/12) | **l'écouter** : enregistré en direct à la mosquée de Malmö (CC BY 3.0, crédit affiché), contenu vérifié par Whisper mais pas à l'oreille | s'il ne convient pas, un autre enregistrement libre de droits ; `mobile/scripts/build_adhan_fajr.py` le prépare. Nouveau build natif nécessaire |
+| **Tajwid en couleurs** (fait le 23/12, désactivé par défaut) | **le faire relire par un enseignant de tajwid** avant d'en parler : données cpfair/quran-tajweed (CC BY 4.0) transposées sur notre texte, 60 014 annotations, 43 écartées (lettres laissées sans couleur) | corriger d'après ses remarques ; il faut le déployer (migration 0025) |
+| **Hadiths** (code fait le 23/12, aucun contenu) | **choisir une source dont les conditions permettent de publier** (texte arabe, traductions, grades) : les jeux de données ouverts trouvés (fawazahmed0/hadith-api) ont des traductions anglaises sous droits et des françaises d'origine inconnue. [sunnah.com](https://sunnah.com/developers) : clé d'API à demander. Puis relecture par un savant | convertir la source au format de `backend/scripts/import_hadiths.js`, importer ; tu publies dans l'admin (onglet Hadiths) |
 | **Autres langues** | pour l'interface : un traducteur natif par langue (≈ 850 textes chacune) ; pour les traductions du Coran : vérifier les conditions de chaque traduction | ajouter les fichiers de langue et le choix dans les réglages |
 | **Notifications push** (serveur → téléphone, ex. « nouveau devoir dans ton cercle ») | dire si tu le veux ; il faudra un projet Firebase (`google-services.json`) et la clé FCM v1 déposée dans EAS | coder l'enregistrement des appareils et les envois ; mettre à jour « Sécurité des données » (identifiant d'appareil) |
 | **iPhone** | compte Apple Developer (99 $/an) | build iOS avec EAS, « Se connecter avec Apple », fiche App Store, widgets iOS (seuls les widgets Android existent) |

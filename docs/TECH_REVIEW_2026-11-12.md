@@ -103,3 +103,4 @@ staticcheck et govulncheck.
 ## Journal d'application
 
 - 2026-11-12 : phase 0 démarrée (voir les commits du jour).
+- 2026-12-23 : phase 2 en grande partie faite (commits locaux du jour) : `locales.js` découpé + test de parité, version lue depuis l'app, écran d'erreur traduit, `console.log` seulement en dev, liens profonds natifs + App Links, scripts backend dans `backend/scripts/` sans mot de passe, un seul guide de déploiement, admin : jetons hors `localStorage`, lint et tests en CI, `QuranReaderScreen` allégé. Phase 3 : rotation des refresh tokens par appareil (sessions), tajwid en couleurs, adhan du Fajr, structure hadiths (sans contenu). Restent : job CI Postgres + tests de repositories, push FCM, iOS.
