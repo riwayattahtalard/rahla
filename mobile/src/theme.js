@@ -97,7 +97,7 @@ export function Typography({ children, style, variant = 'body', T }) {
   };
 
   const variants = {
-    title: { fontSize: 32, fontWeight: '500', fontStyle: 'italic', paddingHorizontal: 3 },
+    title: { fontSize: 32, fontWeight: '500' },
     heading: { fontSize: 22, fontWeight: '500' },
     body: { fontSize: 16 },
     caption: { fontSize: 12, color: T.muted },

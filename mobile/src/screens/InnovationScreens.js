@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   plant2: { position: 'absolute', top: -35, right: 50 },
   plant3: { position: 'absolute', top: -50, left: '45%' },
   fountain: { position: 'absolute', top: -70, left: '40%' },
-  gardenStatus: { textAlign: 'center', fontSize: 12, fontStyle: 'italic', paddingHorizontal: 3, opacity: 0.8 },
+  gardenStatus: { textAlign: 'center', fontSize: 12, opacity: 0.8 },
   statsGrid: { flexDirection: 'row', paddingHorizontal: 22, gap: 10, marginTop: 20 },
   statCard: { flex: 1, padding: 16, borderRadius: 24, alignItems: 'center' },
   statIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 8 },
@@ -230,7 +230,7 @@ const styles = StyleSheet.create({
   moodButton: { paddingHorizontal: 16, paddingVertical: 10, borderRadius: 14 },
   moodLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5 },
   loader: { marginTop: 60, alignItems: 'center' },
-  loaderText: { fontSize: 12, marginTop: 12, fontStyle: 'italic', paddingHorizontal: 3 },
+  loaderText: { fontSize: 12, marginTop: 12 },
   guidanceItem: { padding: 24, borderRadius: 32, marginBottom: 16 },
   badge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, marginBottom: 16 },
   badgeText: { fontSize: 9, fontWeight: '800', letterSpacing: 1 },
@@ -238,5 +238,5 @@ const styles = StyleSheet.create({
   guidanceFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 20 },
   guidanceRef: { fontSize: 11, opacity: 0.6 },
   emptyState: { alignItems: 'center', marginTop: 60, paddingHorizontal: 40 },
-  emptyText: { textAlign: 'center', fontSize: 13, lineHeight: 22, marginTop: 20, fontStyle: 'italic', paddingHorizontal: 3 }
+  emptyText: { textAlign: 'center', fontSize: 13, lineHeight: 22, marginTop: 20 }
 });

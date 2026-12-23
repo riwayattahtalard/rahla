@@ -74,8 +74,8 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)', paddingBottom: 10 },
   meta: { fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
   insight: { fontSize: 16, lineHeight: 26 },
-  note: { fontSize: 12, fontStyle: 'italic', paddingHorizontal: 3, marginBottom: 12 },
+  note: { fontSize: 12, marginBottom: 12 },
   loadingBox: { padding: 40, alignItems: 'center' },
   loadingText: { marginTop: 16, fontSize: 14, textAlign: 'center' },
-  disclaimer: { marginTop: 30, fontSize: 11, textAlign: 'center', fontStyle: 'italic', paddingHorizontal: 3 }
+  disclaimer: { marginTop: 30, fontSize: 11, textAlign: 'center' }
 });

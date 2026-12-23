@@ -410,7 +410,7 @@ const styles = StyleSheet.create({
   dua: { borderRadius: 18, borderWidth: 1, padding: 16, marginTop: 10 },
   duaTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
   duaAr: { fontSize: 22, fontFamily: FONTS.arabic, textAlign: 'right', lineHeight: 40, marginTop: 8 },
-  duaTr: { fontSize: 12, fontStyle: 'italic', paddingHorizontal: 3, marginTop: 6, lineHeight: 17 },
+  duaTr: { fontSize: 12, marginTop: 6, lineHeight: 17 },
   duaMeaning: { fontSize: 14, marginTop: 6, lineHeight: 20 },
   duaRef: { fontSize: 11, marginTop: 8 },
   ttRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 4, borderBottomWidth: 1 },

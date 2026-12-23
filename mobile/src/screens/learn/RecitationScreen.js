@@ -676,7 +676,7 @@ const styles = StyleSheet.create({
   word: { fontSize: 28, lineHeight: 54, fontFamily: arabic },
   missingWord: { textDecorationLine: 'underline', textDecorationStyle: 'dotted', opacity: 0.55 },
   placeholder: { height: 14, borderRadius: 7, marginHorizontal: 4, marginVertical: 20, opacity: 0.6 },
-  translation: { fontSize: 14, fontStyle: 'italic', paddingHorizontal: 3, marginTop: 14, lineHeight: 20 },
+  translation: { fontSize: 14, marginTop: 14, lineHeight: 20 },
   transcript: { fontSize: 18, textAlign: 'right', marginTop: 14, fontFamily: arabic },
   resultCard: { borderRadius: 20, borderWidth: 1, padding: 16, marginTop: 16 },
   resultTop: { flexDirection: 'row', alignItems: 'center', gap: 16 },
