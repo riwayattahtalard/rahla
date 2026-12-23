@@ -231,6 +231,8 @@ export const api = {
     return data;
   },
   getReciters: () => get('/audio/reciters', []),
+  // Tajweed colours of a surah: { "<ayah>": [[rule, start, end], ...] }.
+  getTajweed: (surah) => get(`/quran/tajweed/${surah}`, null),
 
   // ── Auth ── (these throw: the forms display the server message)
   login: (email, password) => send('POST', '/auth/login', { email: email.trim(), password, device_name: deviceName() }),

@@ -1,6 +1,7 @@
 package impl
 
 import (
+	"encoding/json"
 	"fmt"
 
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
@@ -25,6 +26,13 @@ func (u *quranService) GetWords(surah, ayah int) ([]domain.QuranWord, error) {
 		return nil, apperror.BadRequest("invalid ayah reference")
 	}
 	return u.repo.GetWords(surah, ayah)
+}
+
+func (u *quranService) GetTajweed(surah int) (map[int]json.RawMessage, error) {
+	if surah < 1 || surah > domain.TotalSurahs {
+		return nil, apperror.BadRequest("invalid surah")
+	}
+	return u.repo.GetTajweed(surah)
 }
 
 func (u *quranService) GetPageContent(page int, lang string, reciterID int) ([]domain.Ayah, error) {

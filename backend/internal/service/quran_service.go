@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"github.com/SafraouOussema/quarn-backend/internal/domain"
 )
 
@@ -9,6 +10,8 @@ type QuranService interface {
 	GetSurahContent(number int, lang string, reciterID int) ([]domain.Ayah, error)
 	GetPageContent(page int, lang string, reciterID int) ([]domain.Ayah, error)
 	GetWords(surah, ayah int) ([]domain.QuranWord, error)
+	// GetTajweed: verse number -> [[rule, start, end], ...] for one surah.
+	GetTajweed(surah int) (map[int]json.RawMessage, error)
 	GetJuzContent(number int, lang string, reciterID int) ([]domain.Ayah, error)
 	GetJuzList() ([]domain.Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)

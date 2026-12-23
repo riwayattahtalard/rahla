@@ -61,6 +61,28 @@ func (r *quranRepository) GetWords(surah, ayah int) ([]domain.QuranWord, error) 
 	return words, err
 }
 
+// GetTajweed returns the tajweed spans of a surah's verses. A verse whose
+// text changed since the spans were generated (md5) gets none: an uncoloured
+// verse rather than colours on the wrong letters.
+func (r *quranRepository) GetTajweed(surah int) (map[int]json.RawMessage, error) {
+	rows := []struct {
+		Ayah  int    `db:"number_in_surah"`
+		Spans []byte `db:"spans"`
+	}{}
+	if err := r.db.Select(&rows, `
+		SELECT t.number_in_surah, t.spans
+		FROM ayah_tajweed t
+		JOIN ayahs a ON a.surah_number = t.surah_number AND a.number_in_surah = t.number_in_surah
+		WHERE t.surah_number = $1 AND md5(a.text_ar) = t.text_md5`, surah); err != nil {
+		return nil, err
+	}
+	out := make(map[int]json.RawMessage, len(rows))
+	for _, row := range rows {
+		out[row.Ayah] = row.Spans
+	}
+	return out, nil
+}
+
 // GetAyahsByPage returns the ayahs printed on one page of the Madani mushaf
 // (1-604), with their surah names for the page headers.
 func (r *quranRepository) GetAyahsByPage(page int, lang string, reciterID int) ([]domain.Ayah, error) {

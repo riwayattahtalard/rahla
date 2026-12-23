@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
@@ -115,6 +116,9 @@ type QuranRepository interface {
 	GetAyahsByJuz(juzNumber int, lang string, reciterID int) ([]Ayah, error)
 	GetAyahsByPage(page int, lang string, reciterID int) ([]Ayah, error)
 	GetWords(surah, ayah int) ([]QuranWord, error)
+	// GetTajweed: verse number -> its tajweed spans, for the verses of the
+	// surah whose text is still the one the spans were computed on.
+	GetTajweed(surah int) (map[int]json.RawMessage, error)
 	GetJuzList() ([]Juz, error)
 	ToggleBookmark(userID, entityType, entityID string) (bool, error)
 	GetBookmarks(userID string) ([]Bookmark, error)

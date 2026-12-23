@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Alert, FlatList, Modal, Platform, ToastAndroid } from 'react-native';
+import { View, Text, StyleSheet, Alert, FlatList, Modal, Platform, Switch, ToastAndroid } from 'react-native';
 import { Touchable } from '../components/motion';
 import { Page } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
@@ -30,6 +30,7 @@ import {
 } from '../quran/reader';
 import { devLog } from '../utils/devLog';
 import VerseRow, { VerseSkeleton, BASMALA } from '../quran/VerseRow';
+import TajweedLegend from '../components/TajweedLegend';
 
 // Text sizes the reader can choose (kept on the phone).
 const SIZES_KEY = 'readerTextSizes';
@@ -37,6 +38,8 @@ const DEFAULT_SIZES = { arabic: 26, translation: 16 };
 const SIZE_LIMITS = { arabic: [20, 44], translation: [13, 24] };
 // Play on with the next surah when one ends (kept on the phone).
 const AUTO_NEXT_KEY = 'quranAutoNext';
+// Tajweed colours on the Arabic text (kept on the phone).
+const TAJWEED_KEY = 'quranTajweed';
 
 export default function QuranReaderScreen({ T, navigation, route }) {
   const params = route.params || {};
@@ -73,6 +76,18 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     });
   };
   const isRTL = selectedLanguage === 'ar' || selectedLanguage === 'ur';
+
+  // Tajweed colours: "surah:ayah" -> spans, fetched per surah while on.
+  const [tajweedOn, setTajweedOn] = useState(false);
+  const [tajweedSpans, setTajweedSpans] = useState({});
+  const [showLegend, setShowLegend] = useState(false);
+  useEffect(() => {
+    SecureStore.getItemAsync(TAJWEED_KEY).then((v) => setTajweedOn(v === '1')).catch(() => {});
+  }, []);
+  const changeTajweed = (on) => {
+    setTajweedOn(on);
+    SecureStore.setItemAsync(TAJWEED_KEY, on ? '1' : '0').catch(() => {});
+  };
 
   // Listen & memorise: the sheet opens at a verse (index), or is closed (null).
   const [hifzAt, setHifzAt] = useState(null);
@@ -463,6 +478,25 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     ayah: { ...v, surah_number: Number(v.surah_number) || n, surah_name_en: surahNames[v.surah_number || n]?.en || title },
   }), [navigation, n, surahNames, title]);
 
+  // The surahs on screen (several in a juz): their tajweed, once each.
+  const fetchedTajweed = useRef(new Set());
+  useEffect(() => {
+    if (!tajweedOn || !verses.length) return;
+    const surahs = [...new Set(verses.map((v) => Number(v.surah_number || n)))]
+      .filter((s) => !fetchedTajweed.current.has(s));
+    surahs.forEach((s) => {
+      fetchedTajweed.current.add(s);
+      api.getTajweed(s).then((bySurah) => {
+        if (!mounted.current || !bySurah) return;
+        setTajweedSpans((cur) => {
+          const next = { ...cur };
+          for (const [ayah, spans] of Object.entries(bySurah)) next[ayahKey(s, ayah)] = spans;
+          return next;
+        });
+      });
+    });
+  }, [tajweedOn, verses, n]);
+
   const renderItem = useCallback(({ item: v, index: i }) => (
     <VerseRow
       v={v}
@@ -476,6 +510,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       isShown={i === shownIdx}
       isBookmarked={bookmarks.has(ayahKey(v.surah_number || n, v.number_in_surah))}
       note={notes.get(ayahKey(v.surah_number || n, v.number_in_surah))}
+      tajweed={tajweedOn ? tajweedSpans[ayahKey(v.surah_number || n, v.number_in_surah)] : undefined}
       divider={juz && v.number_in_surah === 1 ? (surahNames[v.surah_number] || { en: `${t('surah')} ${v.surah_number}` }) : null}
       onSelect={toggleSelect}
       onWord={openWord}
@@ -489,7 +524,8 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       onShare={share}
     />
   ), [T, t, isRTL, sizes, activeAyahIdx, activeWord, shownIdx, bookmarks, n, juz, surahNames,
-    toggleSelect, openWord, handleShowTafsir, practice, toggleBookmark, playFrom, openHifz, openNote, copyVerse, share, notes]);
+    toggleSelect, openWord, handleShowTafsir, practice, toggleBookmark, playFrom, openHifz, openNote, copyVerse, share, notes,
+    tajweedOn, tajweedSpans]);
 
   // Header: surah title + Basmala (and the live isti'adha/Basmala while the
   // recitation intro plays). A juz shows its title; each surah inside gets a divider.
@@ -667,9 +703,18 @@ export default function QuranReaderScreen({ T, navigation, route }) {
                 </Touchable>
               </View>
             ))}
+            <View style={[styles.sizeRow, { marginTop: 6 }]}>
+              <Text style={{ color: T.muted, flex: 1 }}>{t('tajweed_colours')}</Text>
+              <Touchable onPress={() => setShowLegend(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t('tajweed_legend')}>
+                <Ionicons name="information-circle-outline" size={20} color={T.accent} />
+              </Touchable>
+              <Switch value={tajweedOn} onValueChange={changeTajweed} trackColor={{ true: T.accent }} accessibilityLabel={t('tajweed_colours')} />
+            </View>
           </Touchable>
         </Touchable>
       </Modal>
+
+      <TajweedLegend visible={showLegend} onClose={() => setShowLegend(false)} T={T} t={t} />
 
       <TafsirModal
         visible={showTafsir}

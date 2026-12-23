@@ -9,16 +9,23 @@ import { Touchable, Skeleton, Reveal } from '../components/motion';
 import { Ornament } from '../components/IslamicDesign';
 import { FONTS } from '../fonts';
 import { needsBasmala } from './reader';
+import { wordsWithOffsets, tajweedPieces, tajweedColor } from './tajweed';
 
 export const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
 // One verse. Memoised: while a recitation plays, only the recited verse (and
 // the one whose actions open) re-render, not the whole list.
 const VerseRow = React.memo(function VerseRow({
-  v, index, T, t, isRTL, sizes, isActive, activeWord, isShown, isBookmarked, note, divider,
+  v, index, T, t, isRTL, sizes, isActive, activeWord, isShown, isBookmarked, note, divider, tajweed,
   onSelect, onWord, onTafsir, onPractice, onBookmark, onPlayFrom, onRepeat, onNote, onCopy, onShare,
 }) {
-  const words = useMemo(() => (v.text_ar || '').split(/\s+/).filter(w => w.trim().length > 0), [v.text_ar]);
+  const wordList = useMemo(() => wordsWithOffsets(v.text_ar), [v.text_ar]);
+  const words = useMemo(() => wordList.map((w) => w.text), [wordList]);
+  // Tajweed on: each word cut into coloured pieces (same text, same layout).
+  const pieces = useMemo(
+    () => (tajweed ? wordList.map((w) => tajweedPieces(w.text, w.start, tajweed)) : null),
+    [wordList, tajweed],
+  );
   return (
     <>
       {divider && (
@@ -65,7 +72,12 @@ const VerseRow = React.memo(function VerseRow({
                 onPress={() => onWord(v, words, wIdx)}
                 style={activeWord === wIdx + 1 ? { color: T.accent, backgroundColor: T.accent + '26' } : null}
               >
-                {word}{wIdx < words.length - 1 ? ' ' : ''}
+                {pieces
+                  ? pieces[wIdx].map((p, i) => (p.rule
+                    ? <Text key={i} style={{ color: tajweedColor(p.rule, T.dark) }}>{p.text}</Text>
+                    : p.text))
+                  : word}
+                {wIdx < words.length - 1 ? ' ' : ''}
               </Text>
             ))}
           </Text>

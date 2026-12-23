@@ -20,6 +20,7 @@ func NewQuranContentHandler(public fiber.Router, service service.QuranService) {
 	public.Get("/quran/surahs/:number", handler.GetSurahContent)
 	public.Get("/quran/pages/:page", handler.GetPageContent)
 	public.Get("/quran/words/:surah/:ayah", handler.GetWords)
+	public.Get("/quran/tajweed/:surah", handler.GetTajweed)
 	public.Get("/quran/juz", handler.GetJuzList)
 	public.Get("/quran/juz/:number", handler.GetJuzContent)
 }
@@ -88,6 +89,23 @@ func (h *QuranHandler) GetWords(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(words)
+}
+
+// GET /api/quran/tajweed/:surah — { "<verse>": [[rule, start, end], ...] }:
+// which characters of ayahs.text_ar follow which tajweed rule. Offsets count
+// code points (the same as JavaScript string indices for Arabic text).
+func (h *QuranHandler) GetTajweed(c *fiber.Ctx) error {
+	surah, err := c.ParamsInt("surah")
+	if err != nil {
+		return apperror.BadRequest("invalid surah")
+	}
+	spans, err := h.service.GetTajweed(surah)
+	if err != nil {
+		return err
+	}
+	// The data only changes with a migration: let phones and proxies keep it.
+	c.Set(fiber.HeaderCacheControl, "public, max-age=86400")
+	return c.JSON(spans)
 }
 
 // GET /api/quran/pages/:page?lang=en&reciter_id=1 — one mushaf page (1-604).
