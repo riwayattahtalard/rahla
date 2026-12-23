@@ -1068,4 +1068,5 @@ export default {
   logout_pending: "{n} actions done offline haven't reached the server yet: signing out now loses them. Wait for the connection to come back to keep them.",
   offline_pending: "Offline · {n} waiting",
   sync_pending: "Sending {n}…",
+  offline_cancel: "Stop the download",
 };

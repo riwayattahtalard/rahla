@@ -32,10 +32,23 @@ export function wordsWithOffsets(text) {
   return [...String(text || '').matchAll(/\S+/g)].map((m) => ({ text: m[0], start: m.index }));
 }
 
+// Arabic letters that join the next letter (dual-joining). The others join
+// only the one before them (alif, dal, ra, waw…) or nothing (hamza).
+const JOINS_NEXT = new Set([...'بتثجحخسشصضطظعغفقكلمنهيئىـیکگ']);
+// Letters that join the one before them (dual- and right-joining).
+const JOINS_PREV = new Set([...JOINS_NEXT, ...'اأإآٱدذرزوؤةۥۦ']);
+const ZWJ = '‍';
+const isMark = (c) => /\p{M}/u.test(c);
+
 /**
  * Cuts one word into [{ text, rule }] pieces (rule null where no rule
  * applies). spans: the verse's [[rule, start, end], ...]; start: where the
  * word begins in the verse. Overlapping spans: the later one wins.
+ *
+ * A colour always covers whole letters (a letter and its marks: a mark
+ * coloured alone would lose its letter), and where two pieces meet inside a
+ * joined pair, both sides get a zero-width joiner: Android shapes each
+ * coloured piece apart, which would otherwise break the letters apart.
  */
 export function tajweedPieces(word, start, spans) {
   const end = start + word.length;
@@ -47,11 +60,28 @@ export function tajweedPieces(word, start, spans) {
     any = true;
   }
   if (!any) return [{ text: word, rule: null }];
-  const pieces = [];
+
+  // Letters with their marks; a letter takes the rule of any of its characters.
+  const clusters = [];
   for (let i = 0; i < word.length; i++) {
-    const last = pieces[pieces.length - 1];
-    if (last && last.rule === rules[i]) last.text += word[i];
-    else pieces.push({ text: word[i], rule: rules[i] });
+    if (isMark(word[i]) && clusters.length) {
+      const c = clusters[clusters.length - 1];
+      c.text += word[i];
+      if (rules[i]) c.rule = rules[i];
+    } else {
+      clusters.push({ text: word[i], base: word[i], rule: rules[i] });
+    }
   }
-  return pieces;
+  const pieces = [];
+  for (const c of clusters) {
+    const last = pieces[pieces.length - 1];
+    if (last && last.rule === c.rule) { last.text += c.text; last.lastBase = c.base; continue; }
+    if (last && JOINS_NEXT.has(last.lastBase) && JOINS_PREV.has(c.base)) {
+      last.text += ZWJ;
+      pieces.push({ text: ZWJ + c.text, rule: c.rule, lastBase: c.base });
+    } else {
+      pieces.push({ text: c.text, rule: c.rule, lastBase: c.base });
+    }
+  }
+  return pieces.map(({ text, rule }) => ({ text, rule }));
 }

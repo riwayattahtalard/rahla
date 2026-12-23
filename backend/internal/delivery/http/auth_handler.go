@@ -273,13 +273,15 @@ func (h *AuthHandler) UpdateLocation(c *fiber.Ctx) error {
 func (h *AuthHandler) Refresh(c *fiber.Ctx) error {
 	var req struct {
 		RefreshToken string `json:"refresh_token"`
+		// Names the session a token from before sessions gets on renewal.
+		DeviceName string `json:"device_name"`
 	}
 	if err := c.BodyParser(&req); err != nil || req.RefreshToken == "" {
 		return apperror.BadRequest("refresh_token is required")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	res, err := h.service.Refresh(ctx, req.RefreshToken)
+	res, err := h.service.Refresh(service.WithDeviceName(ctx, req.DeviceName), req.RefreshToken)
 	if err != nil {
 		return err
 	}

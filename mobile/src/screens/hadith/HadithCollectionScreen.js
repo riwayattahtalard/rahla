@@ -42,7 +42,7 @@ export default function HadithCollectionScreen({ T, navigation, route }) {
         <Touchable onPress={() => navigation.goBack()} accessibilityLabel={t('back')} hitSlop={10}>
           <Ionicons name="arrow-back" size={22} color={T.ink} />
         </Touchable>
-        <Text style={[styles.title, { color: T.ink }]} numberOfLines={1}>{title}</Text>
+        <Text style={[styles.title, lang === 'ar' && { fontFamily: FONTS.arabic }, { color: T.ink }]} numberOfLines={1}>{title}</Text>
       </View>
       <FlatList
         data={items}

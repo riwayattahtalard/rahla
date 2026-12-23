@@ -223,12 +223,13 @@ func (r *authRepository) GetSession(ctx context.Context, id uuid.UUID) (*domain.
 	return &s, nil
 }
 
-func (r *authRepository) RotateSession(ctx context.Context, userID, id uuid.UUID, oldHash, newHash string, expires time.Time) (bool, error) {
+func (r *authRepository) RotateSession(ctx context.Context, userID, id uuid.UUID, oldHash, newHash string, expires time.Time, deviceName string) (bool, error) {
 	res, err := r.db.ExecContext(ctx, `
 		UPDATE auth_sessions
-		SET previous_hash = token_hash, token_hash = $4, rotated_at = now(), last_used_at = now(), expires_at = $5
+		SET previous_hash = token_hash, token_hash = $4, rotated_at = now(), last_used_at = now(), expires_at = $5,
+		    device_name = CASE WHEN device_name = '' THEN $6 ELSE device_name END
 		WHERE id = $1 AND user_id = $2 AND token_hash = $3 AND revoked_at IS NULL AND expires_at > now()`,
-		id, userID, oldHash, newHash, expires)
+		id, userID, oldHash, newHash, expires, deviceName)
 	if err != nil {
 		return false, fmt.Errorf("rotate session: %w", err)
 	}

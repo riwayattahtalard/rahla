@@ -54,7 +54,7 @@ export default function DevicesScreen({ T, navigation }) {
           <Touchable onPress={() => navigation.goBack()} accessibilityLabel={t('back')} hitSlop={10}>
             <Ionicons name="arrow-back" size={22} color={T.ink} />
           </Touchable>
-          <Text style={[styles.title, { color: T.ink }]}>{t('devices_title')}</Text>
+          <Text style={[styles.title, lang === 'ar' && { fontFamily: FONTS.arabic }, { color: T.ink }]}>{t('devices_title')}</Text>
         </View>
         <Text style={[styles.intro, { color: T.muted }]}>{t('devices_intro')}</Text>
         {failed ? (

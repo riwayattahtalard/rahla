@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Alert, FlatList, Modal, Platform, Switch, ToastAndroid } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Touchable } from '../components/motion';
 import { Page } from '../theme';
 import { IslamicPattern, Ornament } from '../components/IslamicDesign';
@@ -64,6 +65,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
   const [selectedLanguage, setSelectedLanguage] = useState('en');
   const [sizes, setSizes] = useState(DEFAULT_SIZES);
   const [showSizes, setShowSizes] = useState(false);
+  const insets = useSafeAreaInsets(); // the sheet clears Android's navigation bar
   useEffect(() => {
     SecureStore.getItemAsync(SIZES_KEY).then((v) => { if (v) setSizes({ ...DEFAULT_SIZES, ...JSON.parse(v) }); }).catch(() => {});
   }, []);
@@ -690,7 +692,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       {/* Text size */}
       <Modal visible={showSizes} transparent animationType="fade" onRequestClose={() => setShowSizes(false)}>
         <Touchable activeOpacity={1} style={styles.sizeOverlay} onPress={() => setShowSizes(false)}>
-          <Touchable activeOpacity={1} onPress={() => {}} style={[styles.sizeSheet, { backgroundColor: T.page }]}>
+          <Touchable activeOpacity={1} onPress={() => {}} style={[styles.sizeSheet, { backgroundColor: T.page, paddingBottom: 40 + insets.bottom }]}>
             <Text style={[styles.sizeTitle, { color: T.ink }]}>{t('text_size')}</Text>
             {[['arabic', t('text_size_arabic'), 'بِسۡمِ ٱللَّهِ'], ['translation', t('text_size_translation'), 'Aa']].map(([kind, label, sample]) => (
               <View key={kind} style={styles.sizeRow}>

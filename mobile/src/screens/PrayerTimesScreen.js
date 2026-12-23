@@ -195,6 +195,8 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
   // The next obligatory prayer today (none after Isha: tomorrow's Fajr is on the Home screen).
   const nextKey = prayers.find((p) => !p.nonFard && p.at > now)?.key;
   const prayerName = (p) => (lang === 'ar' ? p.ar : p.label || p.en);
+  // The italic Latin face clips the first Arabic letter (الفجر read as لفجر).
+  const arabicFont = lang === 'ar' ? { fontFamily: FONTS.arabic, fontStyle: 'normal' } : null;
   const adjustedCount = Object.values(settings.adjustments || {}).filter(Boolean).length;
 
   if (loading) {
@@ -211,7 +213,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
     <Page T={T} pad={false}>
       <View style={[styles.topBar, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
         <View>
-          <Text style={[styles.topTitle, { color: T.ink }]}>{t('prayer_times')}</Text>
+          <Text style={[styles.topTitle, arabicFont, { color: T.ink }]}>{t('prayer_times')}</Text>
           <Text style={[styles.topArabic, { color: T.muted }]}>مواقيت الصلاة</Text>
         </View>
         <Touchable onPress={() => navigation.navigate('Qibla')} style={[styles.qiblaBtn, { borderColor: T.hairlineStrong }]} accessibilityLabel={t('qibla_compass')}>
@@ -240,7 +242,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
       {/* Date */}
       <View style={styles.dateRow}>
         <View>
-          <Text style={[styles.dateText, { color: T.ink }]}>
+          <Text style={[styles.dateText, arabicFont, { color: T.ink }]}>
             {new Date().toLocaleDateString(lang === 'ar' ? 'ar' : lang === 'fr' ? 'fr-FR' : 'en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </Text>
           <Touchable onPress={() => navigation?.navigate('Calendar')}>
@@ -327,7 +329,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
                 </View>
                 <View style={{ flex: 1 }}>
                   <View style={styles.nameArRow}>
-                    <Text style={[styles.nameEn, { color: T.ink }]}>{prayerName(p)}</Text>
+                    <Text style={[styles.nameEn, arabicFont, { color: T.ink }]}>{prayerName(p)}</Text>
                     {lang !== 'ar' && <Text style={[styles.nameAr, { color: T.muted }]}>{p.ar}</Text>}
                   </View>
                   {(isNext || !!delta) && (

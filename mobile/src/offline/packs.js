@@ -150,13 +150,15 @@ export function formatBytes(n) {
 
 /**
  * Runs `jobs` (async functions) `parallel` at a time; onDone(i, ok) after
- * each. Resolves to the number that failed. Never throws.
+ * each. Resolves to the number that failed (or were never run because
+ * stopped() turned true). Never throws.
  */
-export async function runAll(jobs, parallel, onDone) {
+export async function runAll(jobs, parallel, onDone, stopped = () => false) {
   let next = 0;
   let failed = 0;
   const worker = async () => {
     while (next < jobs.length) {
+      if (stopped()) { failed += jobs.length - next; next = jobs.length; break; } // cancelled: the rest is missing
       const i = next++;
       let ok = true;
       try { ok = (await jobs[i]()) !== false; } catch (_e) { ok = false; }

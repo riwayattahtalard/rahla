@@ -97,8 +97,9 @@ type AuthRepository interface {
 	// GetSession: NotFound when it doesn't exist.
 	GetSession(ctx context.Context, id uuid.UUID) (*Session, error)
 	// RotateSession swaps the refresh token of an open session, if oldHash is
-	// its current one. Reports whether it applied.
-	RotateSession(ctx context.Context, userID, id uuid.UUID, oldHash, newHash string, expires time.Time) (bool, error)
+	// its current one, and names it deviceName if it had no name. Reports
+	// whether it applied.
+	RotateSession(ctx context.Context, userID, id uuid.UUID, oldHash, newHash string, expires time.Time, deviceName string) (bool, error)
 	// RotateSessionAgain accepts the session's previous refresh token once
 	// more if it was replaced after since (the client lost the answer).
 	RotateSessionAgain(ctx context.Context, userID, id uuid.UUID, previousHash, newHash string, expires, since time.Time) (bool, error)

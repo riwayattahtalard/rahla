@@ -26,7 +26,7 @@ export default function TafsirModal({ visible, onClose, insight, loading, T, aya
 
           <ScrollView style={styles.scroll}>
             <View style={[styles.metaRow, { borderBottomColor: T.hairline }]}>
-              <Text style={[styles.meta, { color: T.accent }]}>AYAH {ayahNum}</Text>
+              <Text style={[styles.meta, { color: T.accent }, lang === 'ar' && { letterSpacing: 0, fontSize: 13 }]}>{t('ayah')} {ayahNum}</Text>
             </View>
 
             {loading ? (
@@ -65,10 +65,11 @@ export default function TafsirModal({ visible, onClose, insight, loading, T, aya
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
-  content: { width: '100%', maxHeight: '80%', borderRadius: 30, padding: 24 },
+  // overflow + a shrinking scroll: a long commentary scrolls inside the card.
+  content: { width: '100%', maxHeight: '80%', borderRadius: 30, padding: 24, overflow: 'hidden' },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
   title: { fontSize: 20, fontWeight: '800' },
-  scroll: { flexGrow: 0 },
+  scroll: { flexGrow: 0, flexShrink: 1 },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)', paddingBottom: 10 },
   meta: { fontSize: 10, fontWeight: '700', letterSpacing: 1.5 },
   insight: { fontSize: 16, lineHeight: 26 },

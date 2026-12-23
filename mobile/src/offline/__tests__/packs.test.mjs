@@ -79,3 +79,12 @@ test('the lessons pack keeps the sounds the lessons play', async () => {
   assert.deepEqual(media.sort(), ['https://s/static/audio/kids/ba.mp3', 'https://s/uploads/q.m4a', 'https://cdn/alif.mp3?v=2'].sort());
   assert.deepEqual(audioIn({ a: ['x.txt', { b: 'y.MP3' }] }), ['y.MP3']);
 });
+
+test('runAll stops when asked: what was not run counts as missing', async () => {
+  let stop = false;
+  const ran = [];
+  const jobs = [0, 1, 2, 3, 4].map((i) => async () => { ran.push(i); if (i === 1) stop = true; });
+  const failed = await runAll(jobs, 1, null, () => stop);
+  assert.deepEqual(ran, [0, 1]);
+  assert.equal(failed, 3);
+});

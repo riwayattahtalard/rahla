@@ -2,6 +2,7 @@
 // from (its CC BY licence asks for the credit).
 import React from 'react';
 import { View, Text, StyleSheet, Modal, ScrollView, Linking } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Touchable } from './motion';
 import { FONTS } from '../fonts';
 import { TAJWEED_GROUPS } from '../quran/tajweed';
@@ -9,10 +10,11 @@ import { TAJWEED_GROUPS } from '../quran/tajweed';
 const SOURCE_URL = 'https://github.com/cpfair/quran-tajweed';
 
 export default function TajweedLegend({ visible, onClose, T, t }) {
+  const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Touchable activeOpacity={1} style={styles.overlay} onPress={onClose}>
-        <Touchable activeOpacity={1} onPress={() => {}} style={[styles.sheet, { backgroundColor: T.page }]}>
+        <Touchable activeOpacity={1} onPress={() => {}} style={[styles.sheet, { backgroundColor: T.page, paddingBottom: 40 + insets.bottom }]}>
           <Text style={[styles.title, { color: T.ink }]}>{t('tajweed_legend')}</Text>
           <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 12 }}>
             {TAJWEED_GROUPS.map((g) => (

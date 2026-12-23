@@ -391,7 +391,7 @@ func (a *authService) Refresh(ctx context.Context, refreshToken string) (*domain
 	}
 	presented, next := authutil.HashToken(refreshToken), authutil.HashToken(refresh)
 	expires := time.Now().Add(a.jwtConfig.RefreshExpiry)
-	ok, err := a.repo.RotateSession(ctx, user.ID, sessionID, presented, next, expires)
+	ok, err := a.repo.RotateSession(ctx, user.ID, sessionID, presented, next, expires, service.DeviceName(ctx))
 	if err == nil && !ok {
 		ok, err = a.repo.RotateSessionAgain(ctx, user.ID, sessionID, presented, next, expires, time.Now().Add(-refreshGrace))
 	}

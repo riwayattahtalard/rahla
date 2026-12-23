@@ -13,7 +13,7 @@ import { api } from '../api';
 import { FONTS } from '../fonts';
 import { intlLocale } from '../utils/intl';
 import { packsFor, formatBytes } from '../offline/packs';
-import { readManifest, downloadPack, deletePack, deleteAll, currentJob, onJob } from '../offline/downloads';
+import { readManifest, downloadPack, deletePack, deleteAll, currentJob, onJob, cancelDownload } from '../offline/downloads';
 
 export default function OfflineScreen({ T, navigation }) {
   const { t, lang } = useLanguage();
@@ -29,18 +29,23 @@ export default function OfflineScreen({ T, navigation }) {
   useFocusEffect(reload);
   useEffect(() => onJob((j) => { setJob(j); if (!j) reload(); }), [reload]);
   useEffect(() => { api.getHadithCollections().then((l) => setHasHadiths(l.length > 0)); }, []);
+  // The reciter in use (Alafasy until one is chosen): its name for the recitation packs.
+  const [reciterName, setReciterName] = useState(selectedReciter?.name || '');
+  useEffect(() => {
+    if (selectedReciter?.name) { setReciterName(selectedReciter.name); return; }
+    api.getReciters().then((list) => setReciterName(list.find((r) => r.id === reciterId)?.name || ''));
+  }, [selectedReciter, reciterId]);
 
   const packs = packsFor(Platform.OS).filter((p) => (!p.hiddenWhenEmpty || hasHadiths) && (!p.needsAccount || !isGuest));
   const currentKeys = new Set(packs.map((p) => p.key(ctx)));
   const others = Object.entries(manifest).filter(([key]) => !currentKeys.has(key));
   const total = Object.values(manifest).reduce((n, e) => n + (e.bytes || 0), 0);
-  const reciterName = selectedReciter?.name || '';
   const when = (iso) => new Date(iso).toLocaleDateString(intlLocale(lang), { day: 'numeric', month: 'short' });
 
   const download = async (pack) => {
     try {
       const entry = await downloadPack(pack, ctx);
-      if (entry.failed) Alert.alert(t('offline_partial_title'), t('offline_partial_body', { n: entry.failed }));
+      if (entry.failed && !entry.cancelled) Alert.alert(t('offline_partial_title'), t('offline_partial_body', { n: entry.failed }));
     } catch (e) {
       if (e.message !== 'busy') Alert.alert(t('error'), t('offline_failed'));
     }
@@ -58,7 +63,7 @@ export default function OfflineScreen({ T, navigation }) {
     ]);
   };
 
-  const title = (id) => t(`offline_pack_${id}`, { reciter: reciterName });
+  const title = (id) => t(`offline_pack_${id}`, { reciter: reciterName }).replace(/\s*·\s*$/, '');
 
   return (
     <Page T={T}>
@@ -67,7 +72,7 @@ export default function OfflineScreen({ T, navigation }) {
           <Touchable onPress={() => navigation.goBack()} accessibilityLabel={t('back')} hitSlop={10}>
             <Ionicons name="arrow-back" size={22} color={T.ink} />
           </Touchable>
-          <Text style={[styles.title, { color: T.ink }]}>{t('offline_screen_title')}</Text>
+          <Text style={[styles.title, lang === 'ar' && { fontFamily: FONTS.arabic }, { color: T.ink }]}>{t('offline_screen_title')}</Text>
         </View>
         <Text style={[styles.intro, { color: T.muted }]}>{t('offline_intro')}</Text>
         <Text style={[styles.total, { color: T.accentDeep }]}>{t('offline_total', { size: formatBytes(total) })}</Text>
@@ -91,6 +96,11 @@ export default function OfflineScreen({ T, navigation }) {
                   </Text>
                   {running && <ProgressBar progress={job.progress} color={T.accent} track={T.hairline} height={4} />}
                 </View>
+                {running && (
+                  <Touchable onPress={cancelDownload} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('offline_cancel')}>
+                    <Ionicons name="close-circle-outline" size={24} color={T.muted} />
+                  </Touchable>
+                )}
                 {!running && (
                   <View style={styles.actions}>
                     <Touchable onPress={() => download(pack)} disabled={!!job} hitSlop={8} accessibilityRole="button"

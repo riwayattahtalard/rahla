@@ -14,6 +14,11 @@ const MANIFEST = 'offline-packs';
 // One download at a time, followed by whichever screen is open (it goes on
 // when the screen is left, while the app stays open).
 let job = null; // { key, id, progress }
+let cancelled = false;
+/** Stops the running download after the files in flight; what is done stays (shown incomplete). */
+export function cancelDownload() {
+  if (job) cancelled = true;
+}
 const listeners = new Set();
 const emit = () => listeners.forEach((l) => l(job));
 export const currentJob = () => job;
@@ -48,6 +53,7 @@ async function patiently(fn) {
 export async function downloadPack(pack, ctx) {
   if (job) throw new Error('busy');
   job = { key: pack.key(ctx), id: pack.id, progress: 0 };
+  cancelled = false;
   emit();
   try {
     return await runPack(pack, ctx, (p) => { job = { ...job, progress: p }; emit(); });
@@ -83,12 +89,13 @@ async function runPack(pack, ctx, onProgress) {
       bytes += JSON.stringify(value).length;
     }
   }));
-  let failed = await runAll(bundleJobs, 2, tick);
-  failed += await runAll(plan.paths?.map((p) => () => patiently(async () => { bytes += (await fetchAndKeep(p)).size; })) || [], 2, tick);
-  failed += await runAll(media.map((u) => async () => (await CacheManager.download(u)) !== null), 2, tick);
+  const stopped = () => cancelled;
+  let failed = await runAll(bundleJobs, 2, tick, stopped);
+  failed += await runAll(plan.paths?.map((p) => () => patiently(async () => { bytes += (await fetchAndKeep(p)).size; })) || [], 2, tick, stopped);
+  failed += await runAll(media.map((u) => async () => (await CacheManager.download(u)) !== null), 2, tick, stopped);
   bytes += await CacheManager.sizeOf(media);
 
-  const entry = { id: pack.id, at: new Date().toISOString(), bytes, paths, media, failed };
+  const entry = { id: pack.id, at: new Date().toISOString(), bytes, paths, media, failed, ...(cancelled ? { cancelled: true } : {}) };
   const manifest = await readManifest();
   manifest[pack.key(ctx)] = entry;
   await writeLocal(MANIFEST, manifest);

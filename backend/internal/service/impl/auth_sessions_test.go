@@ -40,10 +40,13 @@ func (f *fakeAuthRepo) GetSession(_ context.Context, id uuid.UUID) (*domain.Sess
 	return nil, apperror.NotFound("session not found")
 }
 
-func (f *fakeAuthRepo) RotateSession(_ context.Context, userID, id uuid.UUID, oldHash, newHash string, expires time.Time) (bool, error) {
+func (f *fakeAuthRepo) RotateSession(_ context.Context, userID, id uuid.UUID, oldHash, newHash string, expires time.Time, deviceName string) (bool, error) {
 	s := f.session(userID, id)
 	if s == nil || s.TokenHash != oldHash {
 		return false, nil
+	}
+	if s.DeviceName == "" {
+		s.DeviceName = deviceName
 	}
 	prev := s.TokenHash
 	s.PreviousHash, s.TokenHash, s.RotatedAt, s.LastUsedAt, s.ExpiresAt = &prev, newHash, time.Now(), time.Now(), expires
@@ -228,5 +231,17 @@ func TestTokensFromBeforeSessionsGetOne(t *testing.T) {
 	}
 	if sessionOf(t, res.RefreshToken) == uuid.Nil || len(repo.sessions) != 1 {
 		t.Fatal("the device now has a session")
+	}
+}
+
+func TestAnUnnamedSessionGetsTheDeviceNameOnRenewal(t *testing.T) {
+	repo, _ := newAuthFixture(t)
+	svc := NewAuthService(repo, testJWT, nil)
+	first := signIn(t, svc, "")
+	if _, err := svc.Refresh(service.WithDeviceName(context.Background(), "Redmi · Android"), first.RefreshToken); err != nil {
+		t.Fatal(err)
+	}
+	if got := repo.sessions[sessionOf(t, first.RefreshToken)].DeviceName; got != "Redmi · Android" {
+		t.Fatalf("device name: %q", got)
 	}
 }

@@ -66,7 +66,7 @@ const refreshSession = () => {
       const renew = (token) => timedFetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: token }),
+        body: JSON.stringify({ refresh_token: token, device_name: deviceName() }),
       });
       let res = await renew(refreshToken);
       if (res.status === 401) {

@@ -1068,4 +1068,5 @@ export default {
   logout_pending: "{n} actions faites hors ligne ne sont pas encore arrivées sur le serveur : vous déconnecter maintenant les perd. Attendez le retour de la connexion pour les garder.",
   offline_pending: "Hors ligne · {n} en attente",
   sync_pending: "Envoi de {n}…",
+  offline_cancel: "Arrêter le téléchargement",
 };

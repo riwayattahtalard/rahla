@@ -39,7 +39,7 @@ export default function HadithsScreen({ T, navigation }) {
           <Touchable onPress={() => navigation.goBack()} accessibilityLabel={t('back')} hitSlop={10}>
             <Ionicons name="arrow-back" size={22} color={T.ink} />
           </Touchable>
-          <Text style={[styles.title, { color: T.ink }]}>{t('hadiths_title')}</Text>
+          <Text style={[styles.title, lang === 'ar' && { fontFamily: FONTS.arabic }, { color: T.ink }]}>{t('hadiths_title')}</Text>
         </View>
 
         <View style={[styles.searchBox, { borderColor: T.hairlineStrong, backgroundColor: T.surface }]}>
