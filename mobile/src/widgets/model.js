@@ -1,6 +1,6 @@
 // What the home-screen widgets show, as plain data (no React, no native code):
 // unit-tested, and shared by the app (to save data) and the widget task handler.
-import { translations } from '../locales.js';
+import { translations } from '../locales/index.js';
 import { computePrayerTimes, nextPrayer } from '../prayer/times.js';
 import { hijriOn } from '../prayer/season.js';
 

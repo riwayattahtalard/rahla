@@ -108,7 +108,7 @@ Versioned SQL in `backend/migrations/NNNN_name.sql`, embedded and applied at sta
   - Session renewal (refresh token on 401) happens in `apiFetch`, transparently.
 - Every screen handles a `null` result (error state) as well as a loading state.
 - Hooks are always called before any early `return` (rules of hooks).
-- Strings go through `t(key, vars)`. Add every key to en, fr and ar in `src/locales.js`.
+- Strings go through `t(key, vars)`. Add every key to `src/locales/en.js`, `fr.js` and `ar.js` (a test checks they match).
 - Animations use the kit in `src/components/motion.js` (Reanimated 4, New Architecture).
 - Audio goes through `expo-audio`: `src/context/AudioContext.js` for recitations (one player, lock-screen controls, `playTrack(url, …, { onFinish })`, speed, seek), `src/audio/player.js` for short clips (`playClip`: words, letters, the kids' voice) and recorders.
 - Effects that must run on mount or on focus with the latest values use `useMount` / `useFocusRefresh` / `useLatest` (`src/utils/hooks.js`) rather than leaving dependencies out.
