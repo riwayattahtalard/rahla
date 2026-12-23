@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Dimensions, I18nManager } from 'react-native';
 import Animated, { useSharedValue, useAnimatedScrollHandler, useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Page } from '../theme';
@@ -306,9 +306,10 @@ export default function HomeScreen({ T, navigation }) {
             >
               <View style={styles.journeyInfo}>
                 <Text style={styles.journeyLabel}>{t('spiritual_journey_caps')}</Text>
-                <View style={styles.streakRow}>
+                {/* Arabic reads the number first, on the right (unless the layout is already RTL). */}
+                <View style={[styles.streakRow, (lang === 'ar') !== I18nManager.isRTL && { flexDirection: 'row-reverse' }]}>
                   <CountUp value={progress?.streak.current || 0} style={styles.journeyStreak} />
-                  <Text style={styles.journeyStreak}> {t('day_streak_caps')}</Text>
+                  <Text style={styles.journeyStreak}>{t('day_streak_caps')}</Text>
                 </View>
                 {progress && (
                   <Text style={styles.journeyGoal}>
@@ -498,7 +499,7 @@ const styles = StyleSheet.create({
   patternDrift: { position: 'absolute', top: -48, left: -48, right: 0, bottom: 0 },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   liveDot: { width: 6, height: 6, borderRadius: 3 },
-  streakRow: { flexDirection: 'row', alignItems: 'baseline' },
+  streakRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
   nowDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: '#fff' },
   headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   dateText: { fontSize: 12, letterSpacing: 1.4, textTransform: 'uppercase', fontWeight: '600' },

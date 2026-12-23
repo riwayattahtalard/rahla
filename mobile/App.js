@@ -11,8 +11,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 // Theme & Screens
 import { THEMES } from './src/theme';
-import { useFonts } from 'expo-font';
-import { FONT_FILES } from './src/fonts';
+import * as Font from 'expo-font';
+import { fontFilesFor } from './src/fonts';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import { useNotificationRouting } from './src/useNotificationRouting';
 import { noteAppOpened } from './src/review';
@@ -397,7 +397,14 @@ function NavigationRoot() {
 export default function App() {
   // Bundled typefaces (Amiri Quran, Amiri, Cormorant). Render nothing but the
   // theme background for the split second they take to load.
-  const [fontsLoaded] = useFonts(FONT_FILES);
+  // The files depend on the saved language (fonts.js fontFilesFor).
+  const [fontsLoaded, setFontsLoaded] = useState(false);
+  useEffect(() => {
+    SecureStore.getItemAsync('userLang').catch(() => null)
+      .then((lang) => Font.loadAsync(fontFilesFor(lang)))
+      .catch(() => {})
+      .finally(() => setFontsLoaded(true));
+  }, []);
   if (!fontsLoaded) return <View style={{ flex: 1, backgroundColor: THEMES.emerald.page }} />;
 
   return (

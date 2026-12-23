@@ -16,7 +16,8 @@ export default function TafsirModal({ visible, onClose, insight, loading, T, aya
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <Animated.View entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.content, { backgroundColor: T.surface }]}>
+        {/* Re-created when the text arrives: the card then takes the text's height (80 % at most). */}
+        <Animated.View key={loading ? 'loading' : 'text'} entering={SlideInDown.springify().damping(20).mass(0.9)} style={[styles.content, { backgroundColor: T.surface }]}>
           <View style={styles.header}>
             <Text style={[styles.title, { color: T.ink }]}>{t('tafsir_title')}</Text>
             <Touchable onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>

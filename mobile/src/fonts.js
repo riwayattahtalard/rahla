@@ -19,6 +19,15 @@ export const FONT_FILES = {
   'Cormorant-SemiBold': CormorantGaramond_600SemiBold,
 };
 
+/**
+ * The files to load for the app language. Cormorant has no Arabic: Android
+ * then draws Arabic titles in a fallback face but measures them with the
+ * italic Latin one, and their first letters are cut off (الفجر read as
+ * لفجر). In Arabic, the italic title face is Amiri. Read at start-up: a
+ * change of language takes effect when the app is opened again.
+ */
+export const fontFilesFor = (lang) => (lang === 'ar' ? { ...FONT_FILES, 'Cormorant-Italic': Amiri_400Regular } : FONT_FILES);
+
 export const FONTS = {
   quran: 'AmiriQuran',
   arabic: 'Amiri',
