@@ -12,6 +12,7 @@ import { fmt } from '../learn/format';
 import { FONTS } from '../fonts';
 import { useAuth } from '../context/AuthContext';
 import { GuestInvite } from '../components/AccountGate';
+import { devLog } from '../utils/devLog';
 
 export default function QuranScreen({ T, navigation }) {
   const { t } = useLanguage();
@@ -37,7 +38,7 @@ export default function QuranScreen({ T, navigation }) {
       const data = await api.getSurahs();
       if (Array.isArray(data)) setSurahs(data);
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
     }
@@ -49,7 +50,7 @@ export default function QuranScreen({ T, navigation }) {
       const data = await api.getJuzList();
       if (Array.isArray(data)) setJuzList(data);
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
     }
@@ -62,7 +63,7 @@ export default function QuranScreen({ T, navigation }) {
       if (Array.isArray(data)) setBookmarks(data);
       if (Array.isArray(noteList)) setNotes(noteList);
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
     }

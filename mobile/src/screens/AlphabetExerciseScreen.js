@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 import { api } from '../api';
 import { evaluatePronunciation } from '../utils/arabicSimilarity';
 import { useLanguage } from '../context/LanguageContext';
+import { devLog } from '../utils/devLog';
 
 // Conditional loading for Expo Go compatibility
 let ExpoSpeechRecognitionModule = null;
@@ -20,7 +21,7 @@ try {
   useSpeechRecognitionEvent = SpeechLib.useSpeechRecognitionEvent;
 } catch (e) {
   // Fallback for Expo Go
-  console.log("Speech recognition native module not found, using mock mode.");
+  devLog("Speech recognition native module not found, using mock mode.");
 }
 
 const isNativeSpeechAvailable = !!ExpoSpeechRecognitionModule;

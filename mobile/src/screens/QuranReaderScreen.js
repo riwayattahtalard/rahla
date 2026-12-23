@@ -30,6 +30,7 @@ import { resolveSurahAudioUrl, reciterOffset, playSegment } from '../learn/audio
 import {
   needsBasmala, ayahKey, activeVerseIndex, activeWordKey, startPositionFor, nextSurahStart, readingPosition,
 } from '../quran/reader';
+import { devLog } from '../utils/devLog';
 
 const BASMALA = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ';
 
@@ -233,7 +234,7 @@ export default function QuranReaderScreen({ T, navigation, route }) {
       const insight = await api.getTafsir(ayah.surah_number || n, ayah.number_in_surah, isRTL ? 'ar' : appLang);
       setTafsirInsight(insight);
     } catch (e) {
-      console.log('Tafsir error:', e);
+      devLog('Tafsir error:', e);
     } finally {
       setTafsirLoading(false);
     }

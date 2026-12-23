@@ -7,6 +7,7 @@ import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { devLog } from '../utils/devLog';
 
 export default function FavoritesScreen({ T, navigation }) {
   const { t } = useLanguage();
@@ -19,7 +20,7 @@ export default function FavoritesScreen({ T, navigation }) {
       const data = await api.getFavorites();
       setItems(data || []);
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
       setRefreshing(false);

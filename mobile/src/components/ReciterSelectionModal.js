@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useAudio } from '../context/AudioContext';
 import { useLanguage } from '../context/LanguageContext';
+import { devLog } from '../utils/devLog';
 
 export default function ReciterSelectionModal({ visible, onClose, T }) {
   const { t } = useLanguage();
@@ -25,7 +26,7 @@ export default function ReciterSelectionModal({ visible, onClose, T }) {
       const data = await api.getReciters();
       setReciters(data);
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
     }

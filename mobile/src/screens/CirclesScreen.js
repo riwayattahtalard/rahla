@@ -7,6 +7,7 @@ import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { devLog } from '../utils/devLog';
 
 export default function CirclesScreen({ T, navigation }) {
   const { t } = useLanguage();
@@ -29,7 +30,7 @@ export default function CirclesScreen({ T, navigation }) {
       const data = await api.getCircles();
       setCircles(data || []);
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
     }

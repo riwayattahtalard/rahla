@@ -17,6 +17,7 @@ import { fmt } from '../learn/format';
 import { FONTS } from '../fonts';
 import { intlLocale } from '../utils/intl';
 import { useMount } from '../utils/hooks';
+import { devLog } from '../utils/devLog';
 
 const { width } = Dimensions.get('window');
 
@@ -45,7 +46,7 @@ export default function JourneyScreen({ T, navigation }) {
       }
 
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
     }
@@ -69,7 +70,7 @@ export default function JourneyScreen({ T, navigation }) {
         await SecureStore.setItemAsync('seen_badges', JSON.stringify(seenIds));
       }
     } catch (err) {
-      console.log("Badge check error:", err);
+      devLog("Badge check error:", err);
     }
   };
 
@@ -79,7 +80,7 @@ export default function JourneyScreen({ T, navigation }) {
     try {
       await api.updatePrivacy(newVal);
     } catch (e) {
-      console.log(e);
+      devLog(e);
       setIsPublic(!newVal); // Rollback
     }
   };

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Animated, Easing, AppState } from 'react-native
 import { useIsFocused } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
+import { devLog } from '../utils/devLog';
 
 export const UmmahPulse = ({ T, t }) => {
   const [stats, setStats] = useState({ dhikr: 0, quran: 0, prayer: 0 });
@@ -50,7 +51,7 @@ export const UmmahPulse = ({ T, t }) => {
       const data = await api.getPulseStats();
       if (data) setStats(prev => ({ ...prev, ...data }));
     } catch (e) {
-      console.log('Pulse fetch error:', e);
+      devLog('Pulse fetch error:', e);
     }
   };
 

@@ -22,6 +22,7 @@ import AnnouncementBanner from '../components/AnnouncementBanner';
 import { intlLocale } from '../utils/intl';
 import { useAuth } from '../context/AuthContext';
 import { useFocusRefresh } from '../utils/hooks';
+import { devLog } from '../utils/devLog';
 
 const { width } = Dimensions.get('window');
 
@@ -161,7 +162,7 @@ export default function HomeScreen({ T, navigation }) {
       updatePrayerWidget(lang);
       updateVerseWidget(api, lang);
     } catch (e) {
-      console.log('Error computing prayer times:', e);
+      devLog('Error computing prayer times:', e);
     } finally {
       setLoading(false);
       if (!isGuest) {

@@ -8,6 +8,7 @@ import { LineChart } from 'react-native-chart-kit';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 import { useLatest } from '../utils/hooks';
+import { devLog } from '../utils/devLog';
 
 const { width } = Dimensions.get('window');
 
@@ -26,7 +27,7 @@ export default function MonthlyRecapScreen({ T, route, navigation }) {
       const res = await api.getMonthlyRecap(month);
       setData(res && !res.error ? res : null);
     } catch (e) {
-      console.log(e);
+      devLog(e);
       setData(null);
     } finally {
       setLoading(false);

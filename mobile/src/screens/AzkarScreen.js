@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { devLog } from '../utils/devLog';
 
 
 const AZKAR_CATS = {
@@ -79,7 +80,7 @@ export default function AzkarScreen({ T, navigation }) {
         ).start();
       }
     } catch (e) {
-      console.log("Fetch Error:", e);
+      devLog("Fetch Error:", e);
     } finally {
       setLoading(false);
     }

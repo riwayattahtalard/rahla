@@ -14,6 +14,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
 import { useLatest, useMount } from '../utils/hooks';
 import { maybeAskForReview } from '../review';
+import { devLog } from '../utils/devLog';
 
 const DHIKR_DATA = {
   morning: [
@@ -79,7 +80,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
     sessionDone.current = true;
     maybeAskForReview(); // a good moment: the adhkar are done
     api.updateProgress(id, 0).catch(() => {});
-    return api.completeAzkar(id).catch((e) => console.log('complete azkar:', e.message));
+    return api.completeAzkar(id).catch((e) => devLog('complete azkar:', e.message));
   };
 
   // Slide the card in from the side we're moving towards.
@@ -220,7 +221,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
       const res = await api.toggleFavorite(id);
       setIsFavorite(res.is_favorite);
     } catch (e) {
-      console.log(e);
+      devLog(e);
     }
   };
 

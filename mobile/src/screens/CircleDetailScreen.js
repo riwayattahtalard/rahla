@@ -10,6 +10,7 @@ import { useLanguage } from '../context/LanguageContext';
 import CircleAssignments from '../components/CircleAssignments';
 import CircleKhatm from '../components/CircleKhatm';
 import ClassProgress from '../components/ClassProgress';
+import { devLog } from '../utils/devLog';
 
 const { width } = Dimensions.get('window');
 
@@ -132,7 +133,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
 
 
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
     }

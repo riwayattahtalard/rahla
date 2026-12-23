@@ -3,6 +3,7 @@ import { BASE_URL, BACKEND_BASE } from './config';
 import { readThrough } from './offline';
 import { offlineStore } from './offlineStore';
 import { deviceTimezone } from './utils/intl';
+import { devLog } from './utils/devLog';
 
 // No request waits forever on a bad network: a call that hasn't answered in
 // REQUEST_TIMEOUT_MS fails like an offline one (uploads get longer).
@@ -152,7 +153,7 @@ const fire = async (method, path, body) => {
   try {
     await request(method, path, body);
   } catch (error) {
-    console.log(`${method} ${path} failed:`, error.message);
+    devLog(`${method} ${path} failed:`, error.message);
   }
 };
 

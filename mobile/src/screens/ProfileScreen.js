@@ -6,6 +6,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { devLog } from '../utils/devLog';
+
 export default function ProfileScreen({ T, navigation }) {
   const { t, lang } = useLanguage();
   const [profile, setProfile] = useState(null);
@@ -23,7 +25,7 @@ export default function ProfileScreen({ T, navigation }) {
       setProfile(p);
       setJourney(j);
     } catch (e) {
-      console.log(e);
+      devLog(e);
     } finally {
       setLoading(false);
     }

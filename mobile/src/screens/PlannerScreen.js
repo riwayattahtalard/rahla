@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '../api';
 import { useFocusEffect } from '@react-navigation/native';
 import { useLanguage } from '../context/LanguageContext';
+import { devLog } from '../utils/devLog';
 
 export default function PlannerScreen({ T, navigation }) {
   const { t } = useLanguage();
@@ -29,7 +30,7 @@ export default function PlannerScreen({ T, navigation }) {
       const data = await api.getHabits();
       setHabits(data || []);
     } catch (e) {
-      console.log('Error fetching habits:', e);
+      devLog('Error fetching habits:', e);
     } finally {
       setLoading(false);
     }
@@ -52,7 +53,7 @@ export default function PlannerScreen({ T, navigation }) {
       setNewHabit({ title: '', goal_value: '1', unit: 'repetitions', frequency: 'daily', color: '#4CAF50', icon: 'checkmark-circle' });
       fetchHabits();
     } catch (e) {
-      console.log('Error adding habit:', e);
+      devLog('Error adding habit:', e);
     }
   };
 
@@ -62,7 +63,7 @@ export default function PlannerScreen({ T, navigation }) {
       // Optimistic update or refetch
       fetchHabits();
     } catch (e) {
-      console.log('Error logging progress:', e);
+      devLog('Error logging progress:', e);
     }
   };
 

@@ -7,6 +7,7 @@ import { api } from '../api';
 import { PieChart } from 'react-native-chart-kit';
 import { useLanguage } from '../context/LanguageContext';
 import { FONTS } from '../fonts';
+import { devLog } from '../utils/devLog';
 
 const { width } = Dimensions.get('window');
 
@@ -24,7 +25,7 @@ export default function AudioStatsScreen({ T, navigation }) {
         const data = await api.getAudioStats();
         if (isMounted) setStats(data);
       } catch (e) {
-        console.log(e);
+        devLog(e);
         if (isMounted) setError(t('stats_failed'));
       } finally {
         if (isMounted) setLoading(false);

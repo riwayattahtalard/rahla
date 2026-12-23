@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { translations } from '../locales';
 import { applyRTL, getRTLPreference } from '../rtl';
+import { devLog } from '../utils/devLog';
 
 export const LanguageContext = createContext();
 
@@ -25,7 +26,7 @@ export const LanguageProvider = ({ children }) => {
         setLang(saved);
       }
     } catch (e) {
-      console.log('Error loading language:', e);
+      devLog('Error loading language:', e);
     }
   };
 

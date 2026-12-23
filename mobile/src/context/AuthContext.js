@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { api, saveTokens, clearTokens, setOnSessionExpired, setGuestMode } from '../api';
 import { clearAccountData } from '../accountData';
 import { googleSignOut } from '../auth/google';
+import { devLog } from '../utils/devLog';
 
 const AuthContext = createContext();
 
@@ -36,7 +37,7 @@ export const AuthProvider = ({ children }) => {
       setIsGuest(asGuest);
       setGuestMode(asGuest);
     } catch (e) {
-      console.log('Auth check error:', e);
+      devLog('Auth check error:', e);
     } finally {
       setLoading(false);
     }

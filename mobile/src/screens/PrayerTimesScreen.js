@@ -26,6 +26,7 @@ import { adhanIsFresh } from '../prayer/sound';
 import { hasDeed, toggleDeed, prayerStreak, lastWeek } from '../prayer/deeds';
 import { getDeeds, saveDeeds } from '../prayer/deedsStore';
 import { getSeasonCalendar, refreshSeasonCalendar } from '../prayer/seasonStore';
+import { devLog } from '../utils/devLog';
 
 const SHEET_MAX = Dimensions.get('window').height * 0.75;
 
@@ -140,7 +141,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
       recompute(where, s);
       setDeeds(await getDeeds());
     } catch (e) {
-      console.log('Error computing prayer times:', e);
+      devLog('Error computing prayer times:', e);
     } finally {
       setLoading(false);
     }
