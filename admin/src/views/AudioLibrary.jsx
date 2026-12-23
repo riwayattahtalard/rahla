@@ -22,11 +22,9 @@ export default function AudioLibrary() {
   const [activeTab, setActiveTab] = useState('assets'); // 'assets' | 'reciters'
   const [assets, setAssets] = useState([]);
   const [reciters, setReciters] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
 
   const fetchData = async () => {
-    setLoading(true);
     try {
       const [aRes, rRes] = await Promise.all([
         api.get('/admin/audio/library'),
@@ -36,8 +34,6 @@ export default function AudioLibrary() {
       setReciters(rRes.data || []);
     } catch (err) {
       console.error('Failed to fetch library data', err);
-    } finally {
-      setLoading(false);
     }
   };
 

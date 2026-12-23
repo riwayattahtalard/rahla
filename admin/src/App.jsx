@@ -12,6 +12,8 @@ import Insights from './views/Insights';
 import Ecosystem from './views/Ecosystem';
 import AudioLibrary from './views/AudioLibrary';
 import Login from './views/Login';
+import api from './api';
+import { session } from './session';
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -19,17 +21,20 @@ export default function App() {
   const [checkingAuth, setCheckingAuth] = useState(true);
 
   useEffect(() => {
-    // Check if token exists on load
-    const token = localStorage.getItem('admin_token');
-    if (token) {
-      setIsAuthenticated(true);
+    // After a reload only the refresh token is left: renew the session
+    // before showing the panel (a refused renewal ends it, see api.js).
+    if (!session.active()) {
+      setCheckingAuth(false);
+      return;
     }
-    setCheckingAuth(false);
+    api.get('/auth/profile')
+      .then(() => setIsAuthenticated(true))
+      .catch(() => {})
+      .finally(() => setCheckingAuth(false));
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('admin_token');
-    localStorage.removeItem('admin_refresh_token');
+    session.clear();
     setIsAuthenticated(false);
   };
 

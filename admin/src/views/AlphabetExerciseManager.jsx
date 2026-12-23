@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { 
   Plus, 
   Trash2, 
@@ -16,22 +16,19 @@ import { FormItem, Input, Select, SubmitButton, StatusMessage } from '../compone
 
 export default function AlphabetExerciseManager({ lesson, onBack }) {
   const [exercises, setExercises] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEx, setEditingEx] = useState(null);
 
-  const fetchExercises = async () => {
+  const fetchExercises = useCallback(async () => {
     try {
       const res = await api.get(`/admin/alphabet/lessons/${lesson.id}/exercises`);
       setExercises(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       console.error("Failed to fetch exercises:", err);
-    } finally {
-      setLoading(false);
     }
-  };
+  }, [lesson.id]);
 
-  useEffect(() => { fetchExercises(); }, [lesson.id]);
+  useEffect(() => { fetchExercises(); }, [fetchExercises]);
 
   const handleDelete = async (id) => {
     if (!confirm('Delete this exercise?')) return;

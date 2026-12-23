@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Mail, Lock, Loader2, ShieldCheck } from 'lucide-react';
 import api from '../api';
+import { session } from '../session';
 import { Input, FormItem, SubmitButton, StatusMessage } from '../components/UI';
 import { motion } from 'framer-motion';
 
@@ -27,8 +28,7 @@ export default function Login({ onLoginSuccess }) {
           setStatus({ type: 'error', message: 'This account does not have admin access.' });
           return;
         }
-        localStorage.setItem('admin_token', access_token);
-        if (refresh_token) localStorage.setItem('admin_refresh_token', refresh_token);
+        session.save({ access_token, refresh_token });
         setStatus({ type: 'success', message: 'Access Granted. Entering Sanctuary...' });
         setTimeout(onLoginSuccess, 1000);
       }

@@ -64,6 +64,8 @@ jobs:
           cache: npm
           cache-dependency-path: admin/package-lock.json
       - run: npm ci
+      - run: npm run lint
+      - run: npm test
       - run: npx vite build
       # The panel's runtime dependencies (build tools are not shipped)
       - run: npm audit --omit=dev --audit-level=high

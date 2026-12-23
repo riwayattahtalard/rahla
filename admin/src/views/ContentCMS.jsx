@@ -50,7 +50,7 @@ export default function ContentCMS() {
       </div>
 
       <div className="glass-card p-8">
-        {mode === 'audio' && <AudioUploadForm categories={categories} preFill={preFill} />}
+        {mode === 'audio' && <AudioUploadForm preFill={preFill} />}
         {mode === 'quran' && <QuranManager onUploadShortcut={(id) => { setPreFill({ type: 'surah', id }); setMode('audio'); }} />}
         {mode === 'azkar' && <AzkarManager categories={categories} onUploadShortcut={(id) => { setPreFill({ type: 'azkar_item', id }); setMode('audio'); }} />}
         {mode === 'languages' && <LanguageManager />}
@@ -62,7 +62,7 @@ export default function ContentCMS() {
 // ... AudioUploadForm, QuranManager, AzkarManager, LanguageManager components follow (Upgraded to use UI components)
 // I will include the core logic and upgrade the JSX
 
-function AudioUploadForm({ categories, preFill }) {
+function AudioUploadForm({ preFill }) {
   const [formData, setFormData] = useState({
     entity_type: preFill?.type || 'surah',
     entity_id: preFill?.id || '',

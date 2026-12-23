@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Plus, Edit2, Trash2, ChevronRight, ChevronLeft, X, Eye, EyeOff, Save, Upload, Image as ImageIcon, Mic, BookOpen } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api, { mediaUrl } from '../api';
@@ -203,11 +203,11 @@ function MediaField({ label, kind, value, onChange }) {
 const linesToList = (text) => text.split('\n').map((l) => l.trim()).filter(Boolean);
 
 function StoryModal({ isOpen, story, nextOrder, onClose, onSuccess }) {
-  const empty = {
+  const empty = useMemo(() => ({
     slug: '', order_index: nextOrder, is_published: true, image_url: '',
     name_ar: '', name_en: '', name_fr: '', epithet_ar: '', epithet_en: '', epithet_fr: '',
     summary_ar: '', summary_en: '', summary_fr: '', lessons_ar: '', lessons_en: '', lessons_fr: '',
-  };
+  }), [nextOrder]);
   const [form, setForm] = useState(empty);
   const [lang, setLang] = useState('ar');
   const [loading, setLoading] = useState(false);
@@ -219,7 +219,7 @@ function StoryModal({ isOpen, story, nextOrder, onClose, onSuccess }) {
       : empty);
     setLang('ar');
     setStatus({ type: '', message: '' });
-  }, [story, isOpen]);
+  }, [story, isOpen, empty]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const dir = LANGS.find((l) => l.code === lang).dir;
@@ -295,19 +295,19 @@ function ChapterManager({ story, onBack }) {
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState({ open: false, chapter: null });
 
-  const fetchChapters = async () => {
+  const fetchChapters = useCallback(async () => {
     try {
       const res = await api.get(`/admin/stories/${story.id}/chapters`);
       setChapters(Array.isArray(res.data) ? res.data : []);
     } finally {
       setLoading(false);
     }
-  };
+  }, [story.id]);
 
   useEffect(() => {
     fetchChapters();
     api.get('/quran/surahs').then((res) => setSurahs(Array.isArray(res.data) ? res.data : [])).catch(() => {});
-  }, [story.id]);
+  }, [fetchChapters]);
 
   const deleteChapter = async (chapter) => {
     if (!confirm(`Delete chapter "${chapter.title_en || chapter.title_ar}"?`)) return;
@@ -401,11 +401,11 @@ function ChapterManager({ story, onBack }) {
 }
 
 function ChapterModal({ isOpen, chapter, story, surahs, nextOrder, onClose, onSuccess }) {
-  const empty = {
+  const empty = useMemo(() => ({
     order_index: nextOrder, surah_number: 0, ayah_start: 1, ayah_end: 1, image_url: '',
     title_ar: '', title_en: '', title_fr: '', body_ar: '', body_en: '', body_fr: '',
     audio_url_ar: '', audio_url_en: '', audio_url_fr: '',
-  };
+  }), [nextOrder]);
   const [form, setForm] = useState(empty);
   const [lang, setLang] = useState('ar');
   const [loading, setLoading] = useState(false);
@@ -415,7 +415,7 @@ function ChapterModal({ isOpen, chapter, story, surahs, nextOrder, onClose, onSu
     setForm(chapter ? { ...empty, ...chapter, surah_number: chapter.surah_number || 0, ayah_start: chapter.ayah_start || 1, ayah_end: chapter.ayah_end || 1 } : empty);
     setLang('ar');
     setStatus({ type: '', message: '' });
-  }, [chapter, isOpen]);
+  }, [chapter, isOpen, empty]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const dir = LANGS.find((l) => l.code === lang).dir;

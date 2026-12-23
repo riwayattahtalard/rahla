@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Plus, Edit2, Trash2, ChevronRight, ChevronLeft, X, Mic, Eye, EyeOff, GraduationCap, Save, Users, Activity, Target, Clock, AlertTriangle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import api from '../api';
@@ -195,7 +195,7 @@ function Modal({ title, onClose, children }) {
 }
 
 function CourseModal({ isOpen, course, nextOrder, onClose, onSuccess }) {
-  const empty = { title: '', title_ar: '', description: '', level: 'beginner', order_index: nextOrder, is_published: true };
+  const empty = useMemo(() => ({ title: '', title_ar: '', description: '', level: 'beginner', order_index: nextOrder, is_published: true }), [nextOrder]);
   const [form, setForm] = useState(empty);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState({ type: '', message: '' });
@@ -203,7 +203,7 @@ function CourseModal({ isOpen, course, nextOrder, onClose, onSuccess }) {
   useEffect(() => {
     setForm(course ? { ...empty, ...course } : empty);
     setStatus({ type: '', message: '' });
-  }, [course, isOpen]);
+  }, [course, isOpen, empty]);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -265,19 +265,19 @@ function LessonManager({ course, onBack }) {
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState({ open: false, lesson: null });
 
-  const fetchLessons = async () => {
+  const fetchLessons = useCallback(async () => {
     try {
       const res = await api.get(`/admin/learn/courses/${course.id}/lessons`);
       setLessons(Array.isArray(res.data) ? res.data : []);
     } finally {
       setLoading(false);
     }
-  };
+  }, [course.id]);
 
   useEffect(() => {
     fetchLessons();
     api.get('/quran/surahs').then(res => setSurahs(Array.isArray(res.data) ? res.data : [])).catch(() => {});
-  }, [course.id]);
+  }, [fetchLessons]);
 
   const deleteLesson = async (lesson) => {
     if (!confirm(`Delete lesson "${lesson.title}"?`)) return;
@@ -358,7 +358,7 @@ function LessonManager({ course, onBack }) {
 }
 
 function LessonModal({ isOpen, lesson, course, surahs, nextOrder, onClose, onSuccess }) {
-  const empty = { title: '', surah_number: 1, ayah_start: 1, ayah_end: 1, order_index: nextOrder, pass_score: 80 };
+  const empty = useMemo(() => ({ title: '', surah_number: 1, ayah_start: 1, ayah_end: 1, order_index: nextOrder, pass_score: 80 }), [nextOrder]);
   const [form, setForm] = useState(empty);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState({ type: '', message: '' });
@@ -366,7 +366,7 @@ function LessonModal({ isOpen, lesson, course, surahs, nextOrder, onClose, onSuc
   useEffect(() => {
     setForm(lesson ? { ...lesson, pass_score: Math.round(lesson.pass_score * 100) } : empty);
     setStatus({ type: '', message: '' });
-  }, [lesson, isOpen]);
+  }, [lesson, isOpen, empty]);
 
   const surah = surahs.find(s => s.number === Number(form.surah_number));
   const maxAyah = surah?.ayahs_count || 286;

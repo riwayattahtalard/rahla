@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { session } from './session';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
 // Uploaded files are served next to the API (/static, /uploads), not under /api.
@@ -11,7 +12,7 @@ const api = axios.create({
 
 // Add a request interceptor to include the JWT token
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('admin_token');
+  const token = session.accessToken();
   if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -20,17 +21,16 @@ api.interceptors.request.use((config) => {
   return Promise.reject(error);
 });
 
-// Access tokens last an hour: on a 401, renew the session once with the
-// refresh token and replay the request. When that is refused the session is
+// Access tokens last an hour and are kept in memory: after a reload, or on a
+// 401, renew the session once with the refresh token and replay the request. When that is refused the session is
 // over (expired, revoked, or no longer an admin): back to the login screen.
 let refreshing = null;
 const renew = () => {
   if (!refreshing) {
-    const refreshToken = localStorage.getItem('admin_refresh_token');
+    const refreshToken = session.refreshToken();
     refreshing = (refreshToken
       ? axios.post(`${BASE_URL}/auth/refresh`, { refresh_token: refreshToken }).then((res) => {
-          localStorage.setItem('admin_token', res.data.access_token);
-          localStorage.setItem('admin_refresh_token', res.data.refresh_token);
+          session.save(res.data);
           return res.data.access_token;
         })
       : Promise.reject(new Error('no refresh token'))
@@ -40,8 +40,7 @@ const renew = () => {
 };
 
 const endSession = () => {
-  localStorage.removeItem('admin_token');
-  localStorage.removeItem('admin_refresh_token');
+  session.clear();
   window.location.reload();
 };
 
@@ -53,7 +52,7 @@ api.interceptors.response.use(undefined, async (error) => {
     endSession();
     return Promise.reject(error);
   }
-  if (response?.status !== 401 || isAuthCall || config._retried || !localStorage.getItem('admin_token')) {
+  if (response?.status !== 401 || isAuthCall || config._retried || !session.active()) {
     return Promise.reject(error);
   }
   try {
