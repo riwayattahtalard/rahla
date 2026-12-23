@@ -1064,4 +1064,8 @@ export default {
   offline_pack_hadiths: "Hadiths",
   offline_pack_hadiths_desc: "Every published collection.",
   offline_banner: "Offline · what is on this phone",
+  learn_saved_offline: "Saved on this phone. Your XP and reviews are counted as soon as the server is back.",
+  logout_pending: "{n} actions done offline haven't reached the server yet: signing out now loses them. Wait for the connection to come back to keep them.",
+  offline_pending: "Offline · {n} waiting",
+  sync_pending: "Sending {n}…",
 };

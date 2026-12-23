@@ -223,12 +223,13 @@ func (s *learnService) recordPractice(userID string, sess domain.LearnSession, s
 		} else if sess.CourseID != nil {
 			entityID = "course-" + strconv.Itoa(*sess.CourseID)
 		}
-		meta := map[string]interface{}{"mode": sess.Mode, "passed": passed, "ayahs": len(sess.Ayahs), "perfect": perfect, "score": score}
+		meta := map[string]interface{}{"mode": sess.Mode, "passed": passed, "ayahs": len(sess.Ayahs), "perfect": perfect, "score": score,
+			domain.MetaOccurredAt: sess.OccurredAt}
 		if err := s.activity.RecordEvent(userID, domain.EventLearnSession, "lesson", entityID, meta); err != nil {
 			logger.Warn().Err(err).Msg("learn: session event failed")
 		}
 		for surah := range surahs {
-			meta := map[string]interface{}{"source": "learn", "mode": sess.Mode, "score": score}
+			meta := map[string]interface{}{"source": "learn", "mode": sess.Mode, "score": score, domain.MetaOccurredAt: sess.OccurredAt}
 			if err := s.activity.RecordEvent(userID, "view_content", "surah", strconv.Itoa(surah), meta); err != nil {
 				logger.Warn().Err(err).Msg("learn: activity log failed")
 			}

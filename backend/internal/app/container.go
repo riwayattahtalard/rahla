@@ -23,8 +23,10 @@ type Container struct {
 	Ping func(ctx context.Context) error
 
 	// Needed by middleware (admin check) and the public crash endpoint.
-	AuthRepo  domain.AuthRepository
-	CrashRepo domain.CrashRepository
+	AuthRepo domain.AuthRepository
+	// Replays of the app's outbox (Idempotency-Key).
+	Idempotency domain.IdempotencyRepository
+	CrashRepo   domain.CrashRepository
 
 	Auth          service.AuthService
 	Azkar         service.AzkarService
@@ -64,7 +66,8 @@ func NewContainer(db *sqlx.DB, cfg Config) *Container {
 	goalRepo := postgres.NewGoalRepository(db)
 
 	// Services, in dependency order
-	c := &Container{JWT: jwt, Ping: db.PingContext, AuthRepo: authRepo, CrashRepo: postgres.NewCrashRepository(db)}
+	c := &Container{JWT: jwt, Ping: db.PingContext, AuthRepo: authRepo, CrashRepo: postgres.NewCrashRepository(db),
+		Idempotency: postgres.NewIdempotencyRepository(db)}
 	var authOpts []impl.AuthOption
 	if google := googleauth.New(cfg.GoogleClientIDs, googleauth.GoogleCertsURL); google != nil {
 		authOpts = append(authOpts, impl.WithGoogleSignIn(google))

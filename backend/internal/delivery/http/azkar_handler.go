@@ -57,7 +57,7 @@ func (h *AzkarHandler) CompleteAzkar(c *fiber.Ctx) error {
 	if len(body.CategoryID) > 100 {
 		return apperror.BadRequest("invalid category_id")
 	}
-	streak, err := h.service.CompleteAzkar(userID, body.CategoryID)
+	streak, err := h.service.CompleteAzkar(userID, body.CategoryID, occurredAt(c))
 	if err != nil {
 		return err
 	}

@@ -206,3 +206,28 @@ func TestSettingsValidation(t *testing.T) {
 		t.Fatalf("settings: %+v %v", sum, err)
 	}
 }
+
+// The outbox sends what was done offline later: it counts on its own day,
+// and the days keep the streak going.
+func TestOfflineActionsCountOnTheirDay(t *testing.T) {
+	repo := newFakeProgress()
+	wednesday := time.Date(2026, 9, 30, 9, 0, 0, 0, time.UTC)
+	svc := progressAt(repo, wednesday)
+	at := func(day int) map[string]interface{} {
+		return map[string]interface{}{"mode": "memory", "passed": true, "ayahs": 4,
+			domain.MetaOccurredAt: time.Date(2026, 9, day, 20, 0, 0, 0, time.UTC).Format(time.RFC3339)}
+	}
+	for _, day := range []int{28, 29} { // Monday and Tuesday, sent on Wednesday
+		_ = svc.AwardForEvent("u", "learn_session", "lesson", at(day))
+	}
+	if repo.xp["2026-09-28"] == nil || repo.xp["2026-09-29"] == nil || repo.xp["2026-09-30"] != nil {
+		t.Fatalf("XP on Monday and Tuesday, none on Wednesday: %v", repo.xp)
+	}
+	if repo.p.CurrentStreak != 2 {
+		t.Fatalf("two days in a row: streak 2, got %d", repo.p.CurrentStreak)
+	}
+	_ = svc.AwardForEvent("u", "learn_session", "lesson", at(28)) // arrives again, out of order
+	if repo.p.CurrentStreak != 2 {
+		t.Fatalf("an older day never breaks the streak: %d", repo.p.CurrentStreak)
+	}
+}

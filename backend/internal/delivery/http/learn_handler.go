@@ -150,6 +150,7 @@ func (h *LearnHandler) SubmitSession(c *fiber.Ctx) error {
 	if err := c.BodyParser(&sess); err != nil {
 		return apperror.BadRequest("invalid request body")
 	}
+	sess.OccurredAt = occurredAt(c)
 	res, err := h.service.SubmitSession(userID, sess)
 	if err != nil {
 		return err

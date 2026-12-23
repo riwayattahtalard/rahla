@@ -84,9 +84,11 @@ import AccountGate from './src/components/AccountGate';
 import { linking } from './src/navigation/deepLinks';
 import { RAIL, WEB_COLUMN, isWeb, useWideWeb } from './src/web/layout';
 import { CacheManager } from './src/utils/CacheManager';
+import { startSync } from './src/offline/sync';
 
 // What is downloaded for offline use, known before the first sound plays.
 CacheManager.init();
+startSync();
 
 // Installed at module load so even startup errors are reported.
 initCrashReporting();

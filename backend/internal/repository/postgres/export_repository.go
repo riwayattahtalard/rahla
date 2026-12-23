@@ -23,6 +23,8 @@ var exportQueries = map[string]string{
 	"profile": `SELECT id, email, email_verified_at, full_name, avatar_url, provider, city, country, journey_public, created_at, updated_at
 		FROM users WHERE id = $1`,
 	"activity": `SELECT * FROM user_activity_logs WHERE user_id = $1 ORDER BY created_at`,
+	// Replay keys of the app's outbox (which request, when), kept 14 days.
+	"replayed_requests": `SELECT key, path, created_at FROM idempotency_keys WHERE user_id = $1 ORDER BY created_at`,
 	// Signed-in devices, without the token hashes.
 	"devices": `SELECT device_name, created_at, last_used_at, expires_at, revoked_at
 		FROM auth_sessions WHERE user_id = $1 ORDER BY created_at`,

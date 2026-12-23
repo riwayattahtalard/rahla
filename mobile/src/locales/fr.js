@@ -1064,4 +1064,8 @@ export default {
   offline_pack_hadiths: "Hadiths",
   offline_pack_hadiths_desc: "Tous les recueils publiés.",
   offline_banner: "Hors ligne · ce qui est sur ce téléphone",
+  learn_saved_offline: "Enregistré sur ce téléphone. Vos XP et révisions seront comptés dès le retour du serveur.",
+  logout_pending: "{n} actions faites hors ligne ne sont pas encore arrivées sur le serveur : vous déconnecter maintenant les perd. Attendez le retour de la connexion pour les garder.",
+  offline_pending: "Hors ligne · {n} en attente",
+  sync_pending: "Envoi de {n}…",
 };

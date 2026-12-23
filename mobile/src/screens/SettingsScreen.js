@@ -12,7 +12,7 @@ import Animated, { SlideInDown } from 'react-native-reanimated';
 import { Touchable, Reveal } from '../components/motion';
 import { Page } from '../theme';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '../api';
+import { api, pendingCount } from '../api';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { useLanguage } from '../context/LanguageContext';
@@ -81,9 +81,11 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
   };
 
   const handleLogout = async () => {
+    // Done offline and not sent yet: signing out would lose it.
+    const waiting = await pendingCount();
     Alert.alert(
       t('logout'),
-      t('logout_confirm'),
+      waiting > 0 ? `${t('logout_confirm')}\n\n${t('logout_pending', { n: waiting })}` : t('logout_confirm'),
       [
         { text: t('cancel'), style: "cancel" },
         { 

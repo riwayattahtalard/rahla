@@ -429,7 +429,8 @@ export default function QuranReaderScreen({ T, navigation, route }) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     try {
       const res = await api.toggleBookmark('ayah', key);
-      setBookmarks((set) => flip(set, !!res?.is_bookmarked));
+      // Queued offline: what the screen shows is what will be sent.
+      if (!res?.queued) setBookmarks((set) => flip(set, !!res?.is_bookmarked));
     } catch (e) {
       setBookmarks((set) => flip(set, wasOn));
       Alert.alert(t('error'), t('bookmark_failed'));

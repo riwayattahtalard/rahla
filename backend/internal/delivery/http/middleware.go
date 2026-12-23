@@ -180,3 +180,15 @@ func GetUserID(c *fiber.Ctx) (string, error) {
 	}
 	return id, nil
 }
+
+// occurredAt: when the user did what this request reports. The app's outbox
+// sends actions made offline later, dated by X-Occurred-At (RFC 3339);
+// clamped to the last two weeks. Now when absent.
+func occurredAt(c *fiber.Ctx) time.Time {
+	now := time.Now()
+	t, err := time.Parse(time.RFC3339, c.Get("X-Occurred-At"))
+	if err != nil {
+		return now
+	}
+	return domain.ClampOccurredAt(t, now)
+}

@@ -2,6 +2,7 @@ package http
 
 import (
 	"github.com/SafraouOussema/quarn-backend/internal/common/apperror"
+	"github.com/SafraouOussema/quarn-backend/internal/domain"
 	"github.com/SafraouOussema/quarn-backend/internal/service"
 	"github.com/gofiber/fiber/v2"
 )
@@ -50,6 +51,10 @@ func (h *AnalyticsHandler) LogEvent(c *fiber.Ctx) error {
 		return apperror.BadRequest("invalid request body")
 	}
 
+	if payload.Metadata == nil {
+		payload.Metadata = map[string]interface{}{}
+	}
+	payload.Metadata[domain.MetaOccurredAt] = occurredAt(c)
 	err := h.service.RecordClientEvent(userID, payload.EventType, payload.EntityType, payload.EntityID, payload.Metadata)
 	if err != nil {
 		return err

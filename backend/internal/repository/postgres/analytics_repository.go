@@ -24,10 +24,14 @@ const inMonth = `created_at >= to_date($2, 'YYYY-MM') AND created_at < to_date($
 
 func (r *analyticsRepository) LogActivity(activity *domain.UserActivity) error {
 	query := `
-		INSERT INTO user_activity_logs (user_id, event_type, entity_type, entity_id, metadata)
-		VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO user_activity_logs (user_id, event_type, entity_type, entity_id, metadata, created_at)
+		VALUES ($1, $2, $3, $4, $5, COALESCE($6, now()))
 	`
-	_, err := r.db.Exec(query, activity.UserID, activity.EventType, activity.EntityType, activity.EntityID, activity.Metadata)
+	var at *time.Time
+	if !activity.CreatedAt.IsZero() {
+		at = &activity.CreatedAt
+	}
+	_, err := r.db.Exec(query, activity.UserID, activity.EventType, activity.EntityType, activity.EntityID, activity.Metadata, at)
 	return err
 }
 

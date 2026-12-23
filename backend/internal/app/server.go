@@ -169,7 +169,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewSeasonHandler(public, c.Season)
 
 	// Authenticated users
-	protected := api.Group("/", apphttp.JWTMiddleware(secret), perUserPerMinute(180))
+	protected := api.Group("/", apphttp.JWTMiddleware(secret), perUserPerMinute(180), apphttp.Idempotency(c.Idempotency))
 	apphttp.NewAzkarHandler(protected, c.Azkar)
 	apphttp.NewQuranHandler(protected, c.Quran)
 	apphttp.NewAlphabetHandler(protected, c.Alphabet)

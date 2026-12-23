@@ -5,7 +5,9 @@ import { offlineStore } from './offlineStore';
 import { deviceTimezone } from './utils/intl';
 import { devLog } from './utils/devLog';
 import { deviceName } from './utils/deviceName';
-import { noteServer } from './offline/status';
+import { noteServer, isOffline } from './offline/status';
+import { createOutbox, verdictFor, isUnreachable, newRequestId } from './offline/outbox';
+import { readLocal, writeLocal } from './localStore';
 
 // No request waits forever on a bad network: a call that hasn't answered in
 // REQUEST_TIMEOUT_MS fails like an offline one (uploads get longer).
@@ -134,9 +136,9 @@ let tzSynced = false;
 //   send(method, path, body)  writes; throws an Error carrying the server message.
 //   fire(method, path, body)  background writes (progress, analytics); never throws.
 
-const request = async (method, path, body) => {
+const request = async (method, path, body, extraHeaders) => {
   const isForm = body instanceof FormData;
-  const headers = await getHeaders();
+  const headers = { ...(await getHeaders()), ...extraHeaders };
   if (isForm) delete headers['Content-Type']; // fetch sets the multipart boundary itself
   const response = await apiFetch(`${BASE_URL}${path}`, {
     method,
@@ -190,6 +192,109 @@ export async function fetchAndKeep(path) {
   return { data, size: JSON.stringify(data ?? null).length };
 }
 
+// ── Outbox ───────────────────────────────────────────────────────────────────
+// What the user does while our server can't be reached is kept on the phone
+// (offline/outbox.js) and sent in order when it answers again, once each
+// (Idempotency-Key) and dated when it was done (X-Occurred-At). One queue
+// per account: another account signing in on the phone never sends it.
+
+/** The signed-in account's id, read from the access token; null for none. */
+async function currentUserId() {
+  const token = await SecureStore.getItemAsync('userToken').catch(() => null);
+  try {
+    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(globalThis.atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), '='))).user_id || null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+const sendQueued = async (item) => {
+  try {
+    await request(item.method, item.path, item.body ?? undefined, { 'Idempotency-Key': item.id, 'X-Occurred-At': item.at });
+    return 'done';
+  } catch (e) {
+    const verdict = verdictFor(e.status);
+    if (verdict === 'drop') devLog(`outbox: ${item.method} ${item.path} refused (${e.status}), dropped`);
+    return verdict;
+  }
+};
+
+let box = null;
+let boxUser = null;
+const boxListeners = new Set();
+let unsubscribeBox = null;
+async function outbox() {
+  const uid = await currentUserId();
+  if (!uid) return null;
+  if (uid !== boxUser) {
+    boxUser = uid;
+    box = createOutbox({
+      store: { load: () => readLocal(`outbox-${uid}`, []), save: (items) => writeLocal(`outbox-${uid}`, items) },
+      send: sendQueued,
+    });
+    unsubscribeBox?.();
+    unsubscribeBox = box.onChange((n) => boxListeners.forEach((l) => l(n)));
+    await box.load();
+    boxListeners.forEach((l) => l(box.size()));
+  }
+  return box;
+}
+
+/** Asks /health whether our server answers (the offline banner follows). */
+export async function checkServer() {
+  await reach(`${BACKEND_BASE}/health`, {}).catch(() => {});
+}
+
+/** Sends what is waiting (on reconnection, when the app comes back…). Resolves to what is left. */
+export async function flushOutbox() {
+  const b = await outbox();
+  return b ? b.flush() : 0;
+}
+/** How many actions wait to be sent. */
+export async function pendingCount() {
+  const b = await outbox();
+  return b ? b.size() : 0;
+}
+/** listener(n) whenever the number of waiting actions changes. */
+export function onPendingChange(listener) {
+  boxListeners.add(listener);
+  return () => boxListeners.delete(listener);
+}
+/** Signing out: this account's queue is dropped from the phone. */
+export async function clearOutbox() {
+  const b = await outbox();
+  await b?.clear();
+}
+
+/**
+ * A personal write (practice, bookmarks, notes…): sent at once when the
+ * server answers, queued otherwise — and queued anyway while older actions
+ * wait, to keep their order. Resolves to the server's answer, or to
+ * { ...whenQueued, queued: true }.
+ */
+async function queueable(method, path, body, whenQueued = {}, coalesce) {
+  const b = await outbox();
+  if (!b) return request(method, path, body); // no account: nothing to keep
+  if (b.size() > 0 || isOffline()) {
+    await b.add({ method, path, body, coalesce });
+    b.flush().catch(() => {});
+    return { ...whenQueued, queued: true };
+  }
+  const id = newRequestId();
+  try {
+    return await request(method, path, body, { 'Idempotency-Key': id });
+  } catch (e) {
+    if (!isUnreachable(e)) throw e;
+    await b.add({ id, method, path, body, coalesce }); // it may have arrived: the id keeps it single
+    return { ...whenQueued, queued: true };
+  }
+}
+
+// Background writes: queued like the others, never throw.
+const quietly = (method, path, body, coalesce) =>
+  queueable(method, path, body, {}, coalesce).catch((e) => devLog(`${method} ${path} failed:`, e.message));
+
 export const api = {
   // ── Azkar ──
   getAzkar: async () => {
@@ -199,12 +304,13 @@ export const api = {
   // Closes a session of adhkar; the server records it for goals, badges and circles.
   completeAzkar: async (categoryId) => {
     if (guest) return; // no account: nothing to count
-    await send('POST', '/azkar/complete', { category_id: categoryId ? String(categoryId) : '' });
+    await queueable('POST', '/azkar/complete', { category_id: categoryId ? String(categoryId) : '' });
   },
-  toggleFavorite: (azkarId) => send('POST', '/azkar/favorite', { azkar_id: azkarId }),
+  // Queued offline: { queued: true } (the screen keeps what it shows).
+  toggleFavorite: (azkarId) => queueable('POST', '/azkar/favorite', { azkar_id: azkarId }),
   getFavorites: () => get('/azkar/favorites', []),
   updateProgress: async (azkarId, index) => {
-    if (!guest) await fire('POST', '/azkar/progress', { azkar_id: azkarId, index });
+    if (!guest) await quietly('POST', '/azkar/progress', { azkar_id: azkarId, index }, `azkar-progress:${azkarId}`);
   },
 
   // ── Stories of the prophets (public, kept offline) ──
@@ -225,11 +331,11 @@ export const api = {
   getAyahs: (number, lang = 'en', reciterId = 1) => get(`/quran/surahs/${number}?lang=${lang}&reciter_id=${reciterId}`, []),
   getJuzList: () => get('/quran/juz', []),
   getJuzContent: (number, lang = 'en', reciterId = 1) => get(`/quran/juz/${number}?lang=${lang}&reciter_id=${reciterId}`, []),
-  toggleBookmark: (type, id) => send('POST', '/quran/bookmark', { type, id }),
+  toggleBookmark: (type, id) => queueable('POST', '/quran/bookmark', { type, id }),
   getBookmarks: async () => (guest ? [] : get('/quran/bookmarks', [])),
   // Personal notes on verses; an empty note deletes it.
   getNotes: async () => (guest ? [] : get('/quran/notes', [])),
-  setNote: (surah, ayah, note) => send('PUT', `/quran/notes/${surah}/${ayah}`, { note }),
+  setNote: (surah, ayah, note) => queueable('PUT', `/quran/notes/${surah}/${ayah}`, { note }, {}, `note:${surah}:${ayah}`),
   getQuranProgress: async () => (guest
     ? JSON.parse((await SecureStore.getItemAsync(GUEST_PROGRESS).catch(() => null)) || 'null')
     : get('/quran/progress')),
@@ -237,13 +343,13 @@ export const api = {
     const body = { surah_number: surahNum, ayah_number: ayahNum, juz_number: juzNum, audio_position: Math.round(audioPos) };
     return guest
       ? SecureStore.setItemAsync(GUEST_PROGRESS, JSON.stringify(body)).catch(() => {})
-      : fire('POST', '/quran/progress', body);
+      : quietly('POST', '/quran/progress', body, 'quran-progress');
   },
   /** After signing in from guest mode: the account takes over the reading position. */
   adoptGuestProgress: async () => {
     const saved = JSON.parse((await SecureStore.getItemAsync(GUEST_PROGRESS).catch(() => null)) || 'null');
     if (!saved) return;
-    await fire('POST', '/quran/progress', saved);
+    await quietly('POST', '/quran/progress', saved, 'quran-progress');
     await SecureStore.deleteItemAsync(GUEST_PROGRESS).catch(() => {});
   },
 
@@ -293,7 +399,7 @@ export const api = {
   // ── Analytics ── (failures must never block the user)
   logEvent: async (eventType, entityType, entityID, metadata = {}) => {
     if (guest) return; // no account, no activity history
-    await fire('POST', '/analytics/log', { event_type: eventType, entity_type: entityType, entity_id: entityID, metadata });
+    await quietly('POST', '/analytics/log', { event_type: eventType, entity_type: entityType, entity_id: entityID, metadata });
   },
   getUserJourney: () => get('/analytics/journey'),
   getPublicJourney: (userID) => get(`/analytics/journey/${userID}`),
@@ -303,7 +409,7 @@ export const api = {
 
   // ── Goals ──
   getGoals: () => get('/goals', []),
-  setGoal: (type, target, freq) => fire('POST', '/goals', { goal_type: type, target_value: target, frequency: freq }),
+  setGoal: (type, target, freq) => quietly('POST', '/goals', { goal_type: type, target_value: target, frequency: freq }),
 
   // lang: the translation searched and shown for verses.
   globalSearch: (query, lang = 'en') => get(`/search?q=${encodeURIComponent(query)}&lang=${lang}`, []),
@@ -339,7 +445,7 @@ export const api = {
   // ── Transcendence ── (the Ummah pulse is fed by the server from recorded activity)
   getHabits: () => get('/transcendence/habits', []),
   addHabit: (habit) => send('POST', '/transcendence/habits', habit),
-  logHabit: (habitId, value = 1) => fire('POST', '/transcendence/habits/log', { habit_id: habitId, value }),
+  logHabit: (habitId, value = 1) => quietly('POST', '/transcendence/habits/log', { habit_id: habitId, value }),
   getTafsir: async (surah, ayah, lang = 'en') => {
     const one = await get(`/transcendence/tafsir/${surah}/${ayah}?lang=${lang}`);
     if (one) return one;
@@ -354,7 +460,7 @@ export const api = {
   getAlphabetLessons: () => get('/alphabet/lessons', []),
   getAlphabetExercises: (lessonId) => get(`/alphabet/lessons/${lessonId}/exercises`, []),
   submitAlphabetAttempt: (exerciseId, isCorrect, timeSpentMs, score = 0) =>
-    fire('POST', `/alphabet/exercises/${exerciseId}/attempt`, { is_correct: isCorrect, score, time_spent_ms: timeSpentMs }),
+    quietly('POST', `/alphabet/exercises/${exerciseId}/attempt`, { is_correct: isCorrect, score, time_spent_ms: timeSpentMs }),
 
   // ── Server speech recognition (self-hosted Quran ASR) ───────────
   getRecitationStatus: () => get('/recitation/status'),
@@ -397,7 +503,9 @@ export const api = {
   getKhatm: () => get('/khatm'),
   // startDate: 'YYYY-MM-DD' to begin later (the 1st of Ramadan), else today.
   startKhatm: (days, startDate) => sendOrError('POST', '/khatm', startDate ? { days, start_date: startDate } : { days }),
-  markKhatmDay: (day, done = true) => sendOrError(done ? 'POST' : 'DELETE', `/khatm/days/${day}`),
+  // Queued offline: { queued: true } (the screen ticks the day itself).
+  markKhatmDay: (day, done = true) =>
+    queueable(done ? 'POST' : 'DELETE', `/khatm/days/${day}`).then((d) => d ?? { ok: true }, (e) => ({ error: e.message })),
   abandonKhatm: () => sendOrError('DELETE', '/khatm'),
 
   // ── Quran learning ──────────────────────────────────────────────
@@ -405,7 +513,9 @@ export const api = {
   getLearnLessons: (courseId) => get(`/learn/courses/${courseId}/lessons`, []),
   getReviewQueue: (limit = 20) => get(`/learn/review?limit=${limit}`),
   // session: { lesson_id?, mode, ayahs: [{ surah_number, ayah_number, score, word_results, transcript }] }
-  submitLearnSession: (session) => sendOrError('POST', '/learn/sessions', session),
+  // Queued offline: { queued: true } (the screen scores it on the phone).
+  submitLearnSession: (session) =>
+    queueable('POST', '/learn/sessions', session).then((d) => d ?? { ok: true }, (e) => ({ error: e.message })),
 
   // ── Kids mode (Noorani Qaida) ── the signed-in user is the parent
   // Country / city lists for the location pickers (our own API, public).
@@ -417,7 +527,9 @@ export const api = {
   updateKid: (id, name, avatar) => send('PUT', `/kids/${id}`, { name, avatar }),
   deleteKid: (id) => send('DELETE', `/kids/${id}`),
   getKidProgress: (id) => get(`/kids/${id}/progress`, []),
-  completeKidLesson: (id, lessonKey, mistakes) => send('POST', `/kids/${id}/lessons/${lessonKey}`, { mistakes }),
+  // Queued offline: the stars are those the server gives (domain.StarsFor).
+  completeKidLesson: (id, lessonKey, mistakes) =>
+    queueable('POST', `/kids/${id}/lessons/${lessonKey}`, { mistakes }, { progress: { stars: mistakes <= 0 ? 3 : mistakes <= 2 ? 2 : 1 } }),
 
   // ── The Path (gamification) ──
   getLearnPath: () => get('/learn/path'),

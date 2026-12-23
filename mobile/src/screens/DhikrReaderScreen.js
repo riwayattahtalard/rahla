@@ -219,7 +219,7 @@ export default function DhikrReaderScreen({ T, navigation, route }) {
     if (isGuest) { askForAccount(t, leaveGuest); return; }
     try {
       const res = await api.toggleFavorite(id);
-      setIsFavorite(res.is_favorite);
+      setIsFavorite((on) => (res.queued ? !on : res.is_favorite)); // queued offline: flipped here
     } catch (e) {
       devLog(e);
     }

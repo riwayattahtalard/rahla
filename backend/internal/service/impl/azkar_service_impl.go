@@ -51,12 +51,13 @@ func (u *azkarService) GetAzkar(userID string) ([]domain.AzkarCategory, *domain.
 // CompleteAzkar closes a session of adhkar: it moves the daily streak and records the
 // "complete_azkar" activity that dhikr goals, badges, circle goals and the pulse count.
 // (Clients used to log "complete_adhkar" themselves, which nothing counted.)
-func (u *azkarService) CompleteAzkar(userID, categoryID string) (*domain.UserStreak, error) {
-	streak, err := u.repo.UpdateProgress(userID, time.Now())
+func (u *azkarService) CompleteAzkar(userID, categoryID string, at time.Time) (*domain.UserStreak, error) {
+	at = domain.ClampOccurredAt(at, time.Now())
+	streak, err := u.repo.UpdateProgress(userID, at)
 	if err != nil {
 		return nil, err
 	}
-	if err := u.activity.RecordEvent(userID, "complete_azkar", "azkar", categoryID, nil); err != nil {
+	if err := u.activity.RecordEvent(userID, "complete_azkar", "azkar", categoryID, map[string]interface{}{domain.MetaOccurredAt: at}); err != nil {
 		return nil, err
 	}
 	return streak, nil

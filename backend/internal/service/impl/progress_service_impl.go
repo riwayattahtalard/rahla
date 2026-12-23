@@ -28,12 +28,13 @@ func (s *progressService) AwardForEvent(userID, eventType, entityType string, me
 	if xp == 0 && len(counters) == 0 {
 		return nil
 	}
-	return s.award(userID, source, xp, counters)
+	// Counted on the day it was done: an action sent later by the outbox too.
+	return s.award(userID, source, xp, counters, domain.OccurredAt(meta, s.now()))
 }
 
-func (s *progressService) award(userID, source string, xp int, counters map[string]int) error {
+func (s *progressService) award(userID, source string, xp int, counters map[string]int, at time.Time) error {
 	_, err := s.repo.Award(userID, func(p *domain.UserProgress, read domain.DayXPReader) (domain.AwardPlan, error) {
-		today := domain.LocalDay(s.now(), p.Timezone)
+		today := domain.LocalDay(at, p.Timezone)
 		plan := domain.AwardPlan{Day: today, Source: source, Counters: counters}
 
 		if limit, capped := domain.XPDailyCaps[source]; capped && xp > 0 {
@@ -220,7 +221,7 @@ func (s *progressService) ClaimQuest(userID, key string) (*domain.ProgressSummar
 		return nil, err
 	}
 	if fresh {
-		if err := s.award(userID, domain.XPSourceQuest, quest.RewardXP, nil); err != nil {
+		if err := s.award(userID, domain.XPSourceQuest, quest.RewardXP, nil, s.now()); err != nil {
 			return nil, err
 		}
 	}

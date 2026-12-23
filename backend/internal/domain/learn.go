@@ -81,6 +81,9 @@ type LearnSession struct {
 	CourseID *int          `json:"course_id"` // the section, for a challenge
 	Mode     string        `json:"mode"`
 	Ayahs    []AyahAttempt `json:"ayahs"`
+	// When it was practised (X-Occurred-At, set by the handler): the outbox
+	// may send it days later.
+	OccurredAt time.Time `json:"-"`
 }
 
 type LearnSessionResult struct {

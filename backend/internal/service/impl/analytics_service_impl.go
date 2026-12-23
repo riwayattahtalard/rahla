@@ -46,12 +46,19 @@ var pulseTypeForEvent = map[string]string{
 // Ummah Pulse). Consequences are best effort: they are logged, not returned,
 // so a failing badge check never loses the user's activity.
 func (u *analyticsService) RecordEvent(userID, eventType, entityType, entityID string, metadata map[string]interface{}) error {
-	metaJSON, err := json.Marshal(metadata)
+	at := domain.OccurredAt(metadata, time.Now())
+	stored := make(map[string]interface{}, len(metadata))
+	for k, v := range metadata {
+		if k != domain.MetaOccurredAt { // kept as the log's date, not in its metadata
+			stored[k] = v
+		}
+	}
+	metaJSON, err := json.Marshal(stored)
 	if err != nil {
 		metaJSON = []byte("{}")
 	}
 	if err := u.repo.LogActivity(&domain.UserActivity{
-		UserID: userID, EventType: eventType, EntityType: entityType, EntityID: entityID, Metadata: metaJSON,
+		UserID: userID, EventType: eventType, EntityType: entityType, EntityID: entityID, Metadata: metaJSON, CreatedAt: at,
 	}); err != nil {
 		return err
 	}

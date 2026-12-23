@@ -20,6 +20,7 @@ import { syncReviewReminder } from '../../learn/reminders';
 import { FONTS } from '../../fonts';
 import { useLatest, useMount } from '../../utils/hooks';
 import { maybeAskForReview } from '../../review';
+import { offlineSessionResult } from '../../learn/offlineResult';
 
 const MAX_RECORDING_MS = 90000;
 
@@ -272,6 +273,12 @@ export default function RecitationScreen({ T, navigation, route }) {
     try {
       const res = await api.submitLearnSession(payload);
       if (!res || res.error) throw new Error(res?.error);
+      if (res.queued) {
+        // Saved on the phone: scored here, XP and reviews once it is sent.
+        setSummary(offlineSessionResult(payload, lesson));
+        setEarned({ queued: true });
+        return;
+      }
       setSummary(res);
       const before = progressBefore.current;
       api.getProgress().then((after) => {
@@ -603,6 +610,9 @@ function SessionSummary({ T, t, summary, mode, lesson, earned, hasNextStep, onNe
           </Animated.Text>
         )}
 
+        {earned?.queued && (
+          <Text style={[styles.queuedNote, { color: T.muted }]}>{t('learn_saved_offline')}</Text>
+        )}
         {earned?.xp > 0 && (
           <Animated.View entering={ZoomIn.delay(450).springify()} style={styles.earnedRow}>
             <View style={[styles.earnedChip, { backgroundColor: '#FFF1D6' }]}>
@@ -699,6 +709,7 @@ const styles = StyleSheet.create({
   reviewRow: { flexDirection: 'row', justifyContent: 'space-between' },
   reviewRef: { fontSize: 14, fontWeight: '700' },
   reviewDue: { fontSize: 13 },
+  queuedNote: { fontSize: 13, lineHeight: 18, textAlign: 'center', marginTop: 14 },
   earnedRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 16 },
   earnedChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
   earnedText: { fontSize: 14, fontWeight: '900' },
