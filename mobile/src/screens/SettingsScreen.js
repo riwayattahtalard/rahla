@@ -23,6 +23,7 @@ import { useAudio } from '../context/AudioContext';
 import { downloadQuranText } from '../offlineDownload';
 import { useMount } from '../utils/hooks';
 import { downloadJSON } from '../web/download';
+import { appVersion } from '../utils/appVersion';
 
 export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, setIsAuthed }) {
   const { lang, changeLanguage, t } = useLanguage();
@@ -497,7 +498,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
 
         <View style={styles.footer}>
           <Text style={[styles.footerAr, { color: T.accentDeep }]}>اللّٰهم تقبّل منّا</Text>
-          <Text style={[styles.footerEn, { color: T.muted }]}>Rahla · v1.0</Text>
+          <Text style={[styles.footerEn, { color: T.muted }]}>Rahla · v{appVersion()}</Text>
         </View>
       </ScrollView>
 

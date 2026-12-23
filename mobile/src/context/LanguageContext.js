@@ -4,7 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { translations } from '../locales';
 import { applyRTL, getRTLPreference } from '../rtl';
 
-const LanguageContext = createContext();
+export const LanguageContext = createContext();
 
 export const LanguageProvider = ({ children }) => {
   const [lang, setLang] = useState('en');

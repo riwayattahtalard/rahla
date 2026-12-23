@@ -1,12 +1,12 @@
 // Self-hosted crash reporting: errors go to our own API (/telemetry/crash),
 // grouped server-side and listed in the admin panel. No third-party service.
 import { Platform } from 'react-native';
-import Constants from 'expo-constants';
+import { appVersion as installedVersion } from './utils/appVersion';
 import * as SecureStore from 'expo-secure-store';
 import { BASE_URL } from './config';
 
 const PENDING_KEY = 'pendingCrash';
-const appVersion = Constants.expoConfig?.version || 'unknown';
+const appVersion = installedVersion();
 
 async function send(report) {
   const token = await SecureStore.getItemAsync('userToken').catch(() => null);

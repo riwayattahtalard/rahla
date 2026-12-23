@@ -1,10 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { reportError } from '../crash';
+import { LanguageContext } from '../context/LanguageContext';
+import { translations } from '../locales';
 
 // Catches rendering errors: reports them and shows a calm fallback with a
 // retry instead of a blank screen.
 export default class ErrorBoundary extends React.Component {
+  static contextType = LanguageContext;
   state = { error: null };
 
   static getDerivedStateFromError(error) {
@@ -17,13 +20,16 @@ export default class ErrorBoundary extends React.Component {
 
   render() {
     if (!this.state.error) return this.props.children;
+    // The context's t() may be what broke: read the strings directly.
+    const strings = translations[this.context?.lang] || translations.en;
+    const t = (key) => strings[key] || translations.en[key];
     return (
       <View style={styles.wrap}>
         <Text style={styles.ar}>سُبْحَانَ اللَّهِ</Text>
-        <Text style={styles.title}>Something went wrong · Un problème est survenu</Text>
-        <Text style={styles.body}>The error was reported. Please try again. · L’erreur a été signalée, réessayez.</Text>
-        <Pressable onPress={() => this.setState({ error: null })} style={styles.btn}>
-          <Text style={styles.btnText}>Try again · Réessayer</Text>
+        <Text style={styles.title}>{t('crash_title')}</Text>
+        <Text style={styles.body}>{t('crash_body')}</Text>
+        <Pressable onPress={() => this.setState({ error: null })} style={styles.btn} accessibilityRole="button">
+          <Text style={styles.btnText}>{t('crash_retry')}</Text>
         </Pressable>
       </View>
     );
