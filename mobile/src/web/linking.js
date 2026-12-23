@@ -1,5 +1,6 @@
 // Web build: one URL per screen, so the browser's back/forward buttons work and
-// a page can be reloaded or bookmarked. Not used on Android and iOS.
+// a page can be reloaded or bookmarked. The phone uses the same paths for its
+// links (src/navigation/deepLinks.js).
 import { getStateFromPath as defaultGetStateFromPath } from '@react-navigation/native';
 
 // Params that arrive as text in a URL but are numbers in the app.

@@ -759,7 +759,7 @@ export default {
   member_options: "Options pour {name}",
   day_streak_n: "Série de {n} jours",
   last_goal: "Dernier : {goal}",
-  circle_share_message: "Rejoins mon cercle « {name} » sur Rahla — رحلة. Code d'invitation : {code}",
+  circle_share_message: "Rejoins mon cercle « {name} » sur Rahla — رحلة. Code d'invitation : {code}\n{link}",
   blocked_users: "Utilisateurs bloqués",
   blocked_users_empty: "Vous n'avez bloqué personne.",
   unblock: "Débloquer",

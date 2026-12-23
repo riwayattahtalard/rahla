@@ -138,6 +138,7 @@ func NewServer(cfg Config, c *Container) *fiber.App {
 	})
 
 	registerRoutes(app.Group("/api"), cfg, c)
+	serveAssetLinks(app, cfg.AndroidCertFingerprints)
 	// Last: the web app answers only what no route above did.
 	if cfg.WebDir != "" {
 		serveWebApp(app, cfg.WebDir)

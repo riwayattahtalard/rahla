@@ -759,7 +759,7 @@ export default {
   member_options: "خيارات {name}",
   day_streak_n: "سلسلة {n} أيام",
   last_goal: "الأخير: {goal}",
-  circle_share_message: "انضم إلى حلقتي «{name}» على رحلة. رمز الدعوة: {code}",
+  circle_share_message: "انضم إلى حلقتي «{name}» على رحلة. رمز الدعوة: {code}\n{link}",
   blocked_users: "المستخدمون المحظورون",
   blocked_users_empty: "لم تحظر أحدًا.",
   unblock: "إلغاء الحظر",

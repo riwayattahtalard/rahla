@@ -15,7 +15,7 @@
 // Set EXPO_PUBLIC_BACKEND_URL per environment (mobile/.env for local runs, or the
 // `env` block of a profile in eas.json for builds). Expo inlines it at build time,
 // so changing the tunnel/domain no longer requires editing code.
-// The fallback is the Raspberry Pi, published over HTTPS by Tailscale Funnel.
-const DEFAULT_BACKEND = 'https://rahlaapp.tail015a17.ts.net';
+// The fallback is the Raspberry Pi (src/defaultBackend.js).
+import { DEFAULT_BACKEND } from './defaultBackend';
 export const BACKEND_BASE = (process.env.EXPO_PUBLIC_BACKEND_URL || DEFAULT_BACKEND).replace(/\/+$/, '');
 export const BASE_URL = `${BACKEND_BASE}/api`;

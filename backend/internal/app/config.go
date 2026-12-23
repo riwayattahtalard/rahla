@@ -31,6 +31,11 @@ type Config struct {
 	// the web client ID the app signs in with, plus the iOS one later).
 	// Empty: Google sign-in is off.
 	GoogleClientIDs []string
+
+	// SHA-256 fingerprints of the Android signing keys (comma-separated):
+	// links to this server then open in the installed app. Empty: they open
+	// the web version.
+	AndroidCertFingerprints []string
 }
 
 func env(key, fallback string) string {
@@ -55,6 +60,8 @@ func LoadConfig() (Config, error) {
 		MailtrapSenderEmail: os.Getenv("MAILTRAP_SENDER_EMAIL"),
 		MailtrapSenderName:  os.Getenv("MAILTRAP_SENDER_NAME"),
 		GoogleClientIDs:     strings.Split(os.Getenv("GOOGLE_CLIENT_IDS"), ","),
+
+		AndroidCertFingerprints: strings.Split(os.Getenv("ANDROID_CERT_SHA256"), ","),
 	}
 	if cfg.JWTSecret == "" {
 		return cfg, errors.New("JWT_SECRET is not set")

@@ -9,7 +9,7 @@ import { api } from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import { devLog } from '../utils/devLog';
 
-export default function CirclesScreen({ T, navigation }) {
+export default function CirclesScreen({ T, navigation, route }) {
   const { t } = useLanguage();
   const [circles, setCircles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -23,6 +23,15 @@ export default function CirclesScreen({ T, navigation }) {
   useEffect(() => {
     fetchCircles();
   }, []);
+
+  // Opened from an invite link (…/circles?join=ABC123): the join form, filled in.
+  const joinFromLink = route?.params?.join;
+  useEffect(() => {
+    if (!joinFromLink) return;
+    setInviteCode(String(joinFromLink).trim().toUpperCase());
+    setModalType('join');
+    setModalVisible(true);
+  }, [joinFromLink]);
 
   const fetchCircles = async () => {
     setLoading(true);

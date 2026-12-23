@@ -759,7 +759,7 @@ export default {
   member_options: "Options for {name}",
   day_streak_n: "{n}-day streak",
   last_goal: "Last: {goal}",
-  circle_share_message: "Join my circle \"{name}\" on Rahla — رحلة. Invite code: {code}",
+  circle_share_message: "Join my circle \"{name}\" on Rahla — رحلة. Invite code: {code}\n{link}",
   blocked_users: "Blocked users",
   blocked_users_empty: "You haven't blocked anyone.",
   unblock: "Unblock",

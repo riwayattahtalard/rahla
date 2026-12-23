@@ -76,7 +76,7 @@ import { LanguageProvider, useLanguage } from './src/context/LanguageContext';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import AudioPlayerBar from './src/components/AudioPlayerBar'; // sets RTL behaviour before the first render
 import AccountGate from './src/components/AccountGate';
-import { webLinking } from './src/web/linking';
+import { linking } from './src/navigation/deepLinks';
 import { RAIL, WEB_COLUMN, isWeb, useWideWeb } from './src/web/layout';
 
 // Installed at module load so even startup errors are reported.
@@ -336,7 +336,7 @@ function NavigationRoot() {
 
   return (
     <NavigationContainer ref={navigationRef} key={isAuthed || isGuest ? 'main' : `auth-${authStart}`}
-      linking={isWeb ? webLinking : undefined} documentTitle={DOCUMENT_TITLE} theme={navTheme(T)}>
+      linking={linking} documentTitle={DOCUMENT_TITLE} theme={navTheme(T)}>
       <Stack.Navigator screenOptions={stackOptions(T, { animation: 'fade' })} initialRouteName={isAuthed || isGuest ? 'MainApp' : authStart}>
         {!isAuthed && !isGuest ? (
           <>

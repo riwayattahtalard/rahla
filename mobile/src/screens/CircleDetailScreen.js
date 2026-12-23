@@ -11,6 +11,7 @@ import CircleAssignments from '../components/CircleAssignments';
 import CircleKhatm from '../components/CircleKhatm';
 import ClassProgress from '../components/ClassProgress';
 import { devLog } from '../utils/devLog';
+import { circleInviteLink } from '../navigation/deepLinks';
 
 const { width } = Dimensions.get('window');
 
@@ -143,7 +144,7 @@ export default function CircleDetailScreen({ T, route, navigation }) {
   const onShare = async () => {
     try {
       await Share.share({
-        message: t('circle_share_message', { name: data.circle.name, code: data.circle.invite_code }),
+        message: t('circle_share_message', { name: data.circle.name, code: data.circle.invite_code, link: circleInviteLink(data.circle.invite_code) }),
       });
     } catch (error) {
       Alert.alert(error.message);
