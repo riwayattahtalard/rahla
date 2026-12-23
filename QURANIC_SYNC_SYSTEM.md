@@ -43,7 +43,7 @@ docker-compose exec backend node sync_ayah_timings.js
 
 ### To Update Precision Audio:
 ```bash
-docker-compose exec backend node sync_audio.js
+docker-compose exec backend node scripts/sync_audio.js
 ```
 
 ### To Rebuild Backend Domain:

@@ -1,19 +1,12 @@
 const axios = require('axios');
-const { Client } = require('pg');
+const { dbClient } = require('./db');
 
 const DATA_URL = "https://raw.githubusercontent.com/risan/quran-json/main/dist/quran_en.json";
-const DB_CONFIG = {
-  user: 'quarn_user',
-  host: process.env.DB_HOST || 'localhost',
-  database: 'quarn_db',
-  password: 'quarn_pass',
-  port: 5432,
-};
 
 async function seed() {
   console.log("--- STARTING FULL QURAN SEED (NODE VERSION) ---");
   
-  const client = new Client(DB_CONFIG);
+  const client = dbClient();
   try {
     await client.connect();
     console.log("Connected to PostgreSQL successfully.");

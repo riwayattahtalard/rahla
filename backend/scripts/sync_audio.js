@@ -1,17 +1,10 @@
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
-const { Client } = require('pg');
+const { dbClient } = require('./db');
 
-const BASE_STORAGE_PATH = path.join(__dirname, 'static', 'audio');
+const BASE_STORAGE_PATH = path.join(__dirname, '..', 'static', 'audio');
 const CDN_BASE_URL = "https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/";
-const DB_CONFIG = {
-  user: 'quarn_user',
-  host: process.env.DB_HOST || 'localhost',
-  database: 'quarn_db',
-  password: 'quarn_pass',
-  port: 5432,
-};
 
 async function downloadFile(url, dest) {
   const response = await axios({
@@ -35,7 +28,7 @@ async function sync() {
     fs.mkdirSync(BASE_STORAGE_PATH, { recursive: true });
   }
 
-  const client = new Client(DB_CONFIG);
+  const client = dbClient();
   try {
     await client.connect();
     console.log("Connected to DB.");

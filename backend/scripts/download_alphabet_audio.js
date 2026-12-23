@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const https = require('https');
 
-const AUDIO_DIR = path.join(__dirname, 'static', 'audio', 'alphabet');
+const AUDIO_DIR = path.join(__dirname, '..', 'static', 'audio', 'alphabet');
 
 if (!fs.existsSync(AUDIO_DIR)) {
   fs.mkdirSync(AUDIO_DIR, { recursive: true });

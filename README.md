@@ -9,7 +9,7 @@ Rahla is a premium spiritual companion app designed with a focus on high-perform
 The project follows **Clean Architecture** principles to ensure the code is testable, decoupled, and horizontally scalable.
 
 > Layers, conventions and quality gates for contributors: see [ARCHITECTURE.md](ARCHITECTURE.md).
-> Running it in production (HTTPS, backups, store builds): see [DEPLOYMENT.md](DEPLOYMENT.md).
+> Running it in production (HTTPS, backups, store builds): see [PI_DEPLOYMENT_GUIDE.md](PI_DEPLOYMENT_GUIDE.md) (a VPS + Docker alternative is in [docs/deploy-vps-docker.md](docs/deploy-vps-docker.md)).
 > Older notes (April 2026 status, session logs, the Raspberry Pi plan) are kept in [docs/history/](docs/history/).
 
 ### Backend (Go)

@@ -9,7 +9,7 @@ ce qu’il faut faire et où mettre le résultat. État au 2026-10-08, section R
 | # | Quoi | Où le mettre | Pourquoi c'est bloquant |
 |---|---|---|---|
 | 1 | **Acheter un domaine** (ex. `rahla.app`) | DNS → `api.`, `admin.` et la racine vers le serveur | l'app de production refuse ngrok et les IP locales |
-| 2 | **Louer le serveur et déployer** | suivre `DEPLOYMENT.md` (kit dans `deploy/`) | pas de serveur = pas d'app |
+| 2 | **Serveur de production** : le Pi tourne (`PI_DEPLOYMENT_GUIDE.md`) ; il reste à le passer sur le domaine et à sortir l'audio vers un stockage avec CDN | `PI_DEPLOYMENT_GUIDE.md` | l'adresse `ts.net` et l'audio servi par le Pi ne tiendront pas la charge du Ramadan |
 | 3 | **E-mail de contact public** (ex. `contact@<domaine>`) | `PRIVACY_CONTACT` dans `mobile/src/screens/PrivacyScreen.js`, puis `node landing/tools/sync-privacy.mjs` | exigé par Google pour la politique de confidentialité |
 | 4 | **Mailtrap** : compte, domaine d'envoi vérifié (enregistrements DNS donnés par Mailtrap), jeton API d'envoi | `deploy/.env` : `MAILTRAP_TOKEN`, `MAILTRAP_SENDER_EMAIL` (ex. `no-reply@<domaine>`), `MAILTRAP_SENDER_NAME=Rahla` | sans eux, personne ne reçoit le code de confirmation ni celui de réinitialisation du mot de passe (vérifié : en local, Mailtrap répond 401) |
 | 5 | **Compte Expo** : `npx eas-cli login` puis `npx eas-cli init` dans `mobile/` | `extra.eas.projectId` écrit dans `app.json` (à committer) | les builds de production passent par EAS |

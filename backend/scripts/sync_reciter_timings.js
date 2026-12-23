@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { Client } = require('pg');
+const { dbClient } = require('./db');
 
 // Mapping: Our DB Reciter ID -> Quran.com Reciter ID
 const RECITER_MAP = {
@@ -9,12 +9,9 @@ const RECITER_MAP = {
   4: 3  // Abdur-Rahman as-Sudais
 };
 
-const DB_CONFIG = {
-  connectionString: process.env.DB_URL || "postgres://quarn_user:quarn_pass@localhost:5432/quarn_db"
-};
 
 async function syncTimings() {
-  const client = new Client(DB_CONFIG);
+  const client = dbClient();
   await client.connect();
   console.log('Connected to DB');
 

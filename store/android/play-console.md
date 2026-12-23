@@ -14,7 +14,7 @@ change (nouvelle permission, nouveau service tiers), mettre à jour ce fichier,
 | Compte développeur Google Play (25 $, une fois) | à créer — compte **personnel** : test fermé obligatoire (12 testeurs, 14 jours) avant la production |
 | Package | `app.rahla` (définitif après le premier envoi) |
 | Domaine | à acheter (ex. `rahla.app`) → `api.`, `admin.` et racine (landing) |
-| Serveur de production | kit prêt dans `deploy/` (voir DEPLOYMENT.md) |
+| Serveur de production | Raspberry Pi 5, voir `PI_DEPLOYMENT_GUIDE.md` |
 | E-mail de contact public | à définir (ex. `contact@<domaine>`) → `PRIVACY_CONTACT` dans PrivacyScreen.js puis resynchroniser |
 | Compte Expo | `npx eas-cli login` (une fois, interactif) |
 

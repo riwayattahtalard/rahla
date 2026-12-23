@@ -1,5 +1,5 @@
 # Production stack: PostgreSQL, the API, HTTPS (Caddy + Let's Encrypt),
-# the admin panel and daily database backups. See DEPLOYMENT.md.
+# the admin panel and daily database backups. See docs/deploy-vps-docker.md.
 #
 #   cd deploy && cp .env.example .env   # then fill it in
 #   docker compose -f docker-compose.prod.yml up -d --build

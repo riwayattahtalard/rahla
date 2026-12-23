@@ -448,7 +448,7 @@ func (h *AdminHandler) SyncTranslations(c *fiber.Ctx) error {
 func runSyncScript(lang string) error {
 	// Import is safe: lang is a whitelisted constant, not raw user input
 	// #nosec G204 -- lang validated against allowlist before reaching here
-	cmd := execCommand("node", "sync_translations.js", lang)
+	cmd := execCommand("node", "scripts/sync_translations.js", lang)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("exit error: %w, output: %s", err, string(out))

@@ -1,8 +1,5 @@
-const { Client } = require('pg');
+const { dbClient } = require('./db');
 
-const DB_CONFIG = {
-  connectionString: process.env.DB_URL || "postgres://quarn_user:quarn_pass@localhost:5432/quarn_db?sslmode=disable"
-};
 
 const RECITERS = [
   {
@@ -36,7 +33,7 @@ const RECITERS = [
 ];
 
 async function finalize() {
-  const client = new Client(DB_CONFIG);
+  const client = dbClient();
   await client.connect();
   console.log('Connected to DB');
 

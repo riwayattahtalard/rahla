@@ -1,18 +1,11 @@
 const axios = require('axios');
-const { Client } = require('pg');
+const { dbClient } = require('./db');
 
-const DB_CONFIG = {
-  user: 'quarn_user',
-  host: process.env.DB_HOST || 'localhost',
-  database: 'quarn_db',
-  password: 'quarn_pass',
-  port: 5432,
-};
 
 async function sync() {
   console.log("--- STARTING AYAH TIMINGS SYNC ---");
   
-  const client = new Client(DB_CONFIG);
+  const client = dbClient();
   try {
     await client.connect();
     console.log("Connected to DB.");

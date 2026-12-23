@@ -5,4 +5,4 @@ node_modules
 
 dist
 vendor
-legacy-sql
+scripts/legacy-sql

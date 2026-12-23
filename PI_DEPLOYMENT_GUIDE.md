@@ -1,6 +1,6 @@
 # Déploiement du backend Rahla sur Raspberry Pi 5
 
-Ce guide décrit l'installation réelle du backend sur le Pi 5, sans Docker : Go, PostgreSQL et un service systemd. Il inclut les pièges rencontrés pendant l'installation (octobre–novembre 2026).
+Ce guide décrit l'installation réelle du backend sur le Pi 5, sans Docker : Go, PostgreSQL et un service systemd. C'est **le** guide de production. Pour un VPS avec Docker et Caddy, le kit `deploy/` et son guide [docs/deploy-vps-docker.md](docs/deploy-vps-docker.md) restent disponibles ; ils ne sont pas utilisés aujourd'hui. Il inclut les pièges rencontrés pendant l'installation (octobre–novembre 2026).
 
 ## État actuel (6 novembre 2026, réinstallation complète)
 
@@ -109,9 +109,14 @@ PORT=8080
 ALLOWED_ORIGINS=http://localhost:3000
 PROXY_HEADER=X-Forwarded-For      # nécessaire derrière Tailscale Funnel (section 9)
 # MAILTRAP_TOKEN=...              # facultatif : sans lui, aucun e-mail n'est envoyé
+# ANDROID_CERT_SHA256=AA:BB:...   # facultatif : voir ci-dessous
 ```
 
 Sans `JWT_SECRET`, le backend refuse de démarrer.
+
+`ANDROID_CERT_SHA256` : les empreintes SHA-256 des clés de signature Android, séparées par des virgules (celle d'EAS, `npx eas-cli credentials`, et celle de Google Play, *Play Console → Intégrité de l'application → Signature de l'application*). Le backend publie alors `/.well-known/assetlinks.json`, et Android ouvre les liens vers le serveur (invitation à un cercle, sourate, récit) directement dans l'app. Sans elle, ces liens ouvrent la version web. Vérifier avec `curl https://<serveur>/.well-known/assetlinks.json`.
+
+Les scripts d'import de données (`backend/scripts/*.js`) lisent le même `DB_URL` : `cd backend && node scripts/sync_translations.js fr`.
 
 ## 7. Compiler et lancer comme service
 

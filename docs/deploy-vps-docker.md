@@ -1,4 +1,8 @@
-# Deploying Quarn to production
+# Deploying Quarn on a VPS with Docker (alternative)
+
+> Not the current production setup: the API runs natively on a Raspberry Pi 5,
+> see [PI_DEPLOYMENT_GUIDE.md](../PI_DEPLOYMENT_GUIDE.md). This kit (`deploy/`) is
+> kept for a move to a VPS.
 
 For whoever runs the server. Target: one Linux machine (a VPS, or the Raspberry Pi later) with Docker. Everything lives in `deploy/`.
 

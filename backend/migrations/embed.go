@@ -3,7 +3,7 @@
 // migrations, applied in name order (0000_..., 0001_...) by database.Migrate,
 // each exactly once, tracked in the schema_migrations table.
 //
-// The older one-off seeds and fixes (now in backend/legacy-sql/) were
+// The older one-off seeds and fixes (now in backend/scripts/legacy-sql/) were
 // applied by hand in the past; they are not all safe to re-run and are not
 // part of this sequence.
 package migrations

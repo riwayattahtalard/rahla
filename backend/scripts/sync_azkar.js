@@ -1,19 +1,12 @@
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
-const { Client } = require('pg');
+const { dbClient } = require('./db');
 
-const BASE_STORAGE_PATH = path.join(__dirname, 'static', 'audio', 'azkar');
+const BASE_STORAGE_PATH = path.join(__dirname, '..', 'static', 'audio', 'azkar');
 const INDEX_URL_EN = "https://www.hisnmuslim.com/api/en/husn_en.json";
 const INDEX_URL_AR = "https://www.hisnmuslim.com/api/ar/husn_ar.json";
 
-const DB_CONFIG = {
-  user: 'quarn_user',
-  host: process.env.DB_HOST || '127.0.0.1',
-  database: 'quarn_db',
-  password: 'quarn_pass',
-  port: 5432,
-};
 
 async function downloadFile(url, dest) {
   if (!url || !url.startsWith('http')) return;
@@ -42,7 +35,7 @@ async function sync() {
     fs.mkdirSync(BASE_STORAGE_PATH, { recursive: true });
   }
 
-  const client = new Client(DB_CONFIG);
+  const client = dbClient();
   try {
     await client.connect();
     console.log("Connected to DB.");

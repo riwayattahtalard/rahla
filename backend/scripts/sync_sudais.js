@@ -1,19 +1,12 @@
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
-const { Client } = require('pg');
+const { dbClient } = require('./db');
 
-const DB_CONFIG = {
-  user: 'quarn_user',
-  host: process.env.DB_HOST || 'localhost',
-  database: 'quarn_db',
-  password: 'quarn_pass',
-  port: 5432,
-};
 
 const RECITER_ID = 4; // Sudais in our DB
 const API_RECITER_ID = 3; // Sudais in Quran.com API
-const STORAGE_DIR = path.join(__dirname, 'static', 'audio', 'as-sudais');
+const STORAGE_DIR = path.join(__dirname, '..', 'static', 'audio', 'as-sudais');
 const CDN_BASE_URL = "https://download.quranicaudio.com/qdc/abdurrahmaan_as_sudais/murattal/";
 
 async function downloadFile(url, dest) {
@@ -30,7 +23,7 @@ async function downloadFile(url, dest) {
 async function sync() {
   console.log(`--- STARTING SUDAIS DOWNLOAD & PRECISION SYNC ---`);
   
-  const client = new Client(DB_CONFIG);
+  const client = dbClient();
   try {
     await client.connect();
     console.log("Connected to DB.");

@@ -1,5 +1,5 @@
 const axios = require('axios');
-const { Client } = require('pg');
+const { dbClient } = require('./db');
 
 // Quran.com returns footnote markers (<sup foot_note=…>1</sup>) and some
 // markup: the app shows plain text, so drop the markers and strip the tags.
@@ -9,15 +9,6 @@ const cleanTranslation = (text) => text
   .replace(/<[^>]+>/g, '')
   .replace(/\s{2,}/g, ' ')
   .trim();
-
-// Prefer the same DB_URL the Go backend uses; fall back to the local docker defaults.
-const DB_CONFIG = process.env.DB_URL ? { connectionString: process.env.DB_URL } : {
-  user: 'quarn_user',
-  host: process.env.DB_HOST || 'db',
-  database: 'quarn_db',
-  password: 'quarn_pass',
-  port: 5432,
-};
 
 // Quran.com Translation IDs
 const TRANSLATION_MAP = {
@@ -35,7 +26,7 @@ async function syncTranslations(langCode) {
 
   console.log(`--- SYNCING TRANSLATIONS: ${langCode.toUpperCase()} (Resource ${resourceId}) ---`);
   
-  const client = new Client(DB_CONFIG);
+  const client = dbClient();
   try {
     await client.connect();
     console.log("Connected to DB.");
