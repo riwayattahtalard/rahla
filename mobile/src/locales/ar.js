@@ -1022,4 +1022,11 @@ export default {
   tajweed_credit: "بيانات التجويد: cpfair/quran-tajweed (CC BY 4.0)، مبنية على نص Tanzil.net ومكيّفة مع نص رحلة.",
   adhan_listen_fajr: "استمع إلى أذان الفجر",
   adhan_credit: "الأذان: Adam-synagda (CC0). أذان الفجر: بسيم عظيمي، المركز الإسلامي في مالمو (CC BY 3.0)، ويكيميديا كومنز.",
+  hadiths_title: "الأحاديث",
+  hadith_of_day: "حديث اليوم",
+  hadiths_search: "ابحث في الأحاديث",
+  hadiths_no_result: "لم يُعثر على حديث.",
+  hadiths_none: "لا توجد مجموعة متاحة بعد.",
+  hadiths_collections: "المجموعات",
+  hadiths_source: "المصدر: {source}. الترخيص: {licence}.",
 };

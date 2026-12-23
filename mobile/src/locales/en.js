@@ -1022,4 +1022,11 @@ export default {
   tajweed_credit: "Tajweed data: cpfair/quran-tajweed (CC BY 4.0), made on the Tanzil.net text, adapted to Rahla's text.",
   adhan_listen_fajr: "Listen to the Fajr adhan",
   adhan_credit: "Adhan: Adam-synagda (CC0). Fajr adhan: Besim Azemi, Islamic Center Malmö (CC BY 3.0), Wikimedia Commons.",
+  hadiths_title: "Hadiths",
+  hadith_of_day: "Hadith of the day",
+  hadiths_search: "Search the hadiths",
+  hadiths_no_result: "No hadith found.",
+  hadiths_none: "No collection is available yet.",
+  hadiths_collections: "Collections",
+  hadiths_source: "Source: {source}. Licence: {licence}.",
 };

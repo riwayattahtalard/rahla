@@ -165,6 +165,7 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewSearchHandler(public, c.Search)
 	apphttp.NewTranscendencePublicHandler(public, c.Transcendence)
 	apphttp.NewStoryHandler(public, c.Story)
+	apphttp.NewHadithHandler(public, c.Hadith)
 	apphttp.NewSeasonHandler(public, c.Season)
 
 	// Authenticated users
@@ -196,5 +197,6 @@ func registerRoutes(api fiber.Router, cfg Config, c *Container) {
 	apphttp.NewModerationAdminHandler(admin, c.Moderation)
 	apphttp.NewInsightsAdminHandler(admin, c.Insights)
 	apphttp.NewStoryAdminHandler(admin, c.Story)
+	apphttp.NewHadithAdminHandler(admin, c.Hadith)
 	apphttp.NewSeasonAdminHandler(admin, c.Season)
 }

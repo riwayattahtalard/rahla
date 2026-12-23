@@ -29,6 +29,9 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
   const { lang, changeLanguage, t } = useLanguage();
   const { selectedReciter } = useAudio();
   const { isGuest } = useAuth();
+  // The Hadiths entry appears once a collection is published.
+  const [hasHadiths, setHasHadiths] = useState(false);
+  useEffect(() => { api.getHadithCollections().then((l) => setHasHadiths(l.length > 0)); }, []);
 
   // Offline reading: the whole Quran text, in the current language.
   const offlineKey = `offlineQuran-${lang}`;
@@ -423,6 +426,7 @@ export default function SettingsScreen({ T, navigation, themeKey, setThemeKey, s
               { label: t('prayer_times'), icon: 'time-outline', to: 'Prayer' },
               { label: t('qibla_compass'), icon: 'compass-outline', to: 'Qibla' },
               { label: t('stories_title'), icon: 'library-outline', to: 'Stories' },
+              ...(hasHadiths ? [{ label: t('hadiths_title'), icon: 'document-text-outline', to: 'Hadiths' }] : []),
               { label: t('names_title'), icon: 'sparkles-outline', to: 'Names' },
               { label: t('zakat_title'), icon: 'calculator-outline', to: 'Zakat' },
               { label: t('saved_items'), icon: 'bookmark-outline', to: 'Saved' },

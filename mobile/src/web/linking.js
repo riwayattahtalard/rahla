@@ -58,6 +58,8 @@ export const webLinking = {
           Tasbih: root('tasbih'),
           Names: root('names'),
           Stories: root('stories'),
+          Hadiths: root('hadiths'),
+          HadithCollection: root('hadiths/:slug', { stringify: { title: omit } }),
           Story: root('stories/:slug', { stringify: { name: omit } }),
           StoryChapter: root('stories/:slug/:index'),
           Zakat: root('zakat'),

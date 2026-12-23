@@ -231,6 +231,11 @@ export const api = {
     return data;
   },
   getReciters: () => get('/audio/reciters', []),
+  // Hadiths (published collections only; none until a source is chosen and reviewed).
+  getHadithCollections: () => get('/hadiths/collections', []),
+  getHadithCollection: (slug, lang, page = 1) => get(`/hadiths/collections/${encodeURIComponent(slug)}?lang=${lang}&page=${page}`, null),
+  getHadithToday: (lang) => get(`/hadiths/today?lang=${lang}`, null),
+  searchHadiths: (q, lang) => get(`/hadiths/search?q=${encodeURIComponent(q)}&lang=${lang}`, []),
   // Tajweed colours of a surah: { "<ayah>": [[rule, start, end], ...] }.
   getTajweed: (surah) => get(`/quran/tajweed/${surah}`, null),
 

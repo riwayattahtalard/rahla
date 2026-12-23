@@ -23,6 +23,7 @@ import { intlLocale } from '../utils/intl';
 import { useAuth } from '../context/AuthContext';
 import { useFocusRefresh } from '../utils/hooks';
 import { devLog } from '../utils/devLog';
+import HadithOfDayCard from '../components/HadithOfDayCard';
 
 const { width } = Dimensions.get('window');
 
@@ -419,6 +420,9 @@ export default function HomeScreen({ T, navigation }) {
             </Touchable>
           </View>
         </Reveal>
+
+        {/* Hadith of the day: only once a collection is published */}
+        <HadithOfDayCard T={T} navigation={navigation} style={styles.verseWrapper} />
 
         {/* Innovation Hub */}
         <View style={[styles.gridSection, { marginTop: 26 }]}>
