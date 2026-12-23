@@ -66,10 +66,11 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
   const [adhanPlaying, setAdhanPlaying] = useState(false);
   const adhanRef = useRef(null);
   const stopAdhan = () => { adhanRef.current?.stop(); adhanRef.current = null; setAdhanPlaying(false); };
-  const toggleAdhan = async () => {
+  // prayer 'fajr': the Fajr adhan. adhanPlaying holds which one plays (or false).
+  const toggleAdhan = async (prayer) => {
     if (adhanRef.current) { stopAdhan(); return; }
-    setAdhanPlaying(true);
-    const ctl = await playAdhan({ onEnd: () => { if (adhanRef.current === ctl) adhanRef.current = null; setAdhanPlaying(false); } });
+    setAdhanPlaying(prayer === 'fajr' ? 'fajr' : 'adhan');
+    const ctl = await playAdhan({ prayer, onEnd: () => { if (adhanRef.current === ctl) adhanRef.current = null; setAdhanPlaying(false); } });
     adhanRef.current = ctl;
   };
   useEffect(() => () => adhanRef.current?.stop(), []);
@@ -284,7 +285,7 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
               <Text style={[styles.adhanNowTitle, { color: T.ink }]} accessibilityRole="header">
                 {t('adhan_now', { p: p ? prayerName(p) : adhanPrayer })}
               </Text>
-              <Touchable onPress={toggleAdhan} style={[styles.adhanNowBtn, { backgroundColor: T.accent }]} accessibilityRole="button">
+              <Touchable onPress={() => toggleAdhan(adhanPrayer)} style={[styles.adhanNowBtn, { backgroundColor: T.accent }]} accessibilityRole="button">
                 <Ionicons name={adhanPlaying ? 'stop' : 'play'} size={16} color={T.dark ? '#1a1a1a' : '#fff'} />
                 <Text style={{ color: T.dark ? '#1a1a1a' : '#fff', fontWeight: '700' }}>{adhanPlaying ? t('adhan_stop') : t('adhan_play_full')}</Text>
               </Touchable>
@@ -441,10 +442,14 @@ export default function PrayerTimesScreen({ T, navigation, route }) {
             </View>
             {sound === 'adhan' && (
               <>
-                <Touchable onPress={toggleAdhan} style={[styles.listenBtn, { borderColor: T.hairlineStrong }]} accessibilityRole="button">
-                  <Ionicons name={adhanPlaying ? 'stop-circle' : 'play-circle'} size={22} color={T.accentDeep} />
-                  <Text style={{ color: T.ink, fontWeight: '600', fontSize: 14 }}>{adhanPlaying ? t('adhan_stop') : t('adhan_listen')}</Text>
-                </Touchable>
+                {[['adhan', t('adhan_listen')], ['fajr', t('adhan_listen_fajr')]].map(([which, label]) => (
+                  <Touchable key={which} onPress={() => toggleAdhan(which)} disabled={!!adhanPlaying && adhanPlaying !== which}
+                    style={[styles.listenBtn, { borderColor: T.hairlineStrong }, !!adhanPlaying && adhanPlaying !== which && { opacity: 0.4 }]} accessibilityRole="button">
+                    <Ionicons name={adhanPlaying === which ? 'stop-circle' : 'play-circle'} size={22} color={T.accentDeep} />
+                    <Text style={{ color: T.ink, fontWeight: '600', fontSize: 14 }}>{adhanPlaying === which ? t('adhan_stop') : label}</Text>
+                  </Touchable>
+                ))}
+                <Text style={[styles.adhanNote, { color: T.muted }]}>{t('adhan_credit')}</Text>
                 {Platform.OS === 'ios' && <Text style={[styles.adhanNote, { color: T.muted }]}>{t('adhan_ios_note')}</Text>}
               </>
             )}

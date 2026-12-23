@@ -5,17 +5,26 @@
 // Android plays the whole adhan from its own notification channel (a
 // channel's sound can't change, hence one channel per sound); iOS plays at
 // most 30 s of a notification sound, so it gets the first phrase and the full
-// adhan is offered when the notification is opened.
+// adhan is offered when the notification is opened. Fajr has its own adhan
+// (with « الصلاة خير من النوم »), so its own files and channel.
 
 export const ADHAN_CHANNEL = 'prayer-adhan';
 export const PRAYER_CHANNEL = 'prayer-times';
 export const SOUND_CHOICES = ['adhan', 'default'];
 export const ADHAN_FILES = { android: 'adhan.mp3', ios: 'adhan_short.wav' };
+export const ADHAN_FAJR_CHANNEL = 'prayer-adhan-fajr';
+export const ADHAN_FAJR_FILES = { android: 'adhan_fajr.mp3', ios: 'adhan_fajr_short.wav' };
 
-/** { sound, channelId } for a reminder of `kind` ('adhan', 'iftar' — the Maghrib adhan —, 'before', 'jumuah', 'kahf', 'suhoor'). */
-export function reminderSound(kind, choice, os) {
+/**
+ * { sound, channelId } for a reminder of `kind` ('adhan', 'iftar' — the
+ * Maghrib adhan —, 'before', 'jumuah', 'kahf', 'suhoor'); prayer: its key
+ * ('fajr'…), which picks the Fajr adhan.
+ */
+export function reminderSound(kind, choice, os, prayer) {
   if ((kind === 'adhan' || kind === 'iftar') && choice !== 'default') {
-    return { sound: os === 'ios' ? ADHAN_FILES.ios : ADHAN_FILES.android, channelId: ADHAN_CHANNEL };
+    const fajr = kind === 'adhan' && prayer === 'fajr';
+    const files = fajr ? ADHAN_FAJR_FILES : ADHAN_FILES;
+    return { sound: os === 'ios' ? files.ios : files.android, channelId: fajr ? ADHAN_FAJR_CHANNEL : ADHAN_CHANNEL };
   }
   return { sound: 'default', channelId: PRAYER_CHANNEL };
 }

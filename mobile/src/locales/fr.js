@@ -1020,4 +1020,6 @@ export default {
   tajweed_madd_6: "Madd obligatoire : 6 temps",
   tajweed_note: "Les couleurs sont placées automatiquement et quelques lettres restent sans couleur. Elles aident à lire ; elles ne remplacent pas l’apprentissage auprès d’un enseignant.",
   tajweed_credit: "Données de tajwid : cpfair/quran-tajweed (CC BY 4.0), établies sur le texte de Tanzil.net, adaptées au texte de Rahla.",
+  adhan_listen_fajr: "Écouter l’adhan du Fajr",
+  adhan_credit: "Adhan : Adam-synagda (CC0). Adhan du Fajr : Besim Azemi, Islamic Center Malmö (CC BY 3.0), Wikimedia Commons.",
 };

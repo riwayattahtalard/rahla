@@ -129,7 +129,9 @@
         {
           "sounds": [
             "./assets/sounds/adhan.mp3",
-            "./assets/sounds/adhan_short.wav"
+            "./assets/sounds/adhan_short.wav",
+            "./assets/sounds/adhan_fajr.mp3",
+            "./assets/sounds/adhan_fajr_short.wav"
           ]
         }
       ],

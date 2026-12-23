@@ -1020,4 +1020,6 @@ export default {
   tajweed_madd_6: "Necessary madd: 6 counts",
   tajweed_note: "The colours are placed automatically and a few letters stay uncoloured. They help you read; they don't replace learning with a teacher.",
   tajweed_credit: "Tajweed data: cpfair/quran-tajweed (CC BY 4.0), made on the Tanzil.net text, adapted to Rahla's text.",
+  adhan_listen_fajr: "Listen to the Fajr adhan",
+  adhan_credit: "Adhan: Adam-synagda (CC0). Fajr adhan: Besim Azemi, Islamic Center Malmö (CC BY 3.0), Wikimedia Commons.",
 };

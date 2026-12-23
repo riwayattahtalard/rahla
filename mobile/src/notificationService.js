@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import { streakReminderPlan } from './path/reminder';
 import { prayerSchedule, OBLIGATORY, DEFAULT_PRAYER_PREFS } from './prayer/schedule';
 import { getPlace, getPrayerSettings } from './prayer/settings';
-import { reminderSound, ADHAN_CHANNEL, PRAYER_CHANNEL, ADHAN_FILES } from './prayer/sound';
+import { reminderSound, ADHAN_CHANNEL, PRAYER_CHANNEL, ADHAN_FILES, ADHAN_FAJR_CHANNEL, ADHAN_FAJR_FILES } from './prayer/sound';
 
 // Which reminders the user wants (chosen at sign-up, editable in Settings):
 // azkar, the prayers (each one can be silenced), a reminder N minutes before,
@@ -122,6 +122,7 @@ async function ensurePrayerChannels() {
   };
   await Notifications.setNotificationChannelAsync(PRAYER_CHANNEL, { ...common, name: 'Prayer times', sound: 'default' }).catch(() => {});
   await Notifications.setNotificationChannelAsync(ADHAN_CHANNEL, { ...common, name: 'Adhan', sound: ADHAN_FILES.android }).catch(() => {});
+  await Notifications.setNotificationChannelAsync(ADHAN_FAJR_CHANNEL, { ...common, name: 'Adhan (Fajr)', sound: ADHAN_FAJR_FILES.android }).catch(() => {});
   Notifications.deleteNotificationChannelAsync('adhan').catch(() => {});
 }
 
@@ -180,7 +181,7 @@ export const NotificationService = {
     for (const p of plan) {
       const [title, body] = copy[p.kind](p);
       // Iftar plays the adhan of Maghrib, unless the user silenced that prayer.
-      const { sound, channelId } = reminderSound(p.quiet ? 'before' : p.kind, prefs.sound, Platform.OS);
+      const { sound, channelId } = reminderSound(p.quiet ? 'before' : p.kind, prefs.sound, Platform.OS, p.key);
       await Notifications.scheduleNotificationAsync({
         identifier: p.id,
         content: {
