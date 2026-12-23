@@ -154,6 +154,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 16,
-    fontStyle: 'italic',
+    fontStyle: 'italic', paddingHorizontal: 3,
   }
 });

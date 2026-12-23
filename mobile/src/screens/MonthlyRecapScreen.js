@@ -173,5 +173,5 @@ const styles = StyleSheet.create({
   badgeItem: { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: 16, borderWidth: 1, gap: 10, width: (width - 54) / 2 },
   badgeName: { fontSize: 12, fontWeight: '600', flex: 1 },
   footer: { marginTop: 50, paddingHorizontal: 40, alignItems: 'center' },
-  footerText: { fontSize: 13, textAlign: 'center', fontStyle: 'italic', lineHeight: 20 }
+  footerText: { fontSize: 13, textAlign: 'center', fontStyle: 'italic', paddingHorizontal: 3, lineHeight: 20 }
 });

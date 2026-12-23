@@ -417,6 +417,6 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: 14,
-    fontStyle: 'italic',
+    fontStyle: 'italic', paddingHorizontal: 3,
   }
 });

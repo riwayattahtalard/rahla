@@ -24,7 +24,7 @@ const styles = StyleSheet.create({
   wrap: { marginTop: 14 },
   title: { fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
   ar: { fontSize: 21, fontFamily: FONTS.arabic, textAlign: 'right', lineHeight: 38, marginTop: 8 },
-  translit: { fontSize: 12, fontStyle: 'italic', marginTop: 6, lineHeight: 17 },
+  translit: { fontSize: 12, fontStyle: 'italic', paddingHorizontal: 3, marginTop: 6, lineHeight: 17 },
   meaning: { fontSize: 14, marginTop: 6, lineHeight: 20 },
   ref: { fontSize: 11, marginTop: 6 },
   note: { fontSize: 12, lineHeight: 17, marginTop: 8 },

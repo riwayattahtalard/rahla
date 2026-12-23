@@ -135,7 +135,7 @@ const styles = StyleSheet.create({
   rtl: { fontFamily: FONTS.arabic, fontSize: 17, textAlign: 'right', writingDirection: 'rtl' },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   metaText: { fontSize: 12, fontWeight: '600' },
-  note: { marginHorizontal: 26, marginTop: 22, fontSize: 12, lineHeight: 17, textAlign: 'center', fontStyle: 'italic' },
+  note: { marginHorizontal: 26, marginTop: 22, fontSize: 12, lineHeight: 17, textAlign: 'center', fontStyle: 'italic', paddingHorizontal: 3 },
   empty: { alignItems: 'center', marginTop: 60, gap: 12, paddingHorizontal: 30 },
   emptyText: { textAlign: 'center', fontSize: 14 },
   retry: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 9 },

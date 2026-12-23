@@ -155,5 +155,5 @@ const styles = StyleSheet.create({
   listName: { flex: 1, fontSize: 16, fontWeight: '600' },
   listCount: { fontSize: 12, fontWeight: '500' },
   footer: { marginTop: 60, alignItems: 'center', paddingHorizontal: 40 },
-  footerText: { fontSize: 14, textAlign: 'center', fontStyle: 'italic', marginTop: 15, lineHeight: 22 }
+  footerText: { fontSize: 14, textAlign: 'center', fontStyle: 'italic', paddingHorizontal: 3, marginTop: 15, lineHeight: 22 }
 });

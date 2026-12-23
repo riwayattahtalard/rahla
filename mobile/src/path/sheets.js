@@ -7,15 +7,17 @@ import { Touchable, ProgressBar, Burst } from '../components/motion';
 import LeagueIcon from './LeagueIcon';
 import { getEnginePreference, setEnginePreference, serverAvailable } from '../learn/engine';
 import { FONTS } from '../fonts';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const FLAME = '#FF8A1F';
 const ICE = '#5BB8F5';
 
 export function Sheet({ visible, onClose, T, children }) {
+  const insets = useSafeAreaInsets(); // clear Android's navigation bar
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={[styles.sheet, { backgroundColor: T.page }]} onPress={() => {}}>
+        <Pressable style={[styles.sheet, { backgroundColor: T.page }, insets.bottom > 0 && { paddingBottom: (styles.sheet.paddingBottom || 24) + insets.bottom }]} onPress={() => {}}>
           <View style={[styles.grabber, { backgroundColor: T.hairlineStrong }]} />
           {children}
         </Pressable>

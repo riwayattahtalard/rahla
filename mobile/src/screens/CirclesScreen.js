@@ -202,10 +202,11 @@ const styles = StyleSheet.create({
     gap: 12, 
     paddingBottom: Platform.OS === 'ios' ? 40 : 22 
   },
-  primaryBtn: { flex: 2, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  // Equal widths: "Join a circle" is long in Arabic and French.
+  primaryBtn: { flex: 1, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   primaryBtnText: { color: '#fff', fontSize: 16, fontWeight: '700' },
   secondaryBtn: { flex: 1, height: 56, borderRadius: 18, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  secondaryBtnText: { fontSize: 16, fontWeight: '600' },
+  secondaryBtnText: { fontSize: 16, fontWeight: '600', textAlign: 'center', paddingHorizontal: 8 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
   modalContent: { borderTopLeftRadius: 30, borderTopRightRadius: 30, padding: 22, paddingBottom: 60 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 },

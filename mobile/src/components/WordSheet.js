@@ -78,7 +78,7 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
   sheet: { borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 24, paddingBottom: 40, alignItems: 'center' },
   arabic: { fontSize: 44, lineHeight: 80, fontFamily: FONTS.quran },
-  translit: { fontSize: 16, fontStyle: 'italic', marginTop: 2 },
+  translit: { fontSize: 16, fontStyle: 'italic', paddingHorizontal: 3, marginTop: 2 },
   meaning: { fontSize: 20, fontWeight: '700', marginTop: 10, textAlign: 'center' },
   note: { fontSize: 11, marginTop: 6 },
   row: { flexDirection: 'row', marginTop: 18 },

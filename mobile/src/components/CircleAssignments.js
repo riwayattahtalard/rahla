@@ -205,7 +205,7 @@ const styles = StyleSheet.create({
   lesson: { fontSize: 16, fontWeight: '700' },
   meta: { fontSize: 12, marginTop: 3 },
   surahAr: { fontSize: 20 },
-  note: { fontSize: 13, fontStyle: 'italic', marginTop: 8 },
+  note: { fontSize: 13, fontStyle: 'italic', paddingHorizontal: 3, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   status: { flex: 1, fontSize: 12, fontWeight: '700' },
   smallBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
