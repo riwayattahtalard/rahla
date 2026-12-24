@@ -14,10 +14,31 @@ Thumbs.db
 **/mobile/android/build
 **/mobile/web-build
 
-# Env files
+# Env files and secrets: keep them on the machine they run on, never in git.
+# Only the *.env.example templates (no real values) are versioned.
 .env
+.env.*
 **/.env
-**/.env.local
+**/.env.*
+!**/.env.example
+
+# Keys, certificates, signing material, service accounts
+*.pem
+*.key
+*.p8
+*.p12
+*.pfx
+*.jks
+*.keystore
+!**/debug.keystore
+**/google-services.json
+**/GoogleService-Info.plist
+**/service-account*.json
+**/*credentials*.json
+**/play-store-key*.json
+**/secrets/
+id_rsa*
+id_ed25519*
 
 # Go
 **/backend/main
