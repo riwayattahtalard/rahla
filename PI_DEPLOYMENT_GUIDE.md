@@ -8,7 +8,7 @@ Ce guide décrit l'installation réelle du backend sur le Pi 5, sans Docker : Go
 |---|---|
 | Matériel | Raspberry Pi 5, 8 Go de RAM, carte microSD ADATA 64 Go (version de test ; un SSD NVMe est prévu pour la version finale) |
 | Système | Raspberry Pi OS Lite 64 bits (Debian 13 « trixie »), réinstallé le 6 novembre, nom de machine `rahlaapp`, utilisateur `rahlaapp`, `sudo` sans mot de passe (`/etc/sudoers.d/rahlaapp`) |
-| Accès | LAN : `rahlaapp@192.168.1.237` (clé SSH du Mac). Tailscale : `rahlaapp.tail015a17.ts.net` / `100.108.173.91` |
+| Accès | LAN : `rahlaapp@rahlaapp.local` (clé SSH du Mac ; l'IP DHCP change : `.237` en novembre, `.238` le 24 décembre). Tailscale : `rahlaapp.tail015a17.ts.net` / `100.108.173.91` |
 | Backend | `~/Quarn-2-backup/backend`, Go 1.26.10, service `rahla-api`, port 8080 |
 | Base de données | PostgreSQL 17 : `database_backup.sql` (mai) restaurée, puis migrations `0000` à `0022_prophet_stories` (25 prophètes, 73 chapitres). Mot de passe et `JWT_SECRET` aléatoires, uniquement dans le `.env` du Pi |
 | Fichiers audio | `backend/static/audio` (4,9 Go), copiés avec rsync |
@@ -59,20 +59,16 @@ Node.js n'est pas nécessaire sur le Pi : le backend est écrit en Go.
 
 ## 4. Récupérer le code
 
-GitHub n'accepte plus les mots de passe pour `git clone` ou `git pull` en HTTPS. Il faut ajouter une clé SSH :
+Le dossier `~/Quarn-2-backup` du Pi **n'est pas un clone git** : le code du backend est copié depuis le Mac avec rsync (dépôt GitHub : `riwayattahtalard/rahla`, privé). Depuis le Mac :
 
 ```bash
-ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N ""
-cat ~/.ssh/id_ed25519.pub     # à ajouter sur https://github.com/settings/keys
+rsync -a --exclude .env --exclude 'rahla-api*' --exclude node_modules \
+  --exclude /static/audio --exclude /uploads \
+  "/Users/safraououssema/Downloads/Quarn 2/backend/" \
+  rahlaapp@rahlaapp.local:~/Quarn-2-backup/backend/
 ```
 
-La première fois, le code a été copié depuis le Mac avec `scp -r` dans `~/Quarn-2-backup`. Ensuite, on a fait pointer le dépôt vers GitHub :
-
-```bash
-cd ~/Quarn-2-backup
-git remote set-url origin git@github.com:riwayattahtalard/rahla.git
-git pull origin main
-```
+Le `.env`, le binaire, l'audio et les fichiers envoyés restent ceux du Pi.
 
 ## 5. Base de données
 
@@ -160,9 +156,10 @@ scp -r "/Users/safraououssema/Downloads/Quarn 2/backend/static/audio/"* \
 
 ## 8. Mettre à jour le backend (nouvelle version)
 
+D'abord le `rsync` de la section 4 depuis le Mac, puis sur le Pi :
+
 ```bash
-cd ~/Quarn-2-backup && git pull origin main
-cd backend && go build -o rahla-api .
+cd ~/Quarn-2-backup/backend && go build -o rahla-api .
 sudo systemctl restart rahla-api
 sudo journalctl -u rahla-api -n 30 --no-pager    # chercher les lignes "migration applied"
 ```
