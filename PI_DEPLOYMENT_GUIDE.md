@@ -70,7 +70,7 @@ La première fois, le code a été copié depuis le Mac avec `scp -r` dans `~/Qu
 
 ```bash
 cd ~/Quarn-2-backup
-git remote set-url origin git@github.com:SafraouOussema/Quarn-2.git
+git remote set-url origin git@github.com:riwayattahtalard/rahla.git
 git pull origin main
 ```
 
